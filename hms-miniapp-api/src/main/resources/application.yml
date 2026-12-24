@@ -1,0 +1,54 @@
+spring:
+  application:
+    name: hms-miniapp-api
+  profiles:
+    active: dev
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: GMT+8
+    default-property-inclusion: non_null
+  session:
+    store-type: redis
+    redis:
+      namespace: hms:admin:session
+
+server:
+  port: 8081
+
+hms:
+  file:
+    root-path: /data/hms/files
+    face-path: ${hms.file.root-path}/face
+    retention:
+      report-days: 3650
+      face-days: 180
+      temp-days: 7
+    mark-only-delete: true
+  jwt:
+    secret: ENC(placeholder-must-be-overridden-in-prod)
+    access-expire-seconds: 7200
+    refresh-expire-days: 7
+  message:
+    retry-intervals: 1m,5m,15m,30m,60m
+    max-retry: 5
+  queue:
+    call-timeout-seconds: 120
+  parse:
+    version: V1.0.0
+  face-verify:
+    mode: 1
+  security:
+    app-key-header: X-App-Key
+    timestamp-tolerance-seconds: 300
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+logging:
+  level:
+    com.hms: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] [%X{traceId}] %-5level %logger{36} - %msg%n"

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>健康管理系统 - 登录</title>
+<link rel="stylesheet" href="/css/login.css">
+<link rel="stylesheet" href="/css/field.css">
+</head>
+<body>
+<div class="login-wrap">
+  <div class="login-brand">
+    <div class="brand-mark">HMS</div>
+    <h1>健康管理系统</h1>
+    <p>体检中心 · 检前检中检后全流程管理平台</p>
+    <ul class="brand-features">
+      <li><span>✓</span> 登记 · 导检 · 叫号</li>
+      <li><span>✓</span> 结果采集 · 阳性分级告警</li>
+      <li><span>✓</span> 预总检 · 总审 · 报告</li>
+      <li><span>✓</span> 随访慢病 · 企业对接</li>
+    </ul>
+    <div class="brand-footer">多机构 · 多院区 · 数据权限隔离</div>
+  </div>
+
+  <div class="login-panel">
+    <div class="login-card">
+      <h2>账号登录</h2>
+      <p class="subtitle">请使用院内工作账号登录</p>
+
+      <form id="loginForm" autocomplete="off">
+        <div class="form-group">
+          <div class="input-wrap ff ff-lead">
+            <span class="input-icon">👤</span>
+            <input type="text" id="username" name="username" placeholder=" " value="admin" required>
+            <span class="ff-lb">用户名</span>
+          </div>
+        </div>
+        <div class="form-group">
+          <div class="input-wrap ff ff-lead">
+            <span class="input-icon">🔒</span>
+            <input type="password" id="password" name="password" placeholder=" " value="123456" required>
+            <span class="ff-lb">密码</span>
+          </div>
+        </div>
+        <div class="form-row">
+          <label class="checkbox"><input type="checkbox" id="remember"> 记住账号</label>
+          <a href="javascript:void(0)" id="forgotPwd">忘记密码？</a>
+        </div>
+        <div id="errorMsg" class="error-msg"></div>
+        <button type="submit" id="loginBtn" class="login-btn">登 录</button>
+      </form>
+
+      <div class="login-tip">
+        <strong>演示账号</strong>：admin / 123456
+      </div>
+    </div>
+    <div class="copyright">© 2026 健康管理系统 · 院内本地化部署</div>
+  </div>
+</div>
+<script src="/js/login.js"></script>
+</body>
+</html>

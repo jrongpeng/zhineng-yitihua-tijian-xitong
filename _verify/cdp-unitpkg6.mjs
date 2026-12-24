@@ -1,0 +1,20 @@
+import fs from 'fs';
+const PORT = 9333;
+const tabs = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
+const tab = tabs.find((t) => t.type === 'page' && t.url.includes('5173'));
+const ws = new WebSocket(tab.webSocketDebuggerUrl);
+let seq = 0; const pending = new Map();
+function send(m, p = {}) { return new Promise((res, rej) => { const id = ++seq; pending.set(id, { res, rej }); ws.send(JSON.stringify({ id, method: m, params: p })); }); }
+ws.onmessage = (ev) => { const m = JSON.parse(ev.data); if (m.id && pending.has(m.id)) { const p = pending.get(m.id); pending.delete(m.id); m.error ? p.rej(new Error(JSON.stringify(m.error))) : p.res(m.result); } };
+await new Promise((r) => (ws.onopen = r));
+await send('Page.enable'); await send('Runtime.enable');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const ev = (e) => send('Runtime.evaluate', { expression: e, returnByValue: true, awaitPromise: true }).then((r) => r.result.value ?? r.result.description);
+await send('Emulation.setDeviceMetricsOverride', { width: 1600, height: 1000, deviceScaleFactor: 1, mobile: false });
+await ev(`(function(){var b=document.querySelector('.pkgband');if(b)b.scrollIntoView({block:'start'});window.scrollTo(0,0);var sc=document.querySelector('.main-scroll')||document.querySelector('.page');if(sc)sc.scrollTop=0;return 1})()`);
+await sleep(800);
+console.log('TOP_ROWS:', await ev(`JSON.stringify(Array.from(document.querySelectorAll('.candtable tbody tr')).slice(0,3).map(tr=>tr.innerText.replace(/\s+/g,' ').slice(0,40)))`));
+console.log('TAGCOUNT:', await ev(`document.querySelectorAll('.unit-pkg-tag').length`));
+const s = await send('Page.captureScreenshot', { format: 'png' });
+fs.writeFileSync('D:/DownLoad/hms-parent/_verify/unit-pkg-top.png', Buffer.from(s.data, 'base64'));
+process.exit(0);

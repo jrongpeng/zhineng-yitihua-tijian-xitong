@@ -1,0 +1,99 @@
+/* ==========================================================================
+   浮动标签输入框（第二种：标签压在边框线上）
+   - 用 <span class="ff-lb"> 顶替原生 placeholder，聚焦或有值时浮到上边框
+   - 结构：<div class="ff"><input placeholder="..."><span class="ff-lb">文本</span></div>
+   - 原生 placeholder 仍然保留（只把文字设为透明），用来驱动 :placeholder-shown
+   - 尺寸变体：.ff-sm（12px 小号，用于紧凑表单格）
+   - 背景变体：容器上设 --ff-bg 可让标签底色跟随非白底容器
+   ========================================================================== */
+.ff {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+.ff > input,
+.ff > textarea {
+  width: 100%;
+}
+.ff > input::placeholder,
+.ff > textarea::placeholder {
+  color: transparent;
+}
+
+/* 常态：像一个假 placeholder，垂直居中、字号与输入文字一致 */
+.ff > .ff-lb {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 13px;
+  font-weight: 400;
+  font-style: normal;
+  letter-spacing: 0;
+  color: var(--muted, #7a8b9a);
+  line-height: 1.5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: calc(100% - 16px);
+  pointer-events: none;
+  border-radius: 4px;
+  padding: 0 2px;
+  transition: top .2s cubic-bezier(.4, 0, .2, 1),
+              transform .2s cubic-bezier(.4, 0, .2, 1),
+              font-size .2s cubic-bezier(.4, 0, .2, 1),
+              color .16s ease,
+              background-color .16s ease,
+              padding .16s ease;
+}
+.ff-sm > .ff-lb { font-size: 12px; left: 9px; }
+
+/* 浮动态：聚焦，或已经有值 */
+.ff > input:focus + .ff-lb,
+.ff > input:not(:placeholder-shown) + .ff-lb,
+.ff > textarea:focus + .ff-lb,
+.ff > textarea:not(:placeholder-shown) + .ff-lb {
+  top: 0;
+  left: 9px;
+  transform: translateY(-50%);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--primary, #0d7a6f);
+  background-color: var(--ff-bg, #fff);
+  padding: 1px 5px;
+  /* 收紧态文字小、居左上角，不再裁切（窄格里也看得全） */
+  max-width: none;
+  overflow: visible;
+}
+.ff-sm > input:focus + .ff-lb,
+.ff-sm > input:not(:placeholder-shown) + .ff-lb { font-size: 10px; }
+
+/* 多行文本框：常态标签贴顶部，不居中 */
+.ff > textarea + .ff-lb {
+  top: 19px;
+  transform: none;
+}
+.ff > textarea:focus + .ff-lb,
+.ff > textarea:not(:placeholder-shown) + .ff-lb {
+  top: 0;
+  transform: translateY(-50%);
+}
+
+/* 必填星号 */
+.ff > .ff-lb .req {
+  color: var(--danger, #e05252);
+  font-style: normal;
+  margin-left: 2px;
+}
+
+/* 与「标签在上、输入在下」的表单格保持同一行高：把省掉的标签高度补到上方 */
+.form-field.ff { margin-top: 25px; }
+/* 网格单元格改成贴底排列，输入框与旁边 select 的框底部齐平，不靠魔法数字 */
+.frow,
+.query-item,
+.form-cell { justify-content: flex-end; }
+
+/* 带前置图标的输入框（登录页）：标签让开图标 */
+.ff-lead > .ff-lb { left: 40px; font-size: 14px; }
+.ff-lead > input:focus + .ff-lb,
+.ff-lead > input:not(:placeholder-shown) + .ff-lb { left: 12px; font-size: 10.5px; }

@@ -1,0 +1,52 @@
+=== sc config Medicare start= demand ===
+[SC] ChangeServiceConfig 成功
+=== sc start Medicare ===
+
+SERVICE_NAME: Medicare 
+        TYPE               : 10  WIN32_OWN_PROCESS  
+        STATE              : 2  START_PENDING 
+                                (NOT_STOPPABLE, NOT_PAUSABLE, IGNORES_SHUTDOWN)
+        WIN32_EXIT_CODE    : 0  (0x0)
+        SERVICE_EXIT_CODE  : 0  (0x0)
+        CHECKPOINT         : 0x0
+        WAIT_HINT          : 0x7d0
+        PID                : 38928
+        FLAGS              : 
+=== sc query after ===
+
+SERVICE_NAME: Medicare 
+        TYPE               : 10  WIN32_OWN_PROCESS  
+        STATE              : 4  RUNNING 
+                                (STOPPABLE, NOT_PAUSABLE, ACCEPTS_SHUTDOWN)
+        WIN32_EXIT_CODE    : 0  (0x0)
+        SERVICE_EXIT_CODE  : 0  (0x0)
+        CHECKPOINT         : 0x0
+        WAIT_HINT          : 0x0
+=== listen 8090 ===
+
+=== latest logs ===
+
+Name                    Length LastWriteTime
+----                    ------ -------------
+error.2026-12-24.0.log       0 2026-12-24 13:34:15
+info.2026-12-24.0.log        0 2026-12-24 13:34:15
+error.2026-12-16.0.log 1100485 2026-12-16 1:02:45
+info.2026-12-16.0.log  3450623 2026-12-16 1:02:45
+
+
+=== wrapper tail ===
+2026-11-16 01:06:28,761 INFO  - Stopping Medicare
+2026-11-16 01:06:28,761 DEBUG - ProcessKill 8124
+2026-11-16 01:06:28,785 DEBUG - Stopping process 8124...
+2026-11-16 12:46:33,140 DEBUG - Starting WinSW in service mode
+2026-11-16 12:46:33,276 INFO  - Starting C:\Program Files\Java\jre1.8.0_421\bin\java.exe -Xmx4096m -jar Medicare.jar --spring.profiles.active=local --server.port=8090 --service.register.port=8091 --kisso.config.cookie-domain=localhost --file.serverUrl=http://localhost/api/medicare --file.uploadFolder=D:\Program\Medicalcare\Image --print.enabled=false --pdf-generate-status=false
+2026-11-16 12:46:33,348 INFO  - Started process 8360
+2026-11-16 12:46:33,358 DEBUG - Forwarding logs of the process System.Diagnostics.Process (java) to WinSW.DefaultLogAppender
+2026-11-22 12:36:01,500 DEBUG - Starting WinSW in service mode
+2026-11-22 12:36:01,710 INFO  - Starting C:\Program Files\Java\jre1.8.0_421\bin\java.exe -Xmx4096m -jar Medicare.jar --spring.profiles.active=local --server.port=8090 --service.register.port=8091 --kisso.config.cookie-domain=localhost --file.serverUrl=http://localhost/api/medicare --file.uploadFolder=D:\Program\Medicalcare\Image --print.enabled=false --pdf-generate-status=false
+2026-11-22 12:36:01,795 INFO  - Started process 8440
+2026-11-22 12:36:01,819 DEBUG - Forwarding logs of the process System.Diagnostics.Process (java) to WinSW.DefaultLogAppender
+2026-12-24 13:34:04,847 DEBUG - Starting WinSW in service mode
+2026-12-24 13:34:04,925 INFO  - Starting C:\Program Files\Java\jre1.8.0_421\bin\java.exe -Xmx4096m -jar Medicare.jar --spring.profiles.active=local --server.port=8090 --service.register.port=8091 --kisso.config.cookie-domain=localhost --file.serverUrl=http://localhost/api/medicare --file.uploadFolder=D:\Program\Medicalcare\Image --print.enabled=false --pdf-generate-status=false
+2026-12-24 13:34:05,008 INFO  - Started process 31636
+2026-12-24 13:34:05,035 DEBUG - Forwarding logs of the process System.Diagnostics.Process (java) to WinSW.DefaultLogAppender

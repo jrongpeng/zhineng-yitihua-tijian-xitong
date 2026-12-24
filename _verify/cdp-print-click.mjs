@@ -1,0 +1,21 @@
+const PORT = 9333;
+const tabs = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
+const tab = tabs.find((t) => t.type === 'page' && t.url.includes('5173'));
+const ws = new WebSocket(tab.webSocketDebuggerUrl);
+let seq = 0; const pending = new Map(); const errs = [];
+function send(method, params = {}) { return new Promise((res, rej) => { const id = ++seq; pending.set(id, { res, rej }); ws.send(JSON.stringify({ id, method, params })); }); }
+ws.onmessage = (ev) => { const m = JSON.parse(ev.data); if (m.id && pending.has(m.id)) { const p = pending.get(m.id); pending.delete(m.id); m.error ? p.rej(new Error(JSON.stringify(m.error))) : p.res(m.result); } if (m.method === 'Runtime.exceptionThrown') errs.push((m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text || '').slice(0, 300)); };
+await new Promise((r) => (ws.onopen = r));
+await send('Runtime.enable'); await send('Page.enable');
+await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+const ev = (e) => send('Runtime.evaluate', { expression: e, returnByValue: true, awaitPromise: true }).then((r) => r.result.value ?? r.result.description);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+console.log('BTNS:', await ev(`JSON.stringify(Array.from(document.querySelectorAll('.jimu-print-group button')).map(b=>b.innerText.trim()+'|disabled='+b.disabled+'|cls='+b.className))`));
+console.log('CLICK:', await ev(`(function(){var b=document.querySelectorAll('.jimu-print-group button')[0];if(!b)return 'NO_BTN';b.click();return 'CLICKED';})()`));
+await sleep(1500);
+console.log('MSG_1.5s:', await ev(`Array.from(document.querySelectorAll('.el-message')).map(m=>m.innerText.trim())`));
+await sleep(2500);
+console.log('IFRAMES:', await ev(`JSON.stringify(Array.from(document.querySelectorAll('iframe')).map(f=>f.src.slice(0,90)))`));
+console.log('PRINT_LOG:', await ev(`JSON.stringify((window.__hmsPrintLog||[]).slice(-3))`));
+console.log('ERRS:', JSON.stringify(errs.slice(0, 3)));
+ws.close(); process.exit(0);

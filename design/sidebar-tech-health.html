@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="dark">
+<title>健康管理系统 · 侧边栏原型 v2（科技健康风）</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#05090d;
+  --panel:#080e14;
+  --card:#0b1218;
+  --card2:#0e1720;
+  --text:#e6f2f5;
+  --text2:#8ca3ac;
+  --text3:#5c7683;
+  --accent:#19e3b1;
+  --accent2:#35c8ff;
+  --bd:rgba(126,216,232,.12);
+  --bd2:rgba(126,216,232,.26);
+  --fill:rgba(126,216,232,.07);
+  --fill2:rgba(126,216,232,.13);
+  --side:rgba(8,13,18,.86);
+  --ease:cubic-bezier(.32,.72,0,1);
+  --mono:"SF Mono",ui-monospace,"JetBrains Mono","Roboto Mono",Consolas,monospace;
+}
+html,body{height:100%}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  background:var(--bg);color:var(--text);overflow:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+body::before{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:
+    linear-gradient(rgba(126,216,232,.05) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(126,216,232,.05) 1px,transparent 1px);
+  background-size:48px 48px;
+  -webkit-mask-image:radial-gradient(circle at 28% -10%,#000 0%,rgba(0,0,0,.35) 55%,transparent 82%);
+  mask-image:radial-gradient(circle at 28% -10%,#000 0%,rgba(0,0,0,.35) 55%,transparent 82%);
+}
+body::after{
+  content:'';position:fixed;inset:-10%;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(700px 460px at 12% 4%,rgba(25,227,177,.16),transparent 62%),
+    radial-gradient(620px 420px at 2% 96%,rgba(53,200,255,.12),transparent 62%);
+}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible{outline:2px solid rgba(53,200,255,.7);outline-offset:2px}
+::selection{background:rgba(25,227,177,.28)}
+
+.icon{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+
+.app{display:flex;height:100vh;position:relative;z-index:1}
+
+/* ================= 侧边栏 ================= */
+.sidebar{
+  width:252px;flex:0 0 auto;height:100vh;
+  display:flex;flex-direction:column;position:relative;
+  background:linear-gradient(180deg,rgba(10,16,22,.94),rgba(6,10,14,.9));
+  -webkit-backdrop-filter:blur(28px) saturate(140%);
+  backdrop-filter:blur(28px) saturate(140%);
+  border-right:1px solid rgba(126,216,232,.10);
+  transition:width .42s var(--ease);
+  z-index:30;overflow:visible;
+}
+.sidebar::after{
+  content:'';position:absolute;top:0;right:-1px;width:1px;height:100%;pointer-events:none;
+  background:linear-gradient(180deg,transparent,rgba(25,227,177,.55) 18%,rgba(53,200,255,.35) 55%,transparent 92%);
+  opacity:.55;
+}
+.app.is-collapsed .sidebar{width:78px}
+
+.brand{height:64px;display:flex;align-items:center;gap:11px;padding:0 16px;flex:none;overflow:hidden}
+.brand-mark{
+  width:30px;height:30px;border-radius:9px;flex:none;position:relative;
+  background:linear-gradient(145deg,rgba(25,227,177,.22),rgba(53,200,255,.12));
+  border:1px solid rgba(25,227,177,.42);
+  box-shadow:0 0 18px rgba(25,227,177,.28),inset 0 1px 0 rgba(255,255,255,.14);
+  display:flex;align-items:center;justify-content:center;
+}
+.brand-mark svg{width:18px;height:18px;stroke:#6bfadd;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 4px rgba(25,227,177,.75))}
+.brand-text{white-space:nowrap;overflow:hidden}
+.brand-title{font-size:13.5px;font-weight:600;letter-spacing:.02em;line-height:1.3;display:flex;align-items:center;gap:7px}
+.brand-tag{font:500 9.5px/1 var(--mono);letter-spacing:.08em;color:#19e3b1;border:1px solid rgba(25,227,177,.35);border-radius:4px;padding:2px 4px;opacity:.9}
+.brand-sub{font:400 10.5px/1.4 var(--mono);color:var(--text3);letter-spacing:.06em;margin-top:2px}
+.app.is-collapsed .brand{padding:0;justify-content:center}
+.app.is-collapsed .brand-text{display:none}
+
+.nav{flex:1;padding:4px 12px 12px;overflow-y:auto;overflow-x:hidden}
+.app.is-collapsed .nav{overflow:visible;padding:4px 10px 12px}
+.nav::-webkit-scrollbar{width:0}
+
+.group-label{
+  display:flex;align-items:center;gap:8px;
+  font:500 10.5px/1 var(--mono);letter-spacing:.12em;color:var(--text3);
+  padding:16px 8px 9px;text-transform:uppercase;user-select:none;
+}
+.group-label::before{content:'';width:4px;height:4px;border-radius:1px;background:var(--accent);opacity:.75;box-shadow:0 0 8px rgba(25,227,177,.8);transform:rotate(45deg)}
+.group-label em{font-style:normal;margin-left:auto;opacity:.45;letter-spacing:.06em}
+.app.is-collapsed .group-label{display:none}
+.app.is-collapsed .group + .group{margin-top:8px;padding-top:8px;border-top:1px solid rgba(126,216,232,.08)}
+
+.list{list-style:none;display:flex;flex-direction:column;gap:2px}
+.item{position:relative}
+.row{
+  position:relative;display:flex;align-items:center;gap:11px;width:100%;
+  height:38px;padding:0 10px 0 12px;border-radius:9px;
+  font-size:13.5px;font-weight:500;letter-spacing:.02em;color:#c2d4da;
+  text-align:left;
+  transition:background .18s var(--ease),color .18s var(--ease),box-shadow .18s var(--ease);
+}
+.row .icon{color:#7d97a2;transition:color .18s var(--ease),filter .18s var(--ease)}
+.row .label{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row:hover{background:var(--fill);color:#eaf7f9}
+.row:hover .icon{color:var(--accent)}
+
+.row.is-active{
+  color:#eafff9;
+  background:linear-gradient(90deg,rgba(25,227,177,.18),rgba(53,200,255,.07) 62%,rgba(53,200,255,0));
+  box-shadow:inset 0 0 0 1px rgba(25,227,177,.30),0 8px 22px -12px rgba(25,227,177,.7);
+}
+.row.is-active::before{
+  content:'';position:absolute;left:0;top:9px;bottom:9px;width:2px;border-radius:2px;
+  background:linear-gradient(180deg,#19e3b1,#35c8ff);
+  box-shadow:0 0 10px rgba(25,227,177,.9);
+}
+.row.is-active .icon{color:#2ff0c2;filter:drop-shadow(0 0 6px rgba(25,227,177,.55))}
+.row.is-active:hover{background:linear-gradient(90deg,rgba(25,227,177,.22),rgba(53,200,255,.09) 62%,rgba(53,200,255,0))}
+
+.chev{width:14px;height:14px;margin-left:2px;color:var(--text3);transform:rotate(90deg);transition:transform .28s var(--ease),color .2s}
+.item.open .chev{transform:rotate(-90deg);color:rgba(126,216,232,.6)}
+.has-active > .row{color:#bff6ea;background:rgba(25,227,177,.06)}
+.has-active > .row .icon{color:var(--accent);opacity:.85}
+.has-active > .row:hover{background:rgba(25,227,177,.10)}
+
+.dot{position:absolute;right:10px;top:50%;width:5px;height:5px;margin-top:-2.5px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px rgba(25,227,177,.9);display:none}
+
+/* 二级 */
+.sub{display:grid;grid-template-rows:0fr;transition:grid-template-rows .34s var(--ease)}
+.item.open .sub{grid-template-rows:1fr}
+.sub-inner{overflow:hidden;min-height:0;position:relative;display:flex;flex-direction:column;gap:2px}
+.item.open .sub-inner{padding-bottom:2px}
+.sub-inner::before{
+  content:'';position:absolute;left:23px;top:2px;bottom:10px;width:1px;
+  background:linear-gradient(180deg,rgba(25,227,177,.35),rgba(53,200,255,.10) 70%,transparent);
+}
+.subrow{height:32px;padding-left:38px;font-size:12.5px;font-weight:400;color:#8ea6b0;border-radius:8px}
+.subrow:hover{background:rgba(126,216,232,.06);color:#dff2f6}
+.subrow.is-active{
+  color:#2ff0c2;font-weight:500;
+  background:rgba(25,227,177,.10);
+  box-shadow:inset 0 0 0 1px rgba(25,227,177,.18);
+}
+.subrow.is-active::before{display:none}
+.subrow.is-active::after{
+  content:'';position:absolute;left:16px;top:50%;width:3px;height:3px;margin-top:-1.5px;border-radius:50%;
+  background:var(--accent);box-shadow:0 0 8px rgba(25,227,177,.9);
+}
+
+/* 收起态 */
+.app.is-collapsed .row{width:46px;height:46px;margin:0 auto;padding:0;justify-content:center;border-radius:11px}
+.app.is-collapsed .row .label,
+.app.is-collapsed .row .chev{display:none}
+.app.is-collapsed .sub{display:none}
+.app.is-collapsed .row.is-active::before{top:12px;bottom:12px}
+.app.is-collapsed .has-active > .row .dot{display:block;right:6px;top:auto;bottom:9px;margin-top:0}
+
+/* 浮标 */
+.tip{
+  position:absolute;left:calc(100% + 16px);top:50%;transform:translate(-4px,-50%);
+  background:rgba(9,15,20,.96);color:#dff6f8;
+  border:1px solid rgba(25,227,177,.30);
+  font-size:12px;line-height:1;padding:8px 11px;border-radius:7px;
+  white-space:nowrap;opacity:0;pointer-events:none;z-index:60;
+  box-shadow:0 10px 26px rgba(0,0,0,.6),0 0 18px rgba(25,227,177,.18);
+  transition:opacity .16s var(--ease),transform .18s var(--ease);
+}
+.app.is-collapsed .item:hover > .tip{opacity:1;transform:translate(0,-50%)}
+
+/* 浮层 */
+.flyout{
+  position:absolute;left:calc(100% + 14px);top:-6px;min-width:186px;padding:7px;
+  background:rgba(10,16,22,.96);
+  -webkit-backdrop-filter:blur(26px);backdrop-filter:blur(26px);
+  border:1px solid rgba(126,216,232,.16);border-radius:12px;
+  box-shadow:0 18px 44px rgba(0,0,0,.6),0 0 26px rgba(25,227,177,.10);
+  opacity:0;pointer-events:none;z-index:70;
+  transform:translateX(-6px) scale(.97);transform-origin:left center;
+  transition:opacity .16s var(--ease),transform .22s var(--ease);
+}
+.app.is-collapsed .item:hover > .flyout{opacity:1;pointer-events:auto;transform:none}
+.flyout-title{
+  font:500 10px/1 var(--mono);letter-spacing:.12em;color:var(--text3);
+  padding:6px 9px 9px;text-transform:uppercase;
+}
+.flyout-row{
+  display:block;width:100%;text-align:left;padding:8px 10px;border-radius:7px;
+  font-size:12.5px;color:#c2d4da;white-space:nowrap;letter-spacing:.02em;
+  transition:background .15s,color .15s;
+}
+.flyout-row:hover{background:rgba(126,216,232,.08);color:#eafafc}
+.flyout-row.is-active{color:#2ff0c2;background:rgba(25,227,177,.10)}
+
+/* 底部 */
+.side-foot{padding:11px 12px 14px;border-top:1px solid rgba(126,216,232,.08);flex:none;position:relative}
+.side-foot::before{
+  content:'';position:absolute;top:-1px;left:0;width:100%;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(25,227,177,.22),transparent);
+}
+.user{display:flex;align-items:center;gap:10px;width:100%;padding:7px 8px;border-radius:10px;transition:background .18s}
+.user:hover{background:var(--fill)}
+.avatar{
+  width:29px;height:29px;border-radius:50%;flex:none;position:relative;
+  background:linear-gradient(145deg,rgba(25,227,177,.28),rgba(53,200,255,.18));
+  border:1px solid rgba(25,227,177,.35);
+  color:#c9fff2;font-size:12px;font-weight:600;
+  display:flex;align-items:center;justify-content:center;
+}
+.avatar::after{
+  content:'';position:absolute;right:-1px;bottom:-1px;width:7px;height:7px;border-radius:50%;
+  background:#19e3b1;border:2px solid #080e14;box-shadow:0 0 8px rgba(25,227,177,.9);
+}
+.user-text{overflow:hidden;white-space:nowrap;text-align:left;line-height:1.35}
+.user-name{font-size:12.5px;font-weight:600;letter-spacing:.02em}
+.user-role{font:400 10px/1.3 var(--mono);color:var(--text3);letter-spacing:.06em}
+.app.is-collapsed .side-foot{padding:11px 0 16px}
+.app.is-collapsed .user{justify-content:center;padding:0;width:56px;margin:0 auto}
+.app.is-collapsed .user-text{display:none}
+
+/* ================= 主区域 ================= */
+.main{flex:1;min-width:0;display:flex;flex-direction:column;height:100vh}
+.topbar{
+  height:58px;flex:none;display:flex;align-items:center;gap:12px;padding:0 22px;
+  background:rgba(6,10,14,.72);
+  -webkit-backdrop-filter:blur(24px) saturate(150%);
+  backdrop-filter:blur(24px) saturate(150%);
+  border-bottom:1px solid rgba(126,216,232,.09);z-index:20;
+}
+.icon-btn{
+  width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;
+  color:#7d97a2;transition:background .16s,color .16s;
+}
+.icon-btn:hover{background:var(--fill);color:#eafafc}
+.icon-btn .icon{width:18px;height:18px;stroke-width:1.5}
+.crumb{font:400 11px/1 var(--mono);letter-spacing:.1em;color:var(--text3);text-transform:uppercase}
+.crumb b{color:#c8dbe1;font-weight:500}
+.topbar-title{font-size:14.5px;font-weight:600;letter-spacing:.02em}
+.topbar-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+.live{
+  display:flex;align-items:center;gap:7px;height:26px;padding:0 10px;border-radius:6px;
+  border:1px solid rgba(25,227,177,.22);background:rgba(25,227,177,.06);
+  font:500 10.5px/1 var(--mono);letter-spacing:.06em;color:#8ef5da;
+}
+.live i{width:5px;height:5px;border-radius:50%;background:#19e3b1;box-shadow:0 0 8px #19e3b1;animation:pulse 2.4s infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.8)}}
+
+.search{position:relative;display:flex;align-items:center}
+.search .icon{position:absolute;left:10px;width:14px;height:14px;color:var(--text3);stroke-width:1.9}
+.search input{
+  width:212px;height:32px;border:1px solid rgba(126,216,232,.12);border-radius:8px;
+  background:rgba(126,216,232,.04);padding:0 12px 0 31px;
+  font-size:12.5px;color:var(--text);outline:none;letter-spacing:.02em;
+  transition:border-color .16s,background .16s,box-shadow .16s;
+}
+.search input::placeholder{color:var(--text3)}
+.search input:focus{border-color:rgba(25,227,177,.45);background:rgba(25,227,177,.05);box-shadow:0 0 0 3px rgba(25,227,177,.10)}
+.top-avatar{
+  width:30px;height:30px;border-radius:50%;
+  background:linear-gradient(145deg,rgba(25,227,177,.28),rgba(53,200,255,.18));
+  border:1px solid rgba(25,227,177,.35);color:#c9fff2;
+  font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center;
+}
+
+.scroll{flex:1;overflow-y:auto;padding:24px 28px 46px}
+.scroll::-webkit-scrollbar{width:8px}
+.scroll::-webkit-scrollbar-thumb{background:rgba(126,216,232,.18);border-radius:4px;border:2px solid transparent;background-clip:content-box}
+
+.hero{
+  display:flex;align-items:center;gap:26px;
+  padding:24px 28px;border-radius:16px;margin-bottom:16px;
+  background:
+    radial-gradient(560px 220px at 82% 20%,rgba(25,227,177,.13),transparent 70%),
+    linear-gradient(120deg,rgba(14,23,32,.95),rgba(9,15,20,.9));
+  border:1px solid rgba(126,216,232,.14);
+  box-shadow:0 20px 50px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.04);
+  position:relative;overflow:hidden;
+}
+.hero::before{
+  content:'';position:absolute;inset:0;pointer-events:none;
+  background-image:linear-gradient(rgba(126,216,232,.06) 1px,transparent 1px);
+  background-size:100% 28px;opacity:.4;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 40%,transparent);
+  mask-image:linear-gradient(90deg,transparent,#000 40%,transparent);
+}
+.hero-main{flex:1;min-width:0;position:relative}
+.hero-tag{
+  display:inline-flex;align-items:center;gap:8px;
+  font:500 10.5px/1 var(--mono);letter-spacing:.1em;color:#7fd8cd;
+  border:1px solid rgba(25,227,177,.22);background:rgba(25,227,177,.06);
+  padding:5px 9px;border-radius:5px;margin-bottom:14px;
+}
+.hero-tag span{color:#4f7c86}
+.hero h1{font-size:25px;font-weight:650;letter-spacing:-.01em;line-height:1.25}
+.hero p{font-size:12.5px;color:var(--text2);margin-top:8px;letter-spacing:.02em}
+.hero-metrics{display:flex;gap:26px;margin-top:18px}
+.metric{display:flex;flex-direction:column;gap:5px}
+.metric b{font:600 19px/1 var(--mono);letter-spacing:-.02em;color:#eafcf7}
+.metric b i{font-style:normal;font-size:11px;color:var(--text3);margin-left:3px;letter-spacing:0}
+.metric span{font:400 10.5px/1 var(--mono);letter-spacing:.08em;color:var(--text3)}
+
+.ring-wrap{position:relative;width:132px;height:132px;flex:none}
+.ring{width:132px;height:132px;transform:rotate(-90deg)}
+.ring .bg{fill:none;stroke:rgba(126,216,232,.13);stroke-width:7}
+.ring .fg{fill:none;stroke:url(#ringGrad);stroke-width:7;stroke-linecap:round;filter:drop-shadow(0 0 8px rgba(25,227,177,.55))}
+.ring-text{
+  position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+}
+.ring-text b{font:600 26px/1 var(--mono);letter-spacing:-.03em;color:#eafff9}
+.ring-text span{font:400 10px/1 var(--mono);letter-spacing:.1em;color:var(--text3)}
+
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:16px}
+.stat{
+  padding:17px 18px 15px;border-radius:14px;position:relative;overflow:hidden;
+  background:linear-gradient(180deg,rgba(14,23,32,.92),rgba(10,17,23,.92));
+  border:1px solid rgba(126,216,232,.11);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.03);
+  transition:border-color .2s,transform .2s var(--ease);
+}
+.stat:hover{border-color:rgba(25,227,177,.30);transform:translateY(-1px)}
+.stat-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:13px}
+.stat-label{font:400 11px/1 var(--mono);letter-spacing:.08em;color:var(--text3);text-transform:uppercase}
+.stat-ico{color:#7d97a2}
+.stat-ico .icon{width:16px;height:16px;stroke-width:1.7}
+.stat-value{font:600 30px/1.05 var(--mono);letter-spacing:-.04em;color:#eefcf8;display:flex;align-items:baseline;gap:6px}
+.stat-value small{font-size:11px;font-weight:400;color:var(--text3);letter-spacing:0}
+.stat-foot{display:flex;align-items:center;justify-content:space-between;margin-top:11px;gap:8px}
+.stat-note{font-size:11px;color:var(--text3);letter-spacing:.02em}
+.spark{width:66px;height:22px;flex:none;opacity:.9}
+.up{color:#19e3b1}
+.down{color:#ff6b8a}
+.warn{color:#ffb340}
+
+.panels{display:grid;grid-template-columns:1.62fr 1fr;gap:14px;margin-bottom:16px}
+.card{
+  background:linear-gradient(180deg,rgba(13,21,29,.95),rgba(9,15,21,.95));
+  border:1px solid rgba(126,216,232,.11);border-radius:16px;
+  box-shadow:0 18px 44px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.03);
+}
+.panel{padding:20px 22px 18px}
+.panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:4px}
+.panel-title{font-size:14.5px;font-weight:600;letter-spacing:.02em;display:flex;align-items:center;gap:8px}
+.panel-title::before{content:'';width:3px;height:12px;border-radius:1px;background:linear-gradient(180deg,#19e3b1,#35c8ff);box-shadow:0 0 8px rgba(25,227,177,.7)}
+.panel-sub{font:400 10.5px/1.4 var(--mono);color:var(--text3);margin-top:7px;letter-spacing:.05em;padding-left:11px}
+
+.ecg{margin-top:16px;width:100%;height:132px;display:block}
+.ecg-foot{display:flex;align-items:center;gap:22px;margin-top:10px;padding-top:13px;border-top:1px solid rgba(126,216,232,.08)}
+.ecg-foot div{display:flex;flex-direction:column;gap:4px}
+.ecg-foot b{font:600 14px/1 var(--mono);color:#ddf6f2;letter-spacing:-.01em}
+.ecg-foot span{font:400 10px/1 var(--mono);letter-spacing:.07em;color:var(--text3)}
+
+.todo{display:flex;flex-direction:column;margin-top:8px}
+.todo-row{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid rgba(126,216,232,.07)}
+.todo-row:last-child{border-bottom:0;padding-bottom:0}
+.todo-dot{width:6px;height:6px;border-radius:50%;flex:none;box-shadow:0 0 8px currentColor}
+.todo-main{flex:1;min-width:0}
+.todo-t{font-size:12.5px;font-weight:500;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#cfdfe4}
+.todo-s{font:400 10px/1.3 var(--mono);color:var(--text3);margin-top:4px;letter-spacing:.04em}
+.todo-go{width:14px;height:14px;color:var(--text3);stroke-width:1.8;flex:none}
+
+.specs{padding:22px 24px 22px}
+.specs-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.specs-head h2{font-size:14.5px;font-weight:600;letter-spacing:.02em;display:flex;align-items:center;gap:8px}
+.specs-head h2::before{content:'';width:3px;height:12px;border-radius:1px;background:linear-gradient(180deg,#19e3b1,#35c8ff)}
+.specs-head p{font:400 10.5px/1 var(--mono);color:var(--text3);letter-spacing:.06em}
+.icon-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
+.tile{
+  height:88px;border-radius:12px;border:1px solid rgba(126,216,232,.10);
+  background:linear-gradient(180deg,rgba(126,216,232,.05),rgba(126,216,232,.01));
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:11px;
+  transition:border-color .2s,background .2s,transform .2s var(--ease);
+}
+.tile:hover{border-color:rgba(25,227,177,.38);background:linear-gradient(180deg,rgba(25,227,177,.10),rgba(25,227,177,.02));transform:translateY(-1px)}
+.tile .icon{width:21px;height:21px;color:#b9d3da}
+.tile:hover .icon{color:#2ff0c2}
+.tile small{font-size:11px;color:var(--text2);letter-spacing:.03em}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.chip{
+  font:400 10.5px/1 var(--mono);letter-spacing:.06em;color:#8fa9b2;
+  padding:7px 9px;border-radius:5px;border:1px solid rgba(126,216,232,.12);
+  background:rgba(126,216,232,.04);
+}
+.hintbar{display:flex;align-items:center;gap:8px;margin-top:16px;font-size:11.5px;color:var(--text3);letter-spacing:.02em}
+kbd{
+  font:400 10.5px/1 var(--mono);padding:4px 6px;border-radius:4px;
+  border:1px solid rgba(126,216,232,.16);color:#a9c2ca;background:rgba(126,216,232,.05);
+}
+
+.toast{
+  position:fixed;left:50%;bottom:34px;transform:translate(-50%,14px);
+  background:rgba(11,18,24,.96);color:#dff7f4;font-size:12px;letter-spacing:.02em;
+  border:1px solid rgba(25,227,177,.30);padding:9px 15px;border-radius:8px;
+  opacity:0;pointer-events:none;z-index:200;
+  box-shadow:0 14px 34px rgba(0,0,0,.6),0 0 20px rgba(25,227,177,.14);
+  -webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);
+  transition:opacity .2s var(--ease),transform .26s var(--ease);
+}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+@media (max-width:1180px){
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .panels{grid-template-columns:1fr}
+  .icon-grid{grid-template-columns:repeat(3,1fr)}
+  .hero{gap:16px}
+}
+@media (max-width:820px){
+  .search,.live{display:none}
+  .scroll{padding:18px 16px 40px}
+  .hero{padding:20px}
+  .ring-wrap,.ring{width:104px;height:104px}
+}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5affd6"/><stop offset="1" stop-color="#35c8ff"/>
+    </linearGradient>
+    <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#19e3b1"/><stop offset="1" stop-color="#35c8ff"/>
+    </linearGradient>
+  </defs>
+  <symbol id="i-grid" viewBox="0 0 24 24">
+    <rect x="3.5" y="3.5" width="7.3" height="7.3" rx="2"/>
+    <rect x="13.2" y="3.5" width="7.3" height="7.3" rx="2"/>
+    <rect x="3.5" y="13.2" width="7.3" height="7.3" rx="2"/>
+    <rect x="13.2" y="13.2" width="7.3" height="7.3" rx="2"/>
+  </symbol>
+  <symbol id="i-user-plus" viewBox="0 0 24 24">
+    <circle cx="9.6" cy="8" r="3.4"/>
+    <path d="M3.6 20.3c0-3.3 2.7-6 6-6s6 2.7 6 6"/>
+    <path d="M18.6 5.8v4.6M16.3 8.1h4.6"/>
+  </symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24">
+    <path d="M13.8 3.4H7.2A2.2 2.2 0 0 0 5 5.6v12.8a2.2 2.2 0 0 0 2.2 2.2h9.6a2.2 2.2 0 0 0 2.2-2.2V8.1z"/>
+    <path d="M13.8 3.4v4.7h4.6"/>
+    <path d="M8.6 13h6.8M8.6 16.4h4.6"/>
+  </symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24">
+    <path d="M12 3.2l7 2.6v5.5c0 4.3-2.9 7.7-7 9.5-4.1-1.8-7-5.2-7-9.5V5.8z"/>
+    <path d="M8.9 11.8l2.2 2.2 4-4.2"/>
+  </symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24">
+    <path d="M3.6 7.4h6.8M14.8 7.4h5.6"/>
+    <circle cx="12.6" cy="7.4" r="2.1"/>
+    <path d="M3.6 12h9.8M17.8 12h2.6"/>
+    <circle cx="15.6" cy="12" r="2.1"/>
+    <path d="M3.6 16.6h3.5M11.4 16.6h9"/>
+    <circle cx="9.2" cy="16.6" r="2.1"/>
+  </symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24">
+    <path d="M12.22 2.6h-.44a2 2 0 0 0-2 2v.17a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73v.18a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4.6a2 2 0 0 0-2-2z"/>
+    <circle cx="12" cy="12" r="2.9"/>
+  </symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6"/></symbol>
+  <symbol id="i-sidebar" viewBox="0 0 24 24">
+    <rect x="3.2" y="4.6" width="17.6" height="14.8" rx="3.2"/>
+    <path d="M9.4 4.8v14.4"/>
+  </symbol>
+  <symbol id="i-search" viewBox="0 0 24 24">
+    <circle cx="10.8" cy="10.8" r="6.3"/><path d="M15.5 15.5l4 4"/>
+  </symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24">
+    <path d="M18 9a6 6 0 1 0-12 0c0 4.4-1.5 5.6-1.5 5.6h15S18 13.4 18 9z"/>
+    <path d="M10.3 18.3a2 2 0 0 0 3.4 0"/>
+  </symbol>
+  <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M2.8 12.4h4.4l2.2-5.2 3.8 10.4 2.2-5.2h5.8"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24">
+    <path d="M12 4.6l8.2 14.2a1 1 0 0 1-.9 1.5H4.7a1 1 0 0 1-.9-1.5z"/>
+    <path d="M12 10v4M12 16.6v.1"/>
+  </symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="8.4"/><path d="M12 7.6V12l3 1.8"/>
+  </symbol>
+  <symbol id="i-activity" viewBox="0 0 24 24">
+    <path d="M3.4 12.6h4l2.6-6 3.6 11 2.4-5h4.6"/>
+  </symbol>
+</svg>
+
+<div class="app" id="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg viewBox="0 0 24 24"><path d="M3.4 12.6h3.8l2.1-5 3.4 9.2 2.3-4.2h5"/></svg>
+      </div>
+      <div class="brand-text">
+        <div class="brand-title">健康管理系统<span class="brand-tag">HMS</span></div>
+        <div class="brand-sub">EXAM CENTER · V1.0</div>
+      </div>
+    </div>
+
+    <nav class="nav" id="nav" aria-label="主导航"></nav>
+
+    <div class="side-foot">
+      <button class="user" type="button" title="管理员">
+        <span class="avatar">管</span>
+        <span class="user-text">
+          <span class="user-name">管理员</span>
+          <span class="user-role">ADMIN · ONLINE</span>
+        </span>
+      </button>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <button class="icon-btn" id="toggleBtn" type="button" title="收起 / 展开侧边栏（⌘B）" aria-label="收起或展开侧边栏">
+        <svg class="icon"><use href="#i-sidebar"></use></svg>
+      </button>
+      <div class="topbar-title" id="pageTitle">控制台</div>
+      <div class="topbar-right">
+        <span class="live"><i></i>SYSTEM NORMAL</span>
+        <label class="search">
+          <svg class="icon"><use href="#i-search"></use></svg>
+          <input type="search" placeholder="体检人 / 体检号 / 单位" aria-label="搜索">
+        </label>
+        <button class="icon-btn" type="button" title="通知">
+          <svg class="icon"><use href="#i-bell"></use></svg>
+        </button>
+        <div class="top-avatar" title="管理员">管</div>
+      </div>
+    </header>
+
+    <div class="scroll">
+      <section class="hero">
+        <div class="hero-main">
+          <div class="hero-tag">2026-12-20 · 周日 · 上午班次 <span>/ 实时</span></div>
+          <h1>体检运行概览</h1>
+          <p>今日预约 128 人 · 已完成 96 人 · 平均出检时长 42 分钟</p>
+          <div class="hero-metrics">
+            <div class="metric"><b>18<i>人</i></b><span>在检队列</span></div>
+            <div class="metric"><b>42<i>min</i></b><span>平均出检</span></div>
+            <div class="metric"><b>99.2<i>%</i></b><span>设备在线率</span></div>
+          </div>
+        </div>
+        <div class="ring-wrap">
+          <svg class="ring" viewBox="0 0 132 132">
+            <circle class="bg" cx="66" cy="66" r="56"/>
+            <circle class="fg" cx="66" cy="66" r="56" stroke-dasharray="351.9" stroke-dashoffset="88"/>
+          </svg>
+          <div class="ring-text"><b>75%</b><span>今日完成</span></div>
+        </div>
+      </section>
+
+      <section class="stats">
+        <div class="stat">
+          <div class="stat-top">
+            <span class="stat-label">今日到检</span>
+            <span class="stat-ico"><svg class="icon"><use href="#i-pulse"></use></svg></span>
+          </div>
+          <div class="stat-value">96<small>/128</small></div>
+          <div class="stat-foot">
+            <span class="stat-note">较昨日 <b class="up">+12</b></span>
+            <svg class="spark" viewBox="0 0 66 22"><path d="M1 17 L11 14 L21 16 L31 9 L41 11 L51 5 L65 7" fill="none" stroke="#19e3b1" stroke-width="1.6" stroke-linecap="round"/></svg>
+          </div>
+        </div>
+        <div class="stat">
+          <div class="stat-top">
+            <span class="stat-label">待总检</span>
+            <span class="stat-ico"><svg class="icon"><use href="#i-shield"></use></svg></span>
+          </div>
+          <div class="stat-value">12</div>
+          <div class="stat-foot">
+            <span class="stat-note"><b class="warn">3</b> 份超 24 小时</span>
+            <svg class="spark" viewBox="0 0 66 22"><path d="M1 8 L11 11 L21 9 L31 14 L41 12 L51 16 L65 15" fill="none" stroke="#ffb340" stroke-width="1.6" stroke-linecap="round"/></svg>
+          </div>
+        </div>
+        <div class="stat">
+          <div class="stat-top">
+            <span class="stat-label">报告待发</span>
+            <span class="stat-ico"><svg class="icon"><use href="#i-doc"></use></svg></span>
+          </div>
+          <div class="stat-value">34</div>
+          <div class="stat-foot">
+            <span class="stat-note">PDF 已生成 28 份</span>
+            <svg class="spark" viewBox="0 0 66 22"><path d="M1 16 L11 15 L21 12 L31 13 L41 9 L51 10 L65 5" fill="none" stroke="#35c8ff" stroke-width="1.6" stroke-linecap="round"/></svg>
+          </div>
+        </div>
+        <div class="stat">
+          <div class="stat-top">
+            <span class="stat-label">异常指标</span>
+            <span class="stat-ico"><svg class="icon"><use href="#i-alert"></use></svg></span>
+          </div>
+          <div class="stat-value">7</div>
+          <div class="stat-foot">
+            <span class="stat-note">需复核 <b class="down">2</b> 项</span>
+            <svg class="spark" viewBox="0 0 66 22"><path d="M1 11 L11 9 L21 13 L31 8 L41 14 L51 10 L65 12" fill="none" stroke="#ff6b8a" stroke-width="1.6" stroke-linecap="round"/></svg>
+          </div>
+        </div>
+      </section>
+
+      <section class="panels">
+        <div class="card panel">
+          <div class="panel-head">
+            <div>
+              <div class="panel-title">体检队列吞吐</div>
+              <div class="panel-sub">REAL-TIME THROUGHPUT / 09:00 — 12:00</div>
+            </div>
+          </div>
+          <svg class="ecg" viewBox="0 0 640 140" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="ecgGrad" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0" stop-color="#19e3b1" stop-opacity=".15"/>
+                <stop offset=".28" stop-color="#19e3b1"/>
+                <stop offset=".68" stop-color="#35c8ff"/>
+                <stop offset="1" stop-color="#35c8ff" stop-opacity=".15"/>
+              </linearGradient>
+            </defs>
+            <line x1="0" y1="92" x2="640" y2="92" stroke="rgba(126,216,232,.10)" stroke-width="1"/>
+            <line x1="0" y1="46" x2="640" y2="46" stroke="rgba(126,216,232,.05)" stroke-width="1"/>
+            <path d="M0 92 L48 92 L54 86 L60 92 L74 92 L78 44 L84 120 L90 72 L96 92 L128 92 L134 84 L140 92 L168 92 L172 52 L178 114 L184 76 L190 92 L222 92 L228 86 L234 92 L262 92 L266 48 L272 118 L278 70 L284 92 L316 92 L322 86 L328 92 L356 92 L360 56 L366 110 L372 78 L378 92 L410 92 L416 86 L422 92 L450 92 L454 50 L460 116 L466 74 L472 92 L504 92 L510 86 L516 92 L548 92 L552 54 L558 112 L564 76 L570 92 L640 92"
+              fill="none" stroke="url(#ecgGrad)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <div class="ecg-foot">
+            <div><b>96</b><span>已完成</span></div>
+            <div><b>18</b><span>峰值并发</span></div>
+            <div><b>42min</b><span>平均出检</span></div>
+            <div><b>3.2min</b><span>报告生成</span></div>
+          </div>
+        </div>
+
+        <div class="card panel">
+          <div class="panel-head">
+            <div>
+              <div class="panel-title">待处理</div>
+              <div class="panel-sub">PENDING / 4 ITEMS</div>
+            </div>
+          </div>
+          <div class="todo">
+            <div class="todo-row">
+              <span class="todo-dot" style="background:#ffb340;color:#ffb340"></span>
+              <div class="todo-main">
+                <div class="todo-t">张伟 · 胸片报告待总审</div>
+                <div class="todo-s">10 MIN AGO</div>
+              </div>
+              <svg class="icon todo-go"><use href="#i-chevron"></use></svg>
+            </div>
+            <div class="todo-row">
+              <span class="todo-dot" style="background:#35c8ff;color:#35c8ff"></span>
+              <div class="todo-main">
+                <div class="todo-t">李静 · 报告待签发</div>
+                <div class="todo-s">22 MIN AGO</div>
+              </div>
+              <svg class="icon todo-go"><use href="#i-chevron"></use></svg>
+            </div>
+            <div class="todo-row">
+              <span class="todo-dot" style="background:#ff6b8a;color:#ff6b8a"></span>
+              <div class="todo-main">
+                <div class="todo-t">王海 · 检查单异常提醒</div>
+                <div class="todo-s">1 HOUR AGO</div>
+              </div>
+              <svg class="icon todo-go"><use href="#i-chevron"></use></svg>
+            </div>
+            <div class="todo-row">
+              <span class="todo-dot" style="background:#5c7683;color:#5c7683"></span>
+              <div class="todo-main">
+                <div class="todo-t">单位「杭州城建」结算待确认</div>
+                <div class="todo-s">2 HOURS AGO</div>
+              </div>
+              <svg class="icon todo-go"><use href="#i-chevron"></use></svg>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card specs">
+        <div class="specs-head">
+          <h2>收起态 · 图标一览</h2>
+          <p>78PX RAIL / 20PT STROKE / HOVER TO EXPAND</p>
+        </div>
+        <div class="icon-grid">
+          <div class="tile"><svg class="icon"><use href="#i-grid"></use></svg><small>控制台</small></div>
+          <div class="tile"><svg class="icon"><use href="#i-user-plus"></use></svg><small>登记管理</small></div>
+          <div class="tile"><svg class="icon"><use href="#i-doc"></use></svg><small>结果管理</small></div>
+          <div class="tile"><svg class="icon"><use href="#i-shield"></use></svg><small>总检管理</small></div>
+          <div class="tile"><svg class="icon"><use href="#i-sliders"></use></svg><small>检查单设置</small></div>
+          <div class="tile"><svg class="icon"><use href="#i-gear"></use></svg><small>系统配置</small></div>
+        </div>
+        <div class="chips">
+          <span class="chip">EXPAND 252PX</span>
+          <span class="chip">RAIL 78PX</span>
+          <span class="chip">HIT 46×46</span>
+          <span class="chip">RADIUS 9 / 11</span>
+          <span class="chip">BLUR 28PX</span>
+          <span class="chip">MOTION 420MS</span>
+        </div>
+        <div class="hintbar">
+          <kbd>⌘</kbd><kbd>B</kbd>
+          <span>或点击顶部侧栏按钮切换；收起后悬停图标弹出名称，父级直接浮出二级菜单。</span>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var MENUS = [
+    { id: 'dashboard', label: '控制台', icon: 'i-grid' },
+    { id: 'register', label: '登记管理', icon: 'i-user-plus', children: [
+      { id: 'register-list', label: '体检列表' },
+      { id: 'register-checkin', label: '到检登记' }
+    ]},
+    { id: 'result', label: '结果管理', icon: 'i-doc', children: [
+      { id: 'result-input', label: '结果录入' }
+    ]},
+    { id: 'chief', label: '总检管理', icon: 'i-shield', children: [
+      { id: 'chief-pre', label: '预总检' },
+      { id: 'chief-audit', label: '总审' }
+    ]},
+    { id: 'sheet', label: '检查单设置', icon: 'i-sliders' },
+    { id: 'sys', label: '系统配置', icon: 'i-gear', children: [
+      { id: 'sys-message', label: '消息管理' }
+    ]}
+  ];
+
+  var GROUPS = [
+    { label: 'Workspace', cn: '工作台', ids: ['dashboard'] },
+    { label: 'Exam Flow', cn: '体检业务', ids: ['register', 'result', 'chief', 'sheet'] },
+    { label: 'System', cn: '系统', ids: ['sys'] }
+  ];
+
+  var app = document.getElementById('app');
+  var nav = document.getElementById('nav');
+  var pageTitle = document.getElementById('pageTitle');
+  var toggleBtn = document.getElementById('toggleBtn');
+  var toastEl = document.getElementById('toast');
+  var active = 'dashboard';
+  var toastTimer = null;
+
+  function main(id) {
+    for (var i = 0; i < MENUS.length; i++) if (MENUS[i].id === id) return MENUS[i];
+    return null;
+  }
+  function child(id) {
+    for (var i = 0; i < MENUS.length; i++) {
+      var cs = MENUS[i].children || [];
+      for (var j = 0; j < cs.length; j++) if (cs[j].id === id) return { item: MENUS[i], sub: cs[j] };
+    }
+    return null;
+  }
+  function labelOf(id) {
+    var m = main(id);
+    if (m) return m.label;
+    var c = child(id);
+    return c ? c.sub.label : '';
+  }
+  function icon(id) { return '<svg class="icon"><use href="#' + id + '"></use></svg>'; }
+
+  function render() {
+    var html = '';
+    GROUPS.forEach(function (g, gi) {
+      html += '<div class="group"><div class="group-label">' + g.label + '<em>0' + (gi + 1) + '</em></div>' +
+        '<ul class="list" aria-label="' + g.cn + '">';
+      g.ids.forEach(function (id) {
+        var m = main(id);
+        if (!m) return;
+        if (m.children && m.children.length) {
+          html += '<li class="item has-children" data-id="' + m.id + '">' +
+            '<button class="row" type="button" data-act="parent" data-id="' + m.id + '" aria-expanded="false">' +
+              icon(m.icon) + '<span class="label">' + m.label + '</span>' +
+              '<svg class="icon chev"><use href="#i-chevron"></use></svg>' +
+              '<span class="dot"></span>' +
+            '</button>' +
+            '<div class="sub"><div class="sub-inner">';
+          m.children.forEach(function (c) {
+            html += '<button class="row subrow" type="button" data-act="open" data-id="' + c.id + '">' +
+              '<span class="label">' + c.label + '</span></button>';
+          });
+          html += '</div></div><div class="flyout"><div class="flyout-title">' + m.label + '</div>';
+          m.children.forEach(function (c) {
+            html += '<button class="flyout-row" type="button" data-act="open" data-id="' + c.id + '">' + c.label + '</button>';
+          });
+          html += '</div></li>';
+        } else {
+          html += '<li class="item" data-id="' + m.id + '">' +
+            '<button class="row" type="button" data-act="open" data-id="' + m.id + '">' +
+              icon(m.icon) + '<span class="label">' + m.label + '</span>' +
+            '</button><span class="tip">' + m.label + '</span></li>';
+        }
+      });
+      html += '</ul></div>';
+    });
+    nav.innerHTML = html;
+  }
+
+  function applyActive() {
+    nav.querySelectorAll('.row').forEach(function (el) {
+      el.classList.toggle('is-active', el.dataset.id === active && el.dataset.act === 'open');
+    });
+    nav.querySelectorAll('.item').forEach(function (li) { li.classList.remove('has-active'); });
+    nav.querySelectorAll('.flyout-row').forEach(function (el) {
+      el.classList.toggle('is-active', el.dataset.id === active);
+    });
+    var c = child(active);
+    if (c) {
+      var li = nav.querySelector('.item[data-id="' + c.item.id + '"]');
+      if (li) {
+        li.classList.add('has-active', 'open');
+        var btn = li.querySelector('.row');
+        if (btn) btn.setAttribute('aria-expanded', 'true');
+      }
+    }
+    pageTitle.textContent = labelOf(active) || '控制台';
+  }
+
+  function toast(text) {
+    toastEl.textContent = text;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 1500);
+  }
+
+  function setActive(id) {
+    active = id;
+    applyActive();
+    toast('已切换到「' + labelOf(id) + '」');
+  }
+
+  function toggleGroup(id) {
+    var li = nav.querySelector('.item[data-id="' + id + '"]');
+    if (!li) return;
+    var open = li.classList.toggle('open');
+    var btn = li.querySelector('.row');
+    if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
+  nav.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-act]');
+    if (!btn || !nav.contains(btn)) return;
+    var id = btn.dataset.id;
+    if (btn.dataset.act === 'parent') {
+      if (app.classList.contains('is-collapsed')) {
+        setCollapsed(false);
+        var li = nav.querySelector('.item[data-id="' + id + '"]');
+        if (li) li.classList.add('open');
+        return;
+      }
+      toggleGroup(id);
+      return;
+    }
+    if (app.classList.contains('is-collapsed')) setCollapsed(false);
+    setActive(id);
+  });
+
+  function setCollapsed(v) {
+    app.classList.toggle('is-collapsed', v);
+    toggleBtn.setAttribute('aria-pressed', v ? 'true' : 'false');
+  }
+
+  toggleBtn.addEventListener('click', function () {
+    setCollapsed(!app.classList.contains('is-collapsed'));
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if ((e.metaKey || e.ctrlKey) && String(e.key).toLowerCase() === 'b') {
+      e.preventDefault();
+      setCollapsed(!app.classList.contains('is-collapsed'));
+    }
+  });
+
+  render();
+  applyActive();
+})();
+</script>
+</body>
+</html>

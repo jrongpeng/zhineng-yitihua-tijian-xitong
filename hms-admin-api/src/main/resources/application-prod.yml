@@ -1,0 +1,29 @@
+spring:
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${HMS_DB_HOST:127.0.0.1}:3306/hms?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=true
+    username: ${HMS_DB_USER:hms}
+    password: ENC(${HMS_DB_PASSWORD:placeholder})
+    hikari:
+      maximum-pool-size: 40
+      minimum-idle: 10
+  data:
+    redis:
+      host: ${HMS_REDIS_HOST:127.0.0.1}
+      port: 6379
+      password: ENC(${HMS_REDIS_PASSWORD:placeholder})
+  rabbitmq:
+    host: ${HMS_MQ_HOST:127.0.0.1}
+    username: ${HMS_MQ_USER:guest}
+    password: ENC(${HMS_MQ_PASSWORD:placeholder})
+
+mybatis-plus:
+  mapper-locations: classpath*:/mapper/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    db-config:
+      logic-delete-field: isDeleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+      id-type: assign_id

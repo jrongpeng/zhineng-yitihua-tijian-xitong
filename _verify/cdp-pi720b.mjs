@@ -1,0 +1,20 @@
+import fs from 'fs';
+const PORT = 9333;
+const tabs = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
+const tab = tabs.find((t) => t.type === 'page' && t.url.includes('5173'));
+const ws = new WebSocket(tab.webSocketDebuggerUrl);
+let seq = 0; const pending = new Map();
+function send(m, p = {}) { return new Promise((res, rej) => { const id = ++seq; pending.set(id, { res, rej }); ws.send(JSON.stringify({ id, method: m, params: p })); }); }
+ws.onmessage = (ev) => { const m = JSON.parse(ev.data); if (m.id && pending.has(m.id)) { const p = pending.get(m.id); pending.delete(m.id); m.error ? p.rej(new Error(JSON.stringify(m.error))) : p.res(m.result); } };
+await new Promise((r) => (ws.onopen = r));
+await send('Page.enable'); await send('Runtime.enable');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const ev = (e) => send('Runtime.evaluate', { expression: e, returnByValue: true, awaitPromise: true }).then((r) => r.result.value ?? r.result.description);
+const shot = async (p) => { const s = await send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(p, Buffer.from(s.data, 'base64')); };
+await send('Emulation.setDeviceMetricsOverride', { width: 1600, height: 1000, deviceScaleFactor: 1, mobile: false });
+await send('Page.navigate', { url: 'http://127.0.0.1:5173/onsite-register' }); await sleep(10000);
+await ev(`(function(){var s=document.querySelector('.uc-box input').__vueParentComponent.setupState;s.form.name='张三';s.form.idCardNo='110101199003072316';s.form.sexFlag='1';s.queryPersonItems();return 1})()`);
+await sleep(3000);
+console.log('DLG:', await ev(`(function(){var d=document.querySelector('.person-items-dlg');var r=d.getBoundingClientRect();var t=d.querySelector('.el-table');return JSON.stringify({w:Math.round(r.width),h:Math.round(r.height),scroll:t.scrollWidth,client:t.clientWidth,bodyScroll:d.querySelector('.el-dialog__body').scrollWidth,bodyClient:d.querySelector('.el-dialog__body').clientWidth})})()`));
+await shot('D:/DownLoad/hms-parent/_verify/pi-720b.png');
+process.exit(0);

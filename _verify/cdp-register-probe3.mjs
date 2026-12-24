@@ -1,0 +1,25 @@
+import fs from 'fs';
+const PORT = 9333;
+const login = await (await fetch('http://127.0.0.1:8079/admin/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'admin', password: '123456' }) })).json();
+const token = login?.data?.accessToken;
+const tabs = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
+const tab = tabs.find((t) => t.type === 'page' && t.url.includes('5173'));
+const ws = new WebSocket(tab.webSocketDebuggerUrl);
+let seq = 0; const pending = new Map(); const errs = []; const net = [];
+function send(m, p = {}) { return new Promise((res, rej) => { const id = ++seq; pending.set(id, { res, rej }); ws.send(JSON.stringify({ id, method: m, params: p })); }); }
+ws.onmessage = (ev) => { const m = JSON.parse(ev.data); if (m.id && pending.has(m.id)) { const p = pending.get(m.id); pending.delete(m.id); m.error ? p.rej(new Error(JSON.stringify(m.error))) : p.res(m.result); }
+  if (m.method === 'Runtime.exceptionThrown') errs.push((m.params.exceptionDetails.exception?.description||'').slice(0,120));
+  if (m.method === 'Network.responseReceived' && /print\/dispatch/.test(m.params.response.url)) net.push('dispatch ' + m.params.response.status);
+};
+await new Promise((r) => (ws.onopen = r));
+await send('Page.enable'); await send('Runtime.enable'); await send('Network.enable');
+await send('Emulation.setDeviceMetricsOverride', { width: 1560, height: 940, deviceScaleFactor: 1, mobile: false });
+const ev = (e) => send('Runtime.evaluate', { expression: e, returnByValue: true, awaitPromise: true }).then((r) => r.result.value ?? r.result.description);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+await send('Page.reload'); await sleep(8000);
+console.log('ROWS:', await ev(`document.querySelectorAll('.el-table__body tr.el-table__row').length`));
+console.log('FIRSTROW:', await ev(`(document.querySelector('.el-table__body tr.el-table__row')||{}).innerText?.replace(/\\s+/g,' ').slice(0,120)||'NONE'`));
+const { data } = await send('Page.captureScreenshot', { format: 'png' });
+fs.writeFileSync('D:/DownLoad/hms-parent/_verify/register-page.png', Buffer.from(data, 'base64'));
+console.log('ERRS:', JSON.stringify(errs.slice(-3)));
+process.exit(0);

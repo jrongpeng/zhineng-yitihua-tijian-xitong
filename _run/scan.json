@@ -1,0 +1,209 @@
+{
+  "found": true,
+  "person": {
+    "visitNo": "TJ202612210001",
+    "name": "联调测试",
+    "personStatus": "10",
+    "statusName": "登记",
+    "statusColor": "#86909C",
+    "gender": "男",
+    "age": 36,
+    "idCard": "33010619900101123X",
+    "phone": "13900001111",
+    "archiveNo": "TJ202612210001",
+    "packageName": "入职（1）",
+    "companyName": "个人",
+    "examType": "01",
+    "campusId": "1",
+    "examDate": "",
+    "deptName": "",
+    "orderId": "4000000000000002020",
+    "idcardPhoto": "",
+    "sitePhoto": ""
+  },
+  "depts": [
+    {
+      "value": "一般检查",
+      "label": "一般检查"
+    },
+    {
+      "value": "内科",
+      "label": "内科"
+    },
+    {
+      "value": "外科",
+      "label": "外科"
+    },
+    {
+      "value": "眼科",
+      "label": "眼科"
+    },
+    {
+      "value": "视力",
+      "label": "视力"
+    },
+    {
+      "value": "耳鼻喉科",
+      "label": "耳鼻喉科"
+    },
+    {
+      "value": "心电图",
+      "label": "心电图"
+    },
+    {
+      "value": "检验科",
+      "label": "检验科"
+    },
+    {
+      "value": "B超",
+      "label": "B超"
+    },
+    {
+      "value": "放射科",
+      "label": "放射科"
+    },
+    {
+      "value": "其他",
+      "label": "其他"
+    }
+  ],
+  "combos": [
+    {
+      "itemId": "5000000000000047987",
+      "comboCode": "1",
+      "comboName": "一般检查",
+      "deptName": "一般检查",
+      "status": "0",
+      "statusName": "未检"
+    },
+    {
+      "itemId": "5000000000000047988",
+      "comboCode": "33",
+      "comboName": "内科",
+      "deptName": "内科",
+      "status": "0",
+      "statusName": "未检"
+    },
+    {
+      "itemId": "5000000000000047989",
+      "comboCode": "41",
+      "comboName": "外科",
+      "deptName": "外科",
+      "status": "0",
+      "statusName": "未检"
+    },
+    {
+      "itemId": "5000000000000047990",
+      "comboCode": "48",
+      "comboName": "眼科（色盲）",
+      "deptName": "眼科",
+      "status": "0",
+      "statusName": "未检"
+    },
+    {
+      "itemId": "5000000000000048002",
+      "comboCode": "449",
+      "comboName": "视力",
+      "deptName": "视力",
+      "status": "0",
+      "statusName": "未检"
+    },
+    {
+      "itemId": "5000000000000047991",
+      "comboCode": "55",
+      "comboName": "耳鼻咽喉科",
+      "deptName": "耳鼻喉科",
+      "status": "0",
+      "statusName": "未检"
+    },
+    {
+      "itemId": "5000000000000047992",
+      "comboCode": "70",
+      "comboName": "心电图",
+      "deptName": "心电图",
+      "status": "0",
+      "statusName": "未检"
+    },
+    {
+      "itemId": "5000000000000047993",
+      "comboCode": "87",
+      "comboName": "血常规",
+      "deptName": "检验科",
+      "status": "0",
+      "statusName": "未检"
+    },
+    {
+      "itemId": "5000000000000047995",
+      "comboCode": "103",
+      "comboName": "尿流式分析",
+      "deptName": "检验科",
+      "status": "0",
+      "statusName": "未检"
+    },
+    {
+      "itemId": "5000000000000047996",
+      "comboCode": "131",
+      "comboName": "肝功能七项",
+      "deptName": "检验科",
+      "status": "0",
+      "statusName": "未检"
+    },
+    {
+      "itemId": "5000000000000047997",
+      "comboCode": "151",
+      "comboName": "肌酐",
+      "deptName": "检验科",
+      "status": "0",
+      "statusName": "未检"
+    },
+    {
+      "itemId": "5000000000000047998",
+      "comboCode": "154",
+      "comboName": "尿素氮",
+      "deptName": "检验科",
+      "status": "0",
+      "statusName": "未检"
+    },
+    {
+      "itemId": "5000000000000047999",
+      "comboCode": "203",
+      "comboName": "空腹血糖",
+      "deptName": "检验科",
+      "status": "0",
+      "statusName": "未检"
+    },
+    {
+      "itemId": "5000000000000048000",
+      "comboCode": "402",
+      "comboName": "腹部彩超(肝胆胰脾双肾）",
+      "deptName": "B超",
+      "status": "0",
+      "statusName": "未检"
+    },
+    {
+      "itemId": "5000000000000047994",
+      "comboCode": "101",
+      "comboName": "胸部正位片",
+      "deptName": "放射科",
+      "status": "0",
+      "statusName": "未检"
+    },
+    {
+      "itemId": "5000000000000048001",
+      "comboCode": "419",
+      "comboName": "其他调价",
+      "deptName": "其他",
+      "status": "0",
+      "statusName": "未检"
+    },
+    {
+      "itemId": "5000000000000048003",
+      "comboCode": "536",
+      "comboName": "营养自助早餐",
+      "deptName": "其他",
+      "status": "0",
+      "statusName": "未检"
+    }
+  ],
+  "items": []
+}

@@ -1,0 +1,23 @@
+import fs from 'fs';
+const PORT = 9333;
+const tabs = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
+const tab = tabs.find((t) => t.type === 'page' && t.url.includes('5173'));
+const ws = new WebSocket(tab.webSocketDebuggerUrl);
+let seq = 0; const pending = new Map();
+function send(m, p = {}) { return new Promise((res, rej) => { const id = ++seq; pending.set(id, { res, rej }); ws.send(JSON.stringify({ id, method: m, params: p })); }); }
+ws.onmessage = (ev) => { const m = JSON.parse(ev.data); if (m.id && pending.has(m.id)) { const p = pending.get(m.id); pending.delete(m.id); m.error ? p.rej(new Error(JSON.stringify(m.error))) : p.res(m.result); } };
+await new Promise((r) => (ws.onopen = r));
+await send('Page.enable'); await send('Runtime.enable');
+const ev = (e) => send('Runtime.evaluate', { expression: e, returnByValue: true }).then((r) => r.result.value ?? r.result.description);
+await send('Emulation.setDeviceMetricsOverride', { width: 1600, height: 1000, deviceScaleFactor: 1, mobile: false });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+await send('Page.navigate', { url: 'http://127.0.0.1:5173/onsite-register' }); await sleep(8500);
+await ev(`(function(){var f=document.querySelector('.fold');if(f&&!f.classList.contains('open'))f.querySelector('.fold-hd').click();return 1})()`);
+await sleep(700);
+await ev(`(function(){var b=Array.from(document.querySelectorAll('.with-btn button')).find(x=>x.innerText.trim()==='选择');if(b)b.click();return 1})()`);
+await sleep(2400);
+const b = JSON.parse(await ev(`(function(){var d=document.querySelector('.unit-pick-dlg');var r=d.getBoundingClientRect();return JSON.stringify({x:r.x,y:r.y,w:r.width,h:r.height})})()`));
+const s = await send('Page.captureScreenshot', { format: 'png', clip: { x: b.x + b.w - 260, y: b.y + 60, width: 260, height: b.h - 100, scale: 3 } });
+fs.writeFileSync('D:/DownLoad/hms-parent/_verify/unit-pick-status-zoom.png', Buffer.from(s.data,'base64'));
+console.log('TAG:', await ev(`(function(){var t=document.querySelector('.unit-pick-table .el-tag');if(!t)return 'none';var r=t.getBoundingClientRect();return JSON.stringify({w:Math.round(r.width),h:Math.round(r.height),txt:t.innerText,fs:getComputedStyle(t).fontSize,pd:getComputedStyle(t).padding})})()`));
+process.exit(0);

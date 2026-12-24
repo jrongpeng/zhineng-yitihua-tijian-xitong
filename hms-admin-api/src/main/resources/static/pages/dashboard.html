@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>控制台</title>
+<link rel="stylesheet" href="/css/app.css">
+<link rel="stylesheet" href="/css/field.css">
+</head>
+<body>
+<div class="page">
+  <div class="page-header">
+    <div class="page-title">控制台</div>
+    <div class="page-desc" id="welcomeLine">欢迎使用健康管理系统</div>
+  </div>
+
+  <div class="stat-grid">
+    <div class="stat-card">
+      <div class="stat-label">体检总人次</div>
+      <div class="stat-value" id="statTotal">-</div>
+      <div class="stat-trend">全部体检记录</div>
+      <div class="stat-icon">▤</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">今日到检</div>
+      <div class="stat-value" id="statToday">-</div>
+      <div class="stat-trend">今日登记人数</div>
+      <div class="stat-icon">☀</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">待总检</div>
+      <div class="stat-value" id="statChief">-</div>
+      <div class="stat-trend">等待预总检处理</div>
+      <div class="stat-icon">⚕</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">系统状态</div>
+      <div class="stat-value" style="font-size:20px;color:#1a9c6b">运行正常</div>
+      <div class="stat-trend">后台服务在线</div>
+      <div class="stat-icon">✓</div>
+    </div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1.4fr 1fr;gap:16px">
+    <div class="card">
+      <div class="card-body">
+        <div style="font-size:15px;font-weight:700;margin-bottom:14px">最近体检记录</div>
+        <div id="recentVisits"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-body">
+        <div style="font-size:15px;font-weight:700;margin-bottom:14px">快捷入口</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <button class="btn" onclick="parent.App.openTab('exam:register:add','到检登记','/pages/checkin.html')">到检登记</button>
+          <button class="btn" onclick="parent.App.openTab('exam:result:input','结果录入','/pages/result.html')">结果录入</button>
+          <button class="btn" onclick="parent.App.openTab('exam:chief:pre','预总检','/pages/chief.html')">预总检</button>
+          <button class="btn" onclick="parent.App.openTab('sys:config:message','消息管理','/pages/message.html')">消息管理</button>
+        </div>
+        <div style="margin-top:20px;padding:14px;background:#f7f9fb;border-radius:8px;font-size:12px;color:#7a8b9a;line-height:1.9">
+          <strong style="color:#1f2d3d">系统说明</strong><br>
+          后端服务：admin 8079 / miniapp 8081 / enterprise 8082<br>
+          接口文档：<a href="/swagger-ui/index.html" target="_blank" style="color:#0d7a6f">Swagger UI</a><br>
+          所有业务接口均需 Bearer Token
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="/js/common.js"></script>
+<script>
+(function () {
+  var user = Common.getUser();
+  document.getElementById('welcomeLine').textContent =
+    '你好，' + (user.realName || user.username || '管理员') + '，以下是系统概况';
+
+  Common.get('/admin/register/list?pageNum=1&pageSize=5')
+    .then(function (data) {
+      var list = (data && data.list) || [];
+      var total = (data && data.total) || 0;
+      document.getElementById('statTotal').textContent = total;
+      document.getElementById('statToday').textContent = list.filter(function (v) {
+        var t = v.checkinTime || v.createdAt;
+        if (!t) return false;
+        var d = new Date(t);
+        var now = new Date();
+        return d.toDateString() === now.toDateString();
+      }).length;
+      document.getElementById('statChief').textContent = list.filter(function (v) {
+        return v.statusCode === 40 || v.status === '待总检';
+      }).length;
+      renderRecent(list);
+    })
+    .catch(function (e) {
+      document.getElementById('statTotal').textContent = '-';
+      document.getElementById('recentVisits').innerHTML =
+        '<div class="empty-state"><div class="empty-icon">▤</div>暂无数据（' + Common.escapeHtml(e.message) + '）</div>';
+    });
+
+  function renderRecent(list) {
+    if (!list.length) {
+      document.getElementById('recentVisits').innerHTML =
+        '<div class="empty-state"><div class="empty-icon">▤</div>暂无体检记录</div>';
+      return;
+    }
+    var html = '<table class="data-table"><thead><tr>' +
+      '<th>体检号</th><th>姓名</th><th>性别</th><th>状态</th><th>登记时间</th></tr></thead><tbody>';
+    list.forEach(function (v) {
+      html += '<tr>' +
+        '<td>' + Common.escapeHtml(v.visitNo || '-') + '</td>' +
+        '<td>' + Common.escapeHtml(v.name || '-') + '</td>' +
+        '<td>' + (v.gender === 1 ? '男' : v.gender === 2 ? '女' : '-') + '</td>' +
+        '<td>' + statusBadge(v) + '</td>' +
+        '<td>' + Common.formatDate(v.checkinTime || v.createdAt) + '</td>' +
+        '</tr>';
+    });
+    html += '</tbody></table>';
+    document.getElementById('recentVisits').innerHTML = html;
+  }
+
+  function statusBadge(v) {
+    var s = v.statusName || v.status || '';
+    if (!s && v.statusCode != null) {
+      s = '状态' + v.statusCode;
+    }
+    var cls = 'badge-gray';
+    if (/完成|已出|发布/.test(s)) cls = 'badge-green';
+    else if (/检查|检中|进行/.test(s)) cls = 'badge-orange';
+    else if (/危急|阳性/.test(s)) cls = 'badge-red';
+    return '<span class="badge ' + cls + '">' + Common.escapeHtml(s || '-') + '</span>';
+  }
+})();
+</script>
+</body>
+</html>

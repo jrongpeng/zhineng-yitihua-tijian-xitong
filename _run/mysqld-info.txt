@@ -1,0 +1,20 @@
+=== mysqld processes ===
+
+ProcessId   : 23992
+CommandLine : "D:\Program Files\MySQL5\MySQL Server 5.7\bin\mysqld.exe" --defaults-file="D:\ProgramData\MySQL5\MySQL Server 5.7\my.ini" MySQL57
+
+=== D datadir ===
+
+Name               LastWriteTime
+----               -------------
+mysql              2025-05-15 14:33:33
+performance_schema 2025-05-15 14:33:33
+sys                2025-05-15 14:33:33
+tj                 2025-10-20 11:34:54
+
+=== D datadir err logs ===
+
+Name        Length LastWriteTime
+----        ------ -------------
+LEORINO.err 987940 2026-12-15 23:35:35
+

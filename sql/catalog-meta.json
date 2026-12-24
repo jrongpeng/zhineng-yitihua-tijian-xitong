@@ -1,0 +1,485 @@
+{
+  "department": {
+    "table": "exam_department",
+    "title": "科室管理",
+    "file": "科室管理清单.xlsx",
+    "columns": [
+      {
+        "prop": "dept_code",
+        "label": "科室编码",
+        "sqlType": "VARCHAR(64)",
+        "search": true,
+        "editable": true
+      },
+      {
+        "prop": "dept_name",
+        "label": "科室名称",
+        "sqlType": "VARCHAR(128)",
+        "search": true,
+        "editable": true
+      },
+      {
+        "prop": "general_flag",
+        "label": "全科体检标记",
+        "sqlType": "VARCHAR(16)",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "sort_no",
+        "label": "排序号",
+        "sqlType": "INT",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "remark",
+        "label": "备注",
+        "sqlType": "VARCHAR(255)",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "status",
+        "label": "状态",
+        "sqlType": "TINYINT",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "letter_index",
+        "label": "字母索引",
+        "sqlType": "VARCHAR(64)",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "id",
+        "label": "科室ID",
+        "sqlType": "BIGINT",
+        "search": false,
+        "editable": false
+      }
+    ]
+  },
+  "diagnosis": {
+    "table": "kb_diagnosis",
+    "title": "诊断管理",
+    "file": "诊断管理清单.xlsx",
+    "columns": [
+      {
+        "prop": "diag_code",
+        "label": "诊断编码",
+        "sqlType": "VARCHAR(64)",
+        "search": true,
+        "editable": true
+      },
+      {
+        "prop": "star_level",
+        "label": "诊断星级",
+        "sqlType": "VARCHAR(16)",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "diag_result",
+        "label": "诊断结果",
+        "sqlType": "VARCHAR(255)",
+        "search": true,
+        "editable": true
+      },
+      {
+        "prop": "sort_no",
+        "label": "排序号",
+        "sqlType": "INT",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "status",
+        "label": "状态",
+        "sqlType": "TINYINT",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "suggestion",
+        "label": "诊断建议",
+        "sqlType": "TEXT",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "dept_name",
+        "label": "所属科室",
+        "sqlType": "VARCHAR(512)",
+        "search": true,
+        "editable": true
+      },
+      {
+        "prop": "expert_tip",
+        "label": "专家提示",
+        "sqlType": "TEXT",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "medical_explain",
+        "label": "医学解释",
+        "sqlType": "TEXT",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "creator",
+        "label": "录入人",
+        "sqlType": "VARCHAR(64)",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "created_at_input",
+        "label": "录入日期",
+        "sqlType": "VARCHAR(32)",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "ref_count",
+        "label": "被引用",
+        "sqlType": "VARCHAR(32)",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "dept_ids",
+        "label": "科室ID集合",
+        "sqlType": "JSON",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "id",
+        "label": "诊断ID",
+        "sqlType": "BIGINT",
+        "search": false,
+        "editable": false
+      }
+    ]
+  },
+  "exam-item": {
+    "table": "kb_exam_item",
+    "title": "体检项目",
+    "file": "体检项目清单.xlsx",
+    "columns": [
+      {
+        "prop": "item_code",
+        "label": "项目编码",
+        "sqlType": "VARCHAR(64)",
+        "search": true,
+        "editable": true
+      },
+      {
+        "prop": "item_name",
+        "label": "项目名称",
+        "sqlType": "VARCHAR(128)",
+        "search": true,
+        "editable": true
+      },
+      {
+        "prop": "dept_name",
+        "label": "科室",
+        "sqlType": "VARCHAR(128)",
+        "search": true,
+        "editable": true
+      },
+      {
+        "prop": "dept_summary",
+        "label": "科室小结",
+        "sqlType": "VARCHAR(16)",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "need_result",
+        "label": "需要结果",
+        "sqlType": "VARCHAR(16)",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "result_type_name",
+        "label": "数据类型",
+        "sqlType": "VARCHAR(32)",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "ref_value_text",
+        "label": "常规参考值",
+        "sqlType": "VARCHAR(255)",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "sort_no",
+        "label": "排序号",
+        "sqlType": "INT",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "normal_result",
+        "label": "正常结果",
+        "sqlType": "VARCHAR(255)",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "unit",
+        "label": "单位",
+        "sqlType": "VARCHAR(32)",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "status",
+        "label": "状态",
+        "sqlType": "TINYINT",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "letter_index",
+        "label": "字母索引",
+        "sqlType": "VARCHAR(64)",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "result_type_code",
+        "label": "数据类型编码",
+        "sqlType": "VARCHAR(32)",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "dept_id",
+        "label": "科室ID",
+        "sqlType": "BIGINT",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "positive_symbol",
+        "label": "默认阳性符号",
+        "sqlType": "VARCHAR(16)",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "wechat_show",
+        "label": "微信展示",
+        "sqlType": "VARCHAR(16)",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "mutual_code",
+        "label": "互认编码",
+        "sqlType": "VARCHAR(64)",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "mutual_name",
+        "label": "互认名称",
+        "sqlType": "VARCHAR(128)",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "precision_num",
+        "label": "精度",
+        "sqlType": "VARCHAR(16)",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "max_value",
+        "label": "最大值",
+        "sqlType": "VARCHAR(64)",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "min_value",
+        "label": "最小值",
+        "sqlType": "VARCHAR(64)",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "special_category",
+        "label": "特殊分类",
+        "sqlType": "VARCHAR(64)",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "abnormal_tip",
+        "label": "异常提示",
+        "sqlType": "VARCHAR(255)",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "id",
+        "label": "项目ID",
+        "sqlType": "BIGINT",
+        "search": false,
+        "editable": false
+      }
+    ]
+  },
+  "combo-item": {
+    "table": "kb_combo_item",
+    "title": "组合项目",
+    "file": "组合项目清单.xlsx",
+    "columns": [
+      {
+        "prop": "combo_code",
+        "label": "组合项目编码",
+        "sqlType": "VARCHAR(64)",
+        "search": true,
+        "editable": true
+      },
+      {
+        "prop": "combo_name",
+        "label": "组合项目名称",
+        "sqlType": "VARCHAR(128)",
+        "search": true,
+        "editable": true
+      },
+      {
+        "prop": "dept_name",
+        "label": "所属科室",
+        "sqlType": "VARCHAR(128)",
+        "search": true,
+        "editable": true
+      },
+      {
+        "prop": "item_category",
+        "label": "项目类别",
+        "sqlType": "VARCHAR(64)",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "check_type_name",
+        "label": "检查类型",
+        "sqlType": "VARCHAR(32)",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "gender_limit",
+        "label": "性别",
+        "sqlType": "VARCHAR(16)",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "marital_status",
+        "label": "婚姻",
+        "sqlType": "VARCHAR(16)",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "print_flag",
+        "label": "是否打印",
+        "sqlType": "TINYINT",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "need_image",
+        "label": "需要图片",
+        "sqlType": "VARCHAR(16)",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "meal_timing",
+        "label": "餐前餐后",
+        "sqlType": "VARCHAR(16)",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "sort_no",
+        "label": "排序号",
+        "sqlType": "INT",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "status",
+        "label": "状态",
+        "sqlType": "TINYINT",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "remark",
+        "label": "备注",
+        "sqlType": "VARCHAR(255)",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "letter_index",
+        "label": "字母索引",
+        "sqlType": "VARCHAR(64)",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "check_type_code",
+        "label": "检查类型编码",
+        "sqlType": "VARCHAR(16)",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "gender_code",
+        "label": "性别编码",
+        "sqlType": "VARCHAR(16)",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "marital_code",
+        "label": "婚姻编码",
+        "sqlType": "VARCHAR(16)",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "mutual_code",
+        "label": "互认编码",
+        "sqlType": "VARCHAR(64)",
+        "search": false,
+        "editable": true
+      },
+      {
+        "prop": "id",
+        "label": "组合项目ID",
+        "sqlType": "BIGINT",
+        "search": false,
+        "editable": false
+      }
+    ]
+  }
+}

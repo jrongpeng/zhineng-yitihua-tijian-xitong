@@ -1,0 +1,780 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>体检统计中心 · 重设计原型 v2（蓝白商务）</title>
+<!-- 第三方导出/图表库（CDN，离线时表格与界面仍可用，图表与导出降级） -->
+<script src="https://fastly.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+<script src="https://fastly.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://fastly.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<script src="https://fastly.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<style>
+:root{
+  --ink:#101828;--ink2:#1d2939;--bg:#f3f6fb;--card:#fff;--line:#e7edf5;--line2:#d3deea;
+  --text:#1d2939;--sub:#475467;--mut:#7a8aa0;
+  --g:#2f6bff;--g2:#1f56d6;--g-l:#eaf1ff;--g-glow:rgba(47,107,255,.18);
+  --amber:#d97706;--amber-l:#fef3e2;--red:#d92d20;--red-l:#fef0ee;
+  --violet:#7a5af8;--violet-l:#f1edfe;--blue:#0ea5e9;--blue-l:#e8f5fd;
+  --shadow:0 1px 3px rgba(16,24,40,.06),0 1px 2px rgba(16,24,40,.04);
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;--r:12px;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"PingFang SC","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:13px;-webkit-font-smoothing:antialiased}
+button{font-family:inherit}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-thumb{background:#cfd9e6;border-radius:4px}
+::-webkit-scrollbar-thumb:hover{background:#b7c6d8}
+
+/* ===== 顶栏（浅色商务） ===== */
+.top{height:56px;background:#fff;display:flex;align-items:center;gap:14px;padding:0 18px;color:var(--text);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:40;box-shadow:var(--shadow)}
+.brand{display:flex;align-items:center;gap:9px;padding-right:16px;border-right:1px solid var(--line)}
+.brand .mark{width:30px;height:30px;border-radius:9px;background:linear-gradient(160deg,#4f86ff,#1f56d6);display:grid;place-items:center;box-shadow:0 4px 10px -3px var(--g-glow)}
+.brand .mark svg{width:15px;height:15px}
+.brand .tx b{display:block;font-size:13.5px;letter-spacing:.3px;color:var(--ink)}
+.brand .tx span{font-size:9px;letter-spacing:1.5px;color:var(--mut)}
+.crumb{font-size:12px;color:var(--mut);display:flex;gap:6px;align-items:center}
+.crumb b{color:var(--g2);font-weight:600}
+.tsp{flex:1}
+.tpill{display:flex;align-items:center;gap:8px;height:28px;padding:0 11px;border-radius:14px;background:var(--bg);font-size:11.5px;color:var(--sub)}
+.tpill b{font-family:var(--mono);color:var(--g2)}
+.me{display:flex;align-items:center;gap:7px;padding-left:14px;border-left:1px solid var(--line);font-size:12px;color:var(--sub)}
+.me .av{width:28px;height:28px;border-radius:50%;background:var(--g-l);border:1px solid #c9dbff;display:grid;place-items:center;font-size:11px;color:var(--g2);font-weight:600}
+
+/* ===== 布局 ===== */
+.wrap{display:flex;min-height:calc(100% - 56px)}
+.nav{width:204px;flex:0 0 204px;background:#fbfcfe;border-right:1px solid var(--line);padding:14px 10px;position:sticky;top:56px;height:calc(100vh - 56px);overflow:auto}
+.nav .grp{font-size:10.5px;color:var(--mut);letter-spacing:1px;margin:12px 8px 6px}
+.nav button{display:flex;align-items:center;gap:9px;width:100%;height:40px;padding:0 12px;border:0;background:none;border-radius:9px;color:var(--sub);font-size:13px;cursor:pointer;text-align:left;transition:.14s}
+.nav button .ic{width:28px;height:28px;border-radius:8px;background:var(--bg);display:grid;place-items:center;font-size:13px;flex:0 0 28px}
+.nav button:hover{background:var(--g-l);color:var(--g2)}
+.nav button.on{background:var(--g-l);color:var(--g2);font-weight:600}
+.nav button.on .ic{background:var(--g);color:#fff}
+.nav button .cnt{margin-left:auto;font-family:var(--mono);font-size:10.5px;color:var(--mut)}
+.main{flex:1;padding:18px 20px 40px;min-width:0}
+
+/* ===== 页头 / 筛选 ===== */
+.ph{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;margin-bottom:14px;box-shadow:var(--shadow)}
+.ph .l1{display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap}
+.ph h1{margin:0;font-size:18px;letter-spacing:.2px;color:var(--ink)}
+.ph .sub{color:var(--mut);font-size:11.5px;margin-top:4px;line-height:1.6}
+.ph .src{margin-top:6px;font-size:11px;color:var(--mut)}
+.ph .src b{color:var(--sub);font-weight:500}
+.acts{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+
+.fbar{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:14px;padding-top:14px;border-top:1px dashed var(--line)}
+.fitem{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--sub)}
+.fitem label{color:var(--mut)}
+.fitem select,.fitem input{height:32px;border:1px solid var(--line2);border-radius:8px;background:#fff;padding:0 10px;font-size:12px;color:var(--text);outline:none}
+.fitem select:focus,.fitem input:focus{border-color:var(--g)}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:8px;overflow:hidden;background:#fff}
+.seg button{height:30px;padding:0 11px;border:0;background:none;font-size:11.5px;color:var(--sub);cursor:pointer}
+.seg button.on{background:var(--g-l);color:var(--g2);font-weight:600}
+.chk{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--sub);cursor:pointer}
+.chk input{accent-color:var(--g)}
+
+/* ===== 按钮 ===== */
+.btn{display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 13px;border-radius:8px;border:1px solid var(--line2);background:#fff;color:var(--sub);font-size:12.5px;cursor:pointer;white-space:nowrap;transition:.14s}
+.btn:hover{border-color:#a9c2ef;color:var(--text)}
+.btn.pri{background:var(--g);border-color:var(--g);color:#fff;font-weight:600;box-shadow:0 4px 12px -6px var(--g-glow)}
+.btn.pri:hover{background:var(--g2)}
+.btn.soft{background:var(--g-l);border-color:#c9dbff;color:var(--g2)}
+.btn.ghost{border-color:transparent;background:none}
+.btn.mini{height:27px;padding:0 9px;font-size:11.5px;border-radius:6px}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+
+/* ===== KPI ===== */
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:14px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:16px 17px;position:relative;overflow:hidden;box-shadow:var(--shadow)}
+.kpi .k{font-size:11.5px;color:var(--mut);display:flex;align-items:center;gap:6px}
+.kpi .v{font-size:24px;font-weight:700;font-family:var(--mono);letter-spacing:-.4px;margin-top:6px;color:var(--ink)}
+.kpi .v small{font-size:11px;font-weight:400;color:var(--mut);font-family:inherit;margin-left:3px}
+.kpi .tr{font-size:11px;margin-top:5px;color:var(--sub)}
+.kpi .tr.up{color:var(--g2)} .kpi .tr.dn{color:var(--red)}
+.kpi .bar{height:5px;border-radius:3px;background:#eef3fa;margin-top:10px;overflow:hidden}
+.kpi .bar i{display:block;height:100%;border-radius:3px}
+.kpi .ic{position:absolute;right:14px;top:14px;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-size:15px}
+
+/* ===== 卡片 / 图表 ===== */
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:2fr 1fr}
+.g3{grid-template-columns:1fr 1fr 1fr}
+.card{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:16px 17px;box-shadow:var(--shadow)}
+.card .ch{display:flex;align-items:center;gap:9px;margin-bottom:10px}
+.card .ch h3{margin:0;font-size:13.5px;color:var(--ink)}
+.card .ch .hint{font-size:11px;color:var(--mut);margin-left:auto}
+.card .ch .tg{font-size:10.5px;color:var(--g2);background:var(--g-l);border-radius:8px;padding:2px 8px}
+.chart{width:100%;height:260px}
+.chart.sm{height:220px}
+
+/* ===== 表格 ===== */
+.tblwrap{background:#fff;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow)}
+.ttb{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.ttb h3{margin:0;font-size:13.5px}
+.ttb .meta{font-size:11px;color:var(--mut)}
+.ttb .right{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+table.tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.tbl th{background:#f5f8fc;color:var(--sub);font-weight:600;text-align:left;padding:10px 13px;white-space:nowrap;border-bottom:1px solid var(--line)}
+.tbl td{padding:10px 13px;border-bottom:1px solid #f1f5fa;white-space:nowrap}
+.tbl tr:hover td{background:#f6f9ff}
+.tbl .num{font-family:var(--mono);text-align:right}
+.tbl .chk-cell{white-space:nowrap}
+.tag{display:inline-flex;align-items:center;padding:2px 9px;border-radius:8px;font-size:11px}
+.tag.g{background:var(--g-l);color:var(--g2)} .tag.b{background:var(--blue-l);color:var(--blue)}
+.tag.a{background:var(--amber-l);color:var(--amber)} .tag.r{background:var(--red-l);color:var(--red)}
+.tag.v{background:var(--violet-l);color:var(--violet)}
+.pager{display:flex;align-items:center;gap:10px;padding:11px 16px;font-size:12px;color:var(--sub)}
+.pager .sp{margin-left:auto;font-family:var(--mono)}
+
+/* ===== 报表卡片 ===== */
+.reps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.rep{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:10px;box-shadow:var(--shadow);transition:.16s}
+.rep:hover{box-shadow:0 6px 18px -6px rgba(16,24,40,.14);border-color:#c9dbff}
+.rep .rh{display:flex;gap:10px;align-items:flex-start}
+.rep .ric{width:36px;height:36px;border-radius:10px;background:var(--g-l);color:var(--g2);display:grid;place-items:center;font-size:16px;flex:0 0 36px}
+.rep h4{margin:0;font-size:13.5px;color:var(--ink)}
+.rep .rc{font-size:11px;color:var(--mut);margin-top:3px;line-height:1.6}
+.rep .rb{display:flex;gap:7px;flex-wrap:wrap;margin-top:auto}
+.rep .rb .btn{height:28px;font-size:11.5px}
+
+/* ===== 抽屉（列配置/方案） ===== */
+.mask{position:fixed;inset:0;background:rgba(16,24,40,.28);z-index:60;display:none}
+.mask.on{display:block}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:300px;background:#fff;z-index:61;box-shadow:-8px 0 24px rgba(16,24,40,.14);transform:translateX(100%);transition:.2s;display:flex;flex-direction:column}
+.drawer.on{transform:translateX(0)}
+.drawer .dh{display:flex;align-items:center;padding:16px;border-bottom:1px solid var(--line)}
+.drawer .dh h3{margin:0;font-size:14px}
+.drawer .dh .x{margin-left:auto;border:0;background:none;font-size:18px;cursor:pointer;color:var(--mut)}
+.drawer .db{flex:1;overflow:auto;padding:12px 16px}
+.drawer .db .row{display:flex;align-items:center;gap:9px;padding:9px 0;border-bottom:1px solid #f1f5fa}
+.drawer .df{padding:14px 16px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end}
+
+/* ===== 提示 / 空态 ===== */
+.toast{position:fixed;left:50%;bottom:34px;transform:translateX(-50%);background:#1d2939;color:#fff;padding:10px 16px;border-radius:9px;font-size:12.5px;z-index:80;box-shadow:0 8px 24px rgba(16,24,40,.25);opacity:0;transition:.2s}
+.toast.on{opacity:1}
+.empty{padding:34px;text-align:center;color:var(--mut);font-size:12px}
+.note{font-size:11px;color:var(--mut);line-height:1.7;background:var(--bg);border-radius:8px;padding:10px 12px}
+@media(max-width:1200px){.kpis{grid-template-columns:repeat(2,1fr)}.g2,.g3,.reps{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<!-- ===== 顶栏 ===== -->
+<header class="top">
+  <div class="brand">
+    <div class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M12 21s-7-5.1-7-11a7 7 0 0 1 14 0c0 5.9-7 11-7 11z"/><path d="M9 10h6M12 7v6"/></svg></div>
+    <div class="tx"><b>体检统计中心</b><span>STATISTICS CONSOLE</span></div>
+  </div>
+  <div class="crumb">统计管理 / <b id="crumbNow">经营总览</b></div>
+  <div class="tsp"></div>
+  <div class="tpill">院区 <b>翠苑院区</b></div>
+  <div class="tpill">数据更新 <b id="updTime">2026-12-21 10:30</b></div>
+  <div class="me"><div class="av">宋</div>宋秋刚 · 管理员</div>
+</header>
+
+<div class="wrap">
+  <!-- ===== 左侧导航 ===== -->
+  <nav class="nav" id="nav"></nav>
+  <!-- ===== 主工作区 ===== -->
+  <main class="main" id="main"></main>
+</div>
+
+<!-- 列配置 / 方案抽屉 -->
+<div class="mask" id="mask"></div>
+<aside class="drawer" id="drawer">
+  <div class="dh"><h3 id="drawerTitle">列配置</h3><button class="x" id="drawerX">×</button></div>
+  <div class="db" id="drawerBody"></div>
+  <div class="df" id="drawerFoot"></div>
+</aside>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================================================
+ * 演示数据（对接后端时替换为接口返回）
+ * ============================================================ */
+const D = {
+  trend: {
+    labels: ['12-08','12-09','12-10','12-11','12-12','12-13','12-14','12-15','12-16','12-17','12-18','12-19','12-20','12-21'],
+    arrive: [86,92,78,110,124,96,40,72,88,96,118,132,104,96],
+    done:   [80,88,74,104,118,92,36,68,82,90,112,126,98,92]
+  },
+  category: [
+    {name:'个人体检',value:342},{name:'单位体检',value:618},{name:'职业健康',value:186},
+    {name:'学生体检',value:96},{name:'健康证',value:44}
+  ],
+  dept: [
+    {name:'一般检查',v:1286},{name:'检验科',v:1204},{name:'内科',v:1180},{name:'外科',v:1124},
+    {name:'B超',v:1098},{name:'心电图',v:962},{name:'放射科',v:486},{name:'妇科',v:386}
+  ],
+  disease: [
+    {name:'血脂异常',n:312,rate:24.3},{name:'脂肪肝',n:268,rate:20.9},{name:'甲状腺结节',n:226,rate:17.6},
+    {name:'高血压',n:198,rate:15.4},{name:'乳腺增生',n:142,rate:11.0},{name:'颈腰椎异常',n:136,rate:10.6},
+    {name:'体重超重',n:128,rate:10.0},{name:'血糖偏高',n:86,rate:6.7}
+  ],
+  positive: [
+    {name:'检验科',n:186},{name:'B超',n:154},{name:'放射科',n:62},{name:'心电图',n:48},
+    {name:'一般检查',n:40},{name:'外科',n:36},{name:'妇科',n:30}
+  ],
+  finance: {
+    labels: ['12-15','12-16','12-17','12-18','12-19','12-20','12-21'],
+    revenue: [15.2,18.6,21.4,24.8,28.1,19.6,17.4],
+    package: [
+      {name:'优选套餐A（男）',price:328,count:386},{name:'优选套餐B（女）',price:318,count:342},
+      {name:'职场精英套餐',price:528,count:198},{name:'老年关爱套餐',price:468,count:126},
+      {name:'职业健康套餐',price:220,count:186}
+    ],
+    unit: [
+      {name:'杭州华宇土地勘测规划设计有限公司',amount:4.28,people:42},
+      {name:'杭州上昵生物科技股份有限公司',amount:3.86,people:36},
+      {name:'浙江道安创新材料有限公司',amount:3.12,people:30},
+      {name:'杭州凯贸进出口有限公司',amount:2.68,people:26},
+      {name:'省生态环境与辐射防治协会',amount:2.14,people:22},
+      {name:'杭州万向职业技术学院',amount:1.68,people:18}
+    ]
+  },
+  follow: {
+    labels: ['7月','8月','9月','10月','11月','12月'],
+    task: [64,72,80,76,88,84], done: [48,58,66,60,72,64]
+  },
+  evaluate: [
+    {name:'医护态度',v:98.2},{name:'报告时效',v:96.1},{name:'总体满意',v:96.4},
+    {name:'检查流程',v:95.6},{name:'环境秩序',v:94.8},{name:'设备设施',v:93.4}
+  ],
+  people: [
+    {no:'900045664',name:'宋秋刚',sex:'男',age:51,date:'2026-12-21',cat:'单位体检',pkg:'职场精英套餐',unit:'杭州华宇土地勘测规划设计有限公司',dept:'一般检查',items:18,amount:528,pos:'否',status:'已总检'},
+    {no:'900045665',name:'陈静',sex:'女',age:38,date:'2026-12-21',cat:'个人体检',pkg:'优选套餐B（女）',unit:'—',dept:'妇科',items:16,amount:318,pos:'是',status:'已总检'},
+    {no:'900045666',name:'李伟',sex:'男',age:45,date:'2026-12-21',cat:'单位体检',pkg:'优选套餐A（男）',unit:'浙江道安创新材料有限公司',dept:'B超',items:20,amount:328,pos:'是',status:'待总检'},
+    {no:'900045667',name:'王芳',sex:'女',age:29,date:'2026-12-20',cat:'学生体检',pkg:'学生基础套餐',unit:'杭州万向职业技术学院',dept:'内科',items:12,amount:120,pos:'否',status:'已总检'},
+    {no:'900045668',name:'赵强',sex:'男',age:60,date:'2026-12-20',cat:'个人体检',pkg:'老年关爱套餐',unit:'—',dept:'心电图',items:22,amount:468,pos:'是',status:'已审核'},
+    {no:'900045669',name:'刘敏',sex:'女',age:33,date:'2026-12-20',cat:'单位体检',pkg:'优选套餐B（女）',unit:'杭州凯贸进出口有限公司',dept:'检验科',items:16,amount:318,pos:'否',status:'已总检'},
+    {no:'900045670',name:'周涛',sex:'男',age:41,date:'2026-12-19',cat:'职业健康',pkg:'职业健康套餐',unit:'省生态环境与辐射防治协会',dept:'放射科',items:14,amount:220,pos:'否',status:'已总检'},
+    {no:'900045671',name:'吴磊',sex:'男',age:36,date:'2026-12-19',cat:'个人体检',pkg:'优选套餐A（男）',unit:'—',dept:'外科',items:18,amount:328,pos:'是',status:'待总检'},
+    {no:'900045672',name:'郑丽',sex:'女',age:47,date:'2026-12-18',cat:'单位体检',pkg:'老年关爱套餐',unit:'杭州上昵生物科技股份有限公司',dept:'B超',items:20,amount:468,pos:'否',status:'已审核'}
+  ],
+  reports: [
+    {cat:'工作量统计',name:'体检工作量统计',cond:'项目完成结束日期、项目完成开始日期',desc:'按科室 / 医生 / 组合项目统计工作量与金额（总量·个人·团体）。'},
+    {cat:'科室项目统计',name:'体检明细结果',cond:'体检结束日期、体检开始日期',desc:'按体检项目列示个人结果明细，可配置显示列与阳性标记。'},
+    {cat:'单位项目统计',name:'单位项目总检明细',cond:'单位名称',desc:'按单位汇总套餐、项目、人数与费用明细。'},
+    {cat:'单位项目统计',name:'单位总检诊断统计',cond:'单位名称、体检日期区间',desc:'按单位统计总检诊断名称与患病人数。'},
+    {cat:'财务统计',name:'个人费用明细',cond:'体检号',desc:'个人套餐费、项目费、折扣与实收明细。'},
+    {cat:'科室项目统计',name:'病理项目统计',cond:'体检开始日期、体检结束日期',desc:'病理相关项目检出情况与人员明细。'},
+    {cat:'工作质量控制',name:'各科室预检查详情',cond:'开始时间、科室、组合项目、项目类型、结束时间',desc:'各科室预检进度与未完成事项明细。'},
+    {cat:'工作质量控制',name:'大便留取率',cond:'审核结束日期、审核开始日期',desc:'粪便标本留取率质控统计。'},
+    {cat:'工作质量控制',name:'高级职称签署率',cond:'体检结束日期、体检开始日期',desc:'总检报告高级职称医师签署比例质控。'}
+  ]
+};
+
+/* ============================================================
+ * 视图定义
+ * ============================================================ */
+const VIEWS = [
+  {id:'dashboard', nav:'经营总览', ic:'◈', src:'首页「当日业绩汇总」', cols:['no','name','sex','age','date','cat','pkg','unit','items','amount','pos','status']},
+  {id:'business',  nav:'业务量统计', ic:'▤', src:'日统计 / 工作量统计 / 科室组合项目统计', cols:['no','name','sex','age','date','cat','pkg','unit','dept','items','amount','status']},
+  {id:'disease',   nav:'疾病与阳性', ic:'✚', src:'疾病统计 / 阳性统计 / 问询统计', cols:['no','name','sex','age','date','cat','pkg','unit','dept','items','pos','status']},
+  {id:'finance',   nav:'财务营收', ic:'¥', src:'财务统计 / 客单价统计 / 单位业务量', cols:['no','name','sex','age','date','cat','pkg','unit','amount','pos','status']},
+  {id:'followup',  nav:'随访与评价', ic:'♥', src:'随访统计 / 评价统计', cols:['no','name','sex','age','date','unit','pkg','dept','items','status']},
+  {id:'reports',   nav:'自定义报表', ic:'☰', src:'统计报告-系统 / 统计报告-自定义', cols:[]}
+];
+const COL_LABEL = {no:'体检号',name:'姓名',sex:'性别',age:'年龄',date:'体检日期',cat:'体检类别',pkg:'套餐名称',unit:'工作单位',dept:'科室',items:'项目数',amount:'金额(元)',pos:'阳性标记',status:'状态'};
+
+const state = {
+  view:'dashboard',
+  range:'month', type:'all', unit:'',
+  checked:new Set(),
+  cols:{}          // 每视图可见列
+};
+VIEWS.forEach(v=>{ state.cols[v.id] = v.cols.slice(); });
+
+const $ = s => document.querySelector(s);
+const fmt = n => n.toLocaleString('zh-CN');
+let chartMap = {};
+
+/* ============================================================
+ * 导航渲染
+ * ============================================================ */
+function renderNav(){
+  $('#nav').innerHTML = '<div class="grp">统计分域</div>' + VIEWS.map(v=>`
+    <button data-v="${v.id}" class="${state.view===v.id?'on':''}">
+      <span class="ic">${v.ic}</span>${v.nav}
+    </button>`).join('');
+  document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{
+    location.hash = '#/'+b.dataset.v;
+  });
+}
+
+/* ============================================================
+ * 筛选条（通用）
+ * ============================================================ */
+function filterBar(extra=''){
+  const ranges = [['today','今日'],['yesterday','昨日'],['week','本周'],['month','本月'],['quarter','本季'],['year','本年']];
+  return `<div class="fbar">
+    <div class="fitem"><label>时间范围</label>
+      <div class="seg">${ranges.map(r=>`<button data-r="${r[0]}" class="${state.range===r[0]?'on':''}">${r[1]}</button>`).join('')}</div>
+    </div>
+    <div class="fitem"><label>体检类别</label>
+      <select id="fType">
+        <option value="all" ${state.type==='all'?'selected':''}>全部</option>
+        <option value="个人" ${state.type==='个人'?'selected':''}>个人体检</option>
+        <option value="单位" ${state.type==='单位'?'selected':''}>单位体检</option>
+        <option value="职业" ${state.type==='职业'?'selected':''}>职业健康</option>
+      </select>
+    </div>
+    <div class="fitem"><label>单位名称</label><input id="fUnit" placeholder="输入单位名称查询" value="${state.unit}"></div>
+    ${extra}
+    <div style="margin-left:auto;display:flex;gap:8px">
+      <button class="btn" id="btnReset">重置</button>
+      <button class="btn pri" id="btnQuery">查询</button>
+    </div>
+  </div>`;
+}
+
+/* 通用工具条：导出 + 列配置 + 范围 */
+function toolBar(showTable=true){
+  return `<div class="ttb" style="border-bottom:1px solid var(--line)">
+    <span class="meta">导出范围：</span>
+    <select id="expScope" class="btn" style="height:29px">
+      <option value="all">全部数据（当前筛选）</option>
+      <option value="checked">仅勾选行（${state.checked.size}）</option>
+    </select>
+    <div class="right">
+      ${showTable?`<button class="btn mini soft" id="btnCols">⚙ 列配置</button>`:''}
+      <button class="btn mini" id="btnScheme">☆ 保存方案</button>
+      <button class="btn mini" id="btnExcel">⬇ 导出 Excel</button>
+      <button class="btn mini" id="btnWord">⬇ 导出 Word</button>
+      <button class="btn mini" id="btnPdf">⬇ 导出 PDF</button>
+      <button class="btn mini" id="btnPrint">🖨 打印</button>
+    </div>
+  </div>`;
+}
+
+/* ============================================================
+ * 各视图主内容
+ * ============================================================ */
+function kpis(){
+  const k = [
+    {k:'到检人数',v:'1,286',u:'人',tr:'较上月 +12.4%',cls:'up',ic:'🧍',bg:'var(--g-l)',c:'var(--g2)',pct:86},
+    {k:'完成总检',v:'1,204',u:'人',tr:'完成率 93.6%',cls:'up',ic:'📋',bg:'var(--blue-l)',c:'var(--blue)',pct:93},
+    {k:'阳性率',v:'18.6',u:'%',tr:'较上月 -1.2%',cls:'up',ic:'⚠',bg:'var(--amber-l)',c:'var(--amber)',pct:62},
+    {k:'体检营收',v:'28.64',u:'万元',tr:'客单价 ¥222.7',cls:'up',ic:'¥',bg:'var(--violet-l)',c:'var(--violet)',pct:74}
+  ];
+  return `<div class="kpis">${k.map(x=>`
+    <div class="kpi">
+      <div class="ic" style="background:${x.bg};color:${x.c}">${x.ic}</div>
+      <div class="k">${x.k}</div>
+      <div class="v">${x.v}<small>${x.u}</small></div>
+      <div class="tr ${x.cls}">${x.tr}</div>
+      <div class="bar"><i style="width:${x.pct}%;background:${x.c}"></i></div>
+    </div>`).join('')}</div>`;
+}
+
+function viewDashboard(){
+  return `
+  ${kpis()}
+  <div class="grid g2">
+    <div class="card"><div class="ch"><h3>近 14 天到检 / 完成趋势</h3><span class="hint">点击图例可切换系列</span></div><div class="chart" id="cTrend"></div></div>
+    <div class="card"><div class="ch"><h3>体检类别构成</h3><span class="tg">占比</span></div><div class="chart sm" id="cCat"></div></div>
+  </div>
+  <div class="grid g2" style="margin-top:12px">
+    <div class="card"><div class="ch"><h3>科室工作量排名</h3><span class="hint">人次</span></div><div class="chart" id="cDept"></div></div>
+    <div class="card"><div class="ch"><h3>疾病检出 TOP 8</h3><span class="hint">发病率 %</span></div><div class="chart" id="cDis"></div></div>
+  </div>
+  <div class="tblwrap" style="margin-top:12px">
+    ${toolBar()}
+    ${detailTable()}
+  </div>`;
+}
+
+function viewBusiness(){
+  return `
+  ${kpis()}
+  <div class="grid g2">
+    <div class="card"><div class="ch"><h3>业务量趋势（登记 / 到检 / 完成）</h3></div><div class="chart" id="cTrend"></div></div>
+    <div class="card"><div class="ch"><h3>统计类型分布</h3><span class="tg">工作量人次</span></div><div class="chart sm" id="cDept"></div></div>
+  </div>
+  <div class="tblwrap" style="margin-top:12px">
+    ${toolBar()}
+    ${detailTable()}
+  </div>`;
+}
+
+function viewDisease(){
+  const rows = D.disease.map((d,i)=>`
+    <tr><td>${i+1}</td><td>${d.name}</td><td class="num">${d.n}</td><td class="num">${d.rate}%</td>
+    <td><div class="bar" style="height:6px;background:#eef3fa;border-radius:3px;width:120px"><i style="display:block;height:100%;width:${d.rate*3}%;background:var(--g);border-radius:3px"></i></div></td>
+    <td><button class="btn mini soft" onclick="toast('下钻查看「${d.name}」人员明细（原型演示）')">查看人员</button></td></tr>`).join('');
+  return `
+  <div class="grid g2">
+    <div class="card"><div class="ch"><h3>疾病检出 TOP 8</h3><span class="hint">人数 / 发病率</span></div><div class="chart" id="cDis"></div></div>
+    <div class="card"><div class="ch"><h3>各科室阳性项目分布</h3></div><div class="chart sm" id="cPos"></div></div>
+  </div>
+  <div class="grid g2" style="margin-top:12px">
+    <div class="tblwrap">
+      ${toolBar()}
+      <table class="tbl"><thead><tr><th>排名</th><th>疾病名称</th><th class="num">人数</th><th class="num">发病率</th><th>占比</th><th>操作</th></tr></thead>
+      <tbody>${rows}</tbody></table>
+    </div>
+    <div class="tblwrap">
+      ${toolBar()}
+      ${detailTable()}
+    </div>
+  </div>`;
+}
+
+function viewFinance(){
+  return `
+  <div class="kpis">
+    <div class="kpi"><div class="ic" style="background:var(--violet-l);color:var(--violet)">¥</div><div class="k">本月营收</div><div class="v">28.64<small>万元</small></div><div class="tr up">较上月 +9.8%</div><div class="bar"><i style="width:74%;background:var(--violet)"></i></div></div>
+    <div class="kpi"><div class="ic" style="background:var(--g-l);color:var(--g2)">¥</div><div class="k">实收金额</div><div class="v">27.91<small>万元</small></div><div class="tr up">回款率 97.5%</div><div class="bar"><i style="width:80%;background:var(--g)"></i></div></div>
+    <div class="kpi"><div class="ic" style="background:var(--blue-l);color:var(--blue)">¥</div><div class="k">客单价</div><div class="v">222.7<small>元</small></div><div class="tr up">较上月 +6.1%</div><div class="bar"><i style="width:66%;background:var(--blue)"></i></div></div>
+    <div class="kpi"><div class="ic" style="background:var(--amber-l);color:var(--amber)">¥</div><div class="k">退费金额</div><div class="v">0.73<small>万元</small></div><div class="tr dn">退费占比 2.5%</div><div class="bar"><i style="width:18%;background:var(--amber)"></i></div></div>
+  </div>
+  <div class="grid g2">
+    <div class="card"><div class="ch"><h3>近 7 日营收趋势（万元）</h3></div><div class="chart" id="cRev"></div></div>
+    <div class="card"><div class="ch"><h3>套餐客单价对比</h3></div><div class="chart sm" id="cPkg"></div></div>
+  </div>
+  <div class="tblwrap" style="margin-top:12px">
+    ${toolBar()}
+    <table class="tbl"><thead><tr><th>单位名称</th><th class="num">人数</th><th class="num">金额(万元)</th><th>占比</th><th>操作</th></tr></thead>
+    <tbody>${D.finance.unit.map((u,i)=>`<tr><td>${u.name}</td><td class="num">${u.people}</td><td class="num">${u.amount.toFixed(2)}</td>
+      <td><div class="bar" style="height:6px;background:#eef3fa;border-radius:3px;width:110px"><i style="display:block;height:100%;width:${u.amount/4.28*100}%;background:var(--blue);border-radius:3px"></i></div></td>
+      <td><button class="btn mini soft" onclick="toast('下钻查看单位「${u.name}」明细')">明细</button></td></tr>`).join('')}</tbody></table>
+  </div>
+  <div class="tblwrap" style="margin-top:12px">
+    ${toolBar()}
+    ${detailTable()}
+  </div>`;
+}
+
+function viewFollowup(){
+  return `
+  <div class="kpis">
+    <div class="kpi"><div class="ic" style="background:var(--g-l);color:var(--g2)">♥</div><div class="k">随访任务</div><div class="v">84<small>人</small></div><div class="tr">本月新增 12</div><div class="bar"><i style="width:70%;background:var(--g)"></i></div></div>
+    <div class="kpi"><div class="ic" style="background:var(--blue-l);color:var(--blue)">✅</div><div class="k">完成随访</div><div class="v">64<small>人</small></div><div class="tr up">完成率 76.2%</div><div class="bar"><i style="width:76%;background:var(--blue)"></i></div></div>
+    <div class="kpi"><div class="ic" style="background:var(--amber-l);color:var(--amber)">⏳</div><div class="k">待随访</div><div class="v">20<small>人</small></div><div class="tr dn">超期 3 人</div><div class="bar"><i style="width:24%;background:var(--amber)"></i></div></div>
+    <div class="kpi"><div class="ic" style="background:var(--violet-l);color:var(--violet)">★</div><div class="k">满意度</div><div class="v">96.4<small>分</small></div><div class="tr up">较上月 +0.6</div><div class="bar"><i style="width:96%;background:var(--violet)"></i></div></div>
+  </div>
+  <div class="grid g2">
+    <div class="card"><div class="ch"><h3>随访任务 vs 完成（近 6 月）</h3></div><div class="chart" id="cFollow"></div></div>
+    <div class="card"><div class="ch"><h3>满意度评价维度</h3><span class="hint">得分</span></div><div class="chart sm" id="cEval"></div></div>
+  </div>
+  <div class="tblwrap" style="margin-top:12px">
+    ${toolBar()}
+    ${detailTable()}
+  </div>`;
+}
+
+function viewReports(){
+  const cards = D.reports.map((r,i)=>`
+    <div class="rep">
+      <div class="rh"><div class="ric">☰</div><div><h4>${r.name}</h4><div class="rc">${r.desc}</div></div></div>
+      <div class="rc"><span class="tag v">${r.cat}</span> &nbsp;条件：${r.cond}</div>
+      <div class="rb">
+        <button class="btn mini soft" onclick="toast('预览报告「${r.name}」')">预览</button>
+        <button class="btn mini" onclick="window.print()">打印</button>
+        <button class="btn mini pri" onclick="exportReport('${r.name}','excel')">导出统计</button>
+        <button class="btn mini" onclick="exportReport('${r.name}','word')">导出人员</button>
+      </div>
+    </div>`).join('');
+  return `
+  <div class="note">「统计报告-系统 / 自定义」统一在此管理：每张报表可独立预览、打印、导出统计结果与关联人员明细；分类、查询条件由「统计报告配置」维护。</div>
+  <div class="reps" style="margin-top:12px">${cards}</div>`;
+}
+
+/* ============================================================
+ * 明细表
+ * ============================================================ */
+function detailTable(){
+  const cols = state.cols[state.view];
+  const rows = D.people.map(p=>{
+    const tds = cols.map(c=>{
+      if(c==='amount') return `<td class="num">¥${p.amount}</td>`;
+      if(c==='pos') return `<td>${p.pos==='是'?'<span class="tag r">阳性</span>':'<span class="tag g">阴性</span>'}</td>`;
+      if(c==='status'){const m={'已总检':'g','待总检':'a','已审核':'b'};return `<td><span class="tag ${m[p.status]||'g'}">${p.status}</span></td>`;}
+      return `<td>${p[c]??'—'}</td>`;
+    }).join('');
+    const ck = state.checked.has(p.no)?'checked':'';
+    return `<tr>
+      <td class="chk-cell"><input type="checkbox" class="rowck" data-no="${p.no}" ${ck}></td>${tds}</tr>`;
+  }).join('');
+  const head = cols.map(c=>`<th>${COL_LABEL[c]}</th>`).join('');
+  return `<table class="tbl">
+    <thead><tr><th class="chk-cell"><input type="checkbox" id="ckAll"></th>${head}</tr></thead>
+    <tbody>${rows||'<tr><td colspan="20"><div class="empty">暂无数据，请调整筛选条件后查询</div></td></tr>'}</tbody>
+  </table>
+  <div class="pager"><span>共 ${D.people.length} 条</span><span>已勾选 ${state.checked.size} 条</span><span class="sp">50 条/页</span></div>`;
+}
+
+/* ============================================================
+ * 主渲染
+ * ============================================================ */
+function renderMain(){
+  const v = VIEWS.find(x=>x.id===state.view)||VIEWS[0];
+  $('#crumbNow').textContent = v.nav;
+  const builders = {dashboard:viewDashboard,business:viewBusiness,disease:viewDisease,finance:viewFinance,followup:viewFollowup,reports:viewReports};
+  $('#main').innerHTML = `
+    <div class="ph">
+      <div class="l1">
+        <div><h1>${v.nav}</h1><div class="sub">面向体检业务的统计汇总、图表分析与明细下钻；支持 Excel / Word / PDF 导出与打印。</div>
+        <div class="src">对应原系统入口：<b>${v.src}</b></div></div>
+        <div class="acts">
+          <button class="btn soft" onclick="toast('已将当前看板加入收藏')">☆ 收藏本页</button>
+          <button class="btn" onclick="resetFilter()">重置条件</button>
+        </div>
+      </div>
+      ${v.id==='reports'?'':filterBar()}
+    </div>
+    ${builders[v.id]()}
+  `;
+  bindCommon();
+  renderCharts();
+}
+
+function bindCommon(){
+  // 时间快捷段
+  document.querySelectorAll('.seg button[data-r]').forEach(b=>b.onclick=()=>{
+    state.range=b.dataset.r; document.querySelectorAll('.seg button[data-r]').forEach(x=>x.classList.toggle('on',x===b));
+  });
+  const ft=$('#fType'), fu=$('#fUnit');
+  if(ft) ft.onchange=()=>state.type=ft.value;
+  if(fu) fu.oninput=()=>state.unit=fu.value;
+  const q=$('#btnQuery'); if(q) q.onclick=()=>toast('查询完成（演示数据，已按当前条件过滤）');
+  const rs=$('#btnReset'); if(rs) rs.onclick=resetFilter;
+  // 工具条
+  const ex=$('#btnExcel'); if(ex) ex.onclick=()=>exportData('excel');
+  const w=$('#btnWord'); if(w) w.onclick=()=>exportData('word');
+  const p=$('#btnPdf'); if(p) p.onclick=()=>exportData('pdf');
+  const pr=$('#btnPrint'); if(pr) pr.onclick=()=>window.print();
+  const sc=$('#btnScheme'); if(sc) sc.onclick=()=>openScheme();
+  const cc=$('#btnCols'); if(cc) cc.onclick=()=>openCols();
+  // 勾选
+  document.querySelectorAll('.rowck').forEach(c=>c.onchange=()=>{
+    c.checked?state.checked.add(c.dataset.no):state.checked.delete(c.dataset.no);
+    const s=$('#expScope'); if(s) s.options[1].textContent=`仅勾选行（${state.checked.size}）`;
+  });
+  const all=$('#ckAll'); if(all) all.onchange=()=>{
+    document.querySelectorAll('.rowck').forEach(c=>{c.checked=all.checked; all.checked?state.checked.add(c.dataset.no):state.checked.delete(c.dataset.no);});
+  };
+}
+
+function resetFilter(){ state.range='month'; state.type='all'; state.unit=''; state.checked.clear(); renderMain(); toast('筛选条件已重置'); }
+
+/* ============================================================
+ * 图表
+ * ============================================================ */
+function initChart(id, option){
+  if(!window.echarts){ toast('图表库未加载（离线），表格数据仍可用'); return; }
+  const el=document.getElementById(id); if(!el) return;
+  chartMap[id]=echarts.init(el);
+  chartMap[id].setOption(option);
+}
+const AX = {axisLine:{lineStyle:{color:'#d3deea'}},axisLabel:{color:'#475467',fontSize:11}};
+const GRID={left:10,right:16,top:30,bottom:24,containLabel:true};
+const PAL=['#2f6bff','#0ea5e9','#7a5af8','#f59e0b','#d92d20','#6366f1'];
+
+function renderCharts(){
+  Object.values(chartMap).forEach(c=>c.dispose()); chartMap={};
+  const v=state.view;
+  if(v==='dashboard'||v==='business'){
+    initChart('cTrend',{tooltip:{trigger:'axis'},legend:{data:['到检','完成'],top:0,textStyle:{fontSize:11}},grid:GRID,
+      xAxis:{type:'category',data:D.trend.labels,...AX},yAxis:{type:'value',...AX},
+      series:[{name:'到检',type:'line',smooth:true,data:D.trend.arrive,itemStyle:{color:'#2f6bff'},areaStyle:{opacity:.12}},
+              {name:'完成',type:'line',smooth:true,data:D.trend.done,itemStyle:{color:'#0ea5e9'},areaStyle:{opacity:.10}}]});
+    initChart('cCat',{tooltip:{trigger:'item'},legend:{bottom:0,textStyle:{fontSize:10}},color:PAL,
+      series:[{type:'pie',radius:['42%','68%'],center:['50%','44%'],data:D.category,label:{fontSize:10},
+        itemStyle:{borderColor:'#fff',borderWidth:2}}]});
+    initChart('cDept',{tooltip:{trigger:'axis'},grid:GRID,
+      xAxis:{type:'value',...AX},yAxis:{type:'category',data:D.dept.map(d=>d.name).reverse(),...AX},
+      series:[{type:'bar',data:D.dept.map(d=>d.v).reverse(),itemStyle:{color:'#2f6bff',borderRadius:[0,4,4,0]},barWidth:14}]});
+  }
+  if(v==='dashboard'||v==='disease'){
+    initChart('cDis',{tooltip:{trigger:'axis'},grid:GRID,
+      xAxis:{type:'category',data:D.disease.map(d=>d.name),axisLabel:{rotate:35,fontSize:10,color:'#475467'}},yAxis:{type:'value',...AX},
+      series:[{type:'bar',data:D.disease.map(d=>d.n),itemStyle:{color:'#7a5af8',borderRadius:[4,4,0,0]},barWidth:16}]});
+  }
+  if(v==='disease'){
+    initChart('cPos',{tooltip:{trigger:'item'},legend:{bottom:0,textStyle:{fontSize:10}},color:PAL,
+      series:[{type:'pie',radius:['38%','66%'],center:['50%','44%'],data:D.positive,label:{fontSize:10},itemStyle:{borderColor:'#fff',borderWidth:2}}]});
+  }
+  if(v==='finance'){
+    initChart('cRev',{tooltip:{trigger:'axis'},grid:GRID,xAxis:{type:'category',data:D.finance.labels,...AX},yAxis:{type:'value',...AX},
+      series:[{type:'bar',data:D.finance.revenue,itemStyle:{color:'#7a5af8',borderRadius:[4,4,0,0]},barWidth:18}]});
+    initChart('cPkg',{tooltip:{trigger:'axis'},grid:GRID,xAxis:{type:'category',data:D.finance.package.map(p=>p.name),axisLabel:{rotate:28,fontSize:10,color:'#475467'}},yAxis:{type:'value',...AX},
+      series:[{type:'bar',data:D.finance.package.map(p=>p.price),itemStyle:{color:'#0ea5e9',borderRadius:[4,4,0,0]},barWidth:14}]});
+  }
+  if(v==='followup'){
+    initChart('cFollow',{tooltip:{trigger:'axis'},legend:{data:['任务','完成'],top:0,textStyle:{fontSize:11}},grid:GRID,
+      xAxis:{type:'category',data:D.follow.labels,...AX},yAxis:{type:'value',...AX},
+      series:[{name:'任务',type:'bar',data:D.follow.task,itemStyle:{color:'#d3deea',borderRadius:[4,4,0,0]},barWidth:14},
+              {name:'完成',type:'bar',data:D.follow.done,itemStyle:{color:'#2f6bff',borderRadius:[4,4,0,0]},barWidth:14}]});
+    initChart('cEval',{tooltip:{trigger:'axis'},grid:{left:10,right:30,top:20,bottom:24,containLabel:true},
+      xAxis:{type:'value',min:80,max:100,...AX},yAxis:{type:'category',data:D.evaluate.map(e=>e.name).reverse(),...AX},
+      series:[{type:'bar',data:D.evaluate.map(e=>e.v).reverse(),itemStyle:{color:'#7a5af8',borderRadius:[0,4,4,0]},barWidth:13,label:{show:true,position:'right',fontSize:10,color:'#475467'}}]});
+  }
+}
+
+/* ============================================================
+ * 列配置抽屉
+ * ============================================================ */
+function openCols(){
+  const v=VIEWS.find(x=>x.id===state.view);
+  $('#drawerTitle').textContent='表格列配置';
+  $('#drawerBody').innerHTML=v.cols.map(c=>`
+    <label class="row"><input type="checkbox" class="ckcol" data-c="${c}" ${state.cols[v.id].includes(c)?'checked':''}> ${COL_LABEL[c]}</label>`).join('');
+  $('#drawerFoot').innerHTML=`<button class="btn" onclick="closeDrawer()">取消</button><button class="btn pri" id="colOk">确定</button>`;
+  $('#colOk').onclick=()=>{
+    const on=[...document.querySelectorAll('.ckcol:checked')].map(x=>x.dataset.c);
+    state.cols[v.id]=on.length?on:v.cols.slice();
+    closeDrawer(); renderMain(); toast('列配置已应用');
+  };
+  $('#mask').classList.add('on'); $('#drawer').classList.add('on');
+}
+function openScheme(){
+  $('#drawerTitle').textContent='保存筛选方案';
+  $('#drawerBody').innerHTML=`
+    <div class="fitem" style="margin-bottom:10px"><label>方案名称</label><input id="schemeName" placeholder="如：本月单位体检日报" style="width:100%"></div>
+    <div class="note">当前条件：${rangeLabel(state.range)} · ${state.type==='all'?'全部类别':state.type} · ${state.unit||'全部单位'}。保存后可在下次查询时一键回填。</div>`;
+  $('#drawerFoot').innerHTML=`<button class="btn" onclick="closeDrawer()">取消</button><button class="btn pri" id="schemeOk">保存</button>`;
+  $('#schemeOk').onclick=()=>{closeDrawer();toast('筛选方案已保存（原型演示）');};
+  $('#mask').classList.add('on'); $('#drawer').classList.add('on');
+}
+function closeDrawer(){ $('#mask').classList.remove('on'); $('#drawer').classList.remove('on'); }
+$('#drawerX').onclick=closeDrawer; $('#mask').onclick=closeDrawer;
+function rangeLabel(r){return {today:'今日',yesterday:'昨日',week:'本周',month:'本月',quarter:'本季',year:'本年'}[r]||r;}
+
+/* ============================================================
+ * 导出：Excel / Word / PDF / 打印
+ * ============================================================ */
+function currentRows(){
+  const cols=state.cols[state.view];
+  let rows=D.people;
+  if($('#expScope')&&$('#expScope').value==='checked') rows=rows.filter(p=>state.checked.has(p.no));
+  return {cols, rows};
+}
+function reportMeta(){
+  const v=VIEWS.find(x=>x.id===state.view);
+  return {title:'体检'+v.nav+'统计报表', view:v.nav, src:v.src,
+    filter:`时间范围：${rangeLabel(state.range)}；体检类别：${state.type==='all'?'全部':state.type}；单位：${state.unit||'全部'}`,
+    time:'统计截至 2026-12-21 10:30'};
+}
+
+function exportData(kind){
+  const {cols,rows}=currentRows();
+  if(!rows.length){ toast('当前没有可导出的数据'); return; }
+  if(kind==='excel') exportExcel(cols,rows);
+  else if(kind==='word') exportWord(cols,rows);
+  else if(kind==='pdf') exportPdf(cols,rows);
+}
+
+/* --- Excel (SheetJS) --- */
+function exportExcel(cols,rows){
+  if(!window.XLSX){ toast('Excel 库未加载（离线），请联网后重试'); return; }
+  const meta=reportMeta();
+  const head=cols.map(c=>COL_LABEL[c]);
+  const aoa=[[meta.title],[meta.filter],[meta.time],[],head];
+  rows.forEach(p=>aoa.push(cols.map(c=>p[c]??'')));
+  const ws=XLSX.utils.aoa_to_sheet(aoa);
+  ws['!cols']=head.map(()=>({wch:14}));
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,meta.view.slice(0,20));
+  XLSX.writeFile(wb,`${meta.title}_${dateStamp()}.xlsx`);
+  toast('Excel 已导出（含表头口径与明细）');
+}
+
+/* --- Word (Word 兼容 HTML .doc) --- */
+function exportWord(cols,rows){
+  const meta=reportMeta();
+  const imgs=Object.entries(chartMap).map(([id,c])=>{try{return {id,url:c.getDataURL('png',{bgColor:'#fff'})};}catch(e){return null;}}).filter(Boolean);
+  const head=cols.map(c=>`<th>${COL_LABEL[c]}</th>`).join('');
+  const body=rows.map(p=>`<tr>${cols.map(c=>`<td>${p[c]??''}</td>`).join('')}</tr>`).join('');
+  const imgsHtml=imgs.map(i=>`<p style="text-align:center"><img src="${i.url}" style="max-width:480px"></p>`).join('');
+  const html=`<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word">
+<head><meta charset="utf-8"><style>
+  body{font-family:"Microsoft YaHei",sans-serif;font-size:11pt;color:#1d2939}
+  h1{font-size:16pt;color:#1f56d6} .meta{font-size:9pt;color:#475467;margin:6px 0}
+  table{border-collapse:collapse;width:100%;margin-top:10px} th,td{border:1px solid #999;padding:5px 8px;font-size:9.5pt}
+  th{background:#eaf1ff}
+</style></head><body>
+  <h1>${meta.title}</h1>
+  <div class="meta">${meta.filter}</div><div class="meta">${meta.time}　院区：翠苑院区</div>
+  ${imgsHtml}
+  <table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>
+</body></html>`;
+  const blob=new Blob(['\ufeff',html],{type:'application/msword'});
+  downloadBlob(blob,`${meta.title}_${dateStamp()}.doc`);
+  toast('Word 报告已导出（含图表与明细）');
+}
+
+/* --- PDF (html2canvas + jsPDF) --- */
+async function exportPdf(cols,rows){
+  if(!window.html2canvas||!window.jspdf){ toast('PDF 库未加载（离线），已改用浏览器打印另存 PDF'); return window.print(); }
+  const meta=reportMeta();
+  const {jsPDF}=window.jspdf;
+  const holder=document.createElement('div');
+  holder.style.cssText='padding:24px;background:#fff;width:760px;font-family:"Microsoft YaHei",sans-serif;color:#1d2939';
+  const head=cols.map(c=>`<th>${COL_LABEL[c]}</th>`).join('');
+  const body=rows.map(p=>`<tr>${cols.map(c=>`<td>${p[c]??''}</td>`).join('')}</tr>`).join('');
+  holder.innerHTML=`<h2 style="color:#1f56d6;margin:0 0 8px">${meta.title}</h2>
+    <div style="font-size:10px;color:#475467;margin-bottom:12px">${meta.filter}<br>${meta.time}　院区：翠苑院区</div>
+    <table style="border-collapse:collapse;width:100%;font-size:10px"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+  document.body.appendChild(holder);
+  try{
+    const canvas=await html2canvas(holder,{scale:2,backgroundColor:'#fff'});
+    const pdf=new jsPDF('p','mm','a4'); const pw=210;
+    const img=canvas.toDataURL('image/png');
+    const ih=canvas.height*pw/canvas.width;
+    pdf.addImage(img,'PNG',10,10,pw-20,Math.min(ih,280));
+    pdf.save(`${meta.title}_${dateStamp()}.pdf`);
+    toast('PDF 已导出');
+  }catch(e){ toast('PDF 生成失败，已改用浏览器打印'); window.print(); }
+  document.body.removeChild(holder);
+}
+
+/* 报表卡片独立导出 */
+function exportReport(name,kind){
+  const rows=D.people; const cols=state.cols[state.view].length?state.cols[state.view]:VIEWS[0].cols;
+  const meta={title:name,filter:'自定义报表：'+name,time:'统计截至 2026-12-21 10:30'};
+  if(kind==='excel'){
+    if(!window.XLSX){toast('Excel 库未加载');return;}
+    const head=cols.map(c=>COL_LABEL[c]); const aoa=[[name],[meta.filter],[],head];
+    rows.forEach(p=>aoa.push(cols.map(c=>p[c]??'')));
+    const ws=XLSX.utils.aoa_to_sheet(aoa); const wb=XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb,ws,name.slice(0,20)); XLSX.writeFile(wb,`${name}_${dateStamp()}.xlsx`);
+    toast('统计报表已导出 Excel');
+  }else{
+    const head=cols.map(c=>`<th>${COL_LABEL[c]}</th>`).join('');
+    const body=rows.map(p=>`<tr>${cols.map(c=>`<td>${p[c]??''}</td>`).join('')}</tr>`).join('');
+    const html=`<html xmlns:o="urn:schemas-microsoft-com:office:office"><head><meta charset="utf-8"></head><body>
+      <h1>${name}</h1><p style="font-size:10px;color:#475467">${meta.filter}　${meta.time}</p>
+      <table border="1" cellspacing="0" cellpadding="5" style="border-collapse:collapse;font-size:9.5pt"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></body></html>`;
+    downloadBlob(new Blob(['\ufeff',html],{type:'application/msword'}),`${name}_${dateStamp()}.doc`);
+    toast('人员明细已导出 Word');
+  }
+}
+
+function downloadBlob(blob,name){
+  const a=document.createElement('a'); const url=URL.createObjectURL(blob);
+  a.href=url; a.download=name; document.body.appendChild(a); a.click();
+  setTimeout(()=>{URL.revokeObjectURL(url);a.remove();},300);
+}
+function dateStamp(){const d=new Date();return `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;}
+
+/* ============================================================
+ * 杂项：toast / 路由 / 自适应
+ * ============================================================ */
+let toastTimer;
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('on');
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove('on'),2200); }
+
+function route(){
+  const h=location.hash.replace('#/','')||'dashboard';
+  state.view=VIEWS.some(v=>v.id===h)?h:'dashboard';
+  renderNav(); renderMain();
+}
+window.addEventListener('hashchange',route);
+window.addEventListener('resize',()=>Object.values(chartMap).forEach(c=>c.resize()));
+route();
+</script>
+</body>
+</html>

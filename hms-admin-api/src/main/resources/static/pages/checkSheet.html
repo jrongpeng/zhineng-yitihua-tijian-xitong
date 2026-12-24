@@ -1,0 +1,1697 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>检查单设置</title>
+<link rel="stylesheet" href="/css/app.css">
+<link rel="stylesheet" href="/css/field.css">
+<style>
+  body { overflow: auto; height: auto; min-height: 100vh; }
+  body.editor-mode { overflow: hidden; height: 100vh; }
+  .muted { color: var(--muted); }
+  .small { font-size: 11px; }
+  .spacer { flex: 1; }
+  .field-error { color: var(--danger); font-size: 12px; min-height: 16px; }
+
+  /* ============ 列表态 ============ */
+  .query-grid { display: grid; grid-template-columns: repeat(6, minmax(150px, 1fr)); gap: 10px 14px; padding: 16px 20px 6px; }
+  .query-item { display: flex; flex-direction: column; gap: 5px; }
+  .query-item label { font-size: 12px; color: #5a6b7a; font-weight: 600; }
+  .query-item input, .query-item select { height: 34px; padding: 0 10px; font-size: 13px; border: 1px solid var(--border); border-radius: 6px; outline: none; background: #fff; }
+  .query-item input:focus, .query-item select:focus { border-color: var(--primary); }
+  .query-actions { display: flex; justify-content: flex-end; gap: 10px; padding: 10px 20px 16px; border-bottom: 1px solid var(--border); }
+  .op-link { color: var(--primary); cursor: pointer; margin-right: 10px; font-size: 12px; white-space: nowrap; }
+  .op-link:hover { text-decoration: underline; }
+  .op-link.danger { color: var(--danger); }
+  .dlg-msg { font-size: 13px; line-height: 1.7; color: #3c4a57; white-space: pre-wrap; }
+
+  /* ============ 编辑器 ============ */
+  #editorView { display: none; flex-direction: column; height: 100vh; background: var(--bg); }
+  .editor-top { height: 54px; background: #fff; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 12px; padding: 0 16px; flex-shrink: 0; }
+  .tpl-name-input { height: 34px; padding: 0 10px; font-size: 15px; font-weight: 600; border: 1px solid transparent; border-radius: 6px; outline: none; width: 320px; background: transparent; }
+  .tpl-name-input:hover { border-color: var(--border); }
+  .tpl-name-input:focus { border-color: var(--primary); background: #fff; }
+  .tpl-code { font-size: 12px; color: var(--muted); }
+  .dirty-flag { font-size: 11px; color: var(--warning); background: #fdf2e0; border-radius: 10px; padding: 2px 8px; display: none; }
+  .dirty-flag.show { display: inline-block; }
+
+  .editor-body { flex: 1; display: flex; min-height: 0; position: relative; }
+  .col-left { width: 260px; flex-shrink: 0; background: #fff; border-right: 1px solid var(--border); display: flex; flex-direction: column; min-height: 0; }
+  .col-mid { flex: 1; min-width: 520px; display: flex; flex-direction: column; min-height: 0; background: #fff; }
+  .col-right { width: 420px; flex-shrink: 0; background: #eef2f5; border-left: 1px solid var(--border); display: flex; flex-direction: column; min-height: 0; }
+  .col-right.hidden-col { display: none; }
+
+  /* 左栏 */
+  .tabs-row { display: flex; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+  .tab-btn { flex: 1; height: 40px; border: none; background: #fff; font-size: 13px; line-height: 1.45; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; }
+  .tab-btn.active { color: var(--primary); font-weight: 700; border-bottom-color: var(--primary); }
+  .dept-tree { border-bottom: 1px solid var(--border); padding: 8px 10px; max-height: 190px; overflow: auto; flex-shrink: 0; }
+  .dept-tree input { width: 100%; height: 30px; padding: 0 8px; font-size: 12px; line-height: 1.45; border: 1px solid var(--border); border-radius: 6px; outline: none; margin-bottom: 6px; }
+  .dept-node { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 30px; padding: 5px 8px; border-radius: 5px; font-size: 12px; line-height: 1.45; cursor: pointer; color: #3c4a57; }
+  .dept-node:hover { background: #f2f7f6; }
+  .dept-node.active { background: var(--primary-light); color: var(--primary); font-weight: 600; }
+  .dept-node .dept-count { color: var(--muted); font-size: 11px; font-weight: 400; }
+  .src-search { padding: 8px 10px 4px; flex-shrink: 0; }
+  .src-search input { width: 100%; height: 32px; padding: 0 8px; font-size: 12px; line-height: 1.45; border: 1px solid var(--border); border-radius: 6px; outline: none; }
+  .src-search input:focus { border-color: var(--primary); }
+  .src-list { flex: 1; overflow: auto; padding: 4px 8px 10px; outline: none; }
+  .src-row { display: flex; align-items: center; gap: 6px; min-height: 42px; padding: 7px 8px; border-radius: 6px; cursor: pointer; border: 1px solid transparent; margin-bottom: 3px; }
+  .src-row:hover { background: #f5f9f8; border-color: #dcebe8; }
+  .src-row.hl { background: var(--primary-light); border-color: #bfe3dd; }
+  .src-row.disabled { opacity: .55; cursor: not-allowed; background: #f7f8f9; }
+  .src-main { flex: 1; min-width: 0; }
+  .src-name { font-size: 12px; font-weight: 600; line-height: 1.45; color: #2b3a48; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .src-sub { font-size: 11px; line-height: 1.45; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .src-meta { flex-shrink: 0; }
+  .src-hint { font-size: 11px; color: var(--muted); padding: 6px 10px 0; }
+
+  /* 中栏 */
+  .mid-toolbar { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--border); flex-shrink: 0; flex-wrap: wrap; }
+  .mid-toolbar .divider { width: 1px; height: 20px; background: var(--border); margin: 0 2px; }
+  .mid-scroll { flex: 1; overflow: auto; padding: 0 14px 20px; }
+  .detail-table-wrap { margin-top: 10px; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  table.detail-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  table.detail-table th { background: #f7f9fb; color: #5a6b7a; font-weight: 600; text-align: left; padding: 8px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  table.detail-table td { padding: 7px 8px; line-height: 1.45; border-bottom: 1px solid #f0f3f6; vertical-align: middle; }
+  table.detail-table tr.selected td { background: #eef8f6; }
+  table.detail-table tr.row-off td { color: #a5b1bc; }
+  table.detail-table tr.row-off td.name-cell { text-decoration: line-through; }
+  table.detail-table tr.dragging { opacity: .45; }
+  table.detail-table tr.drop-target td { border-top: 2px solid var(--primary); }
+  .drag-handle { cursor: grab; color: #9fb0bf; user-select: none; letter-spacing: -1px; display: inline-block; padding: 0 2px; }
+  .type-tag { display: inline-block; padding: 2px 7px; border-radius: 9px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+  .type-1 { background: #e8f1fb; color: #2b7cd3; }
+  .type-2 { background: #e6f7ef; color: var(--success); }
+  .type-3 { background: #f3ecfb; color: #7a4fc4; }
+  .type-4 { background: #fdf2e0; color: var(--warning); }
+  .name-cell { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .display-name-cell { display: inline-flex; align-items: center; min-width: 90px; min-height: 24px; padding: 2px 4px; line-height: 1.45; border-radius: 4px; cursor: text; border: 1px dashed transparent; }
+  .display-name-cell:hover { border-color: #bfd6d2; background: #f7fbfa; }
+  .display-name-cell .ph { color: #aab8c4; font-size: 11px; }
+  .inline-input { width: 118px; height: 26px; padding: 0 6px; font-size: 12px; border: 1px solid var(--primary); border-radius: 4px; outline: none; }
+  .ops-cell button { border: 1px solid var(--border); background: #fff; border-radius: 4px; cursor: pointer; font-size: 11px; padding: 2px 6px; margin-right: 3px; color: #4a5b6a; }
+  .ops-cell button:hover { border-color: var(--primary); color: var(--primary); }
+  .ops-cell button.del:hover { border-color: var(--danger); color: var(--danger); }
+  .switch { position: relative; display: inline-block; width: 32px; height: 18px; vertical-align: middle; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .switch span { position: absolute; cursor: pointer; inset: 0; background: #cfd8df; border-radius: 18px; transition: .15s; }
+  .switch span:before { content: ''; position: absolute; width: 14px; height: 14px; left: 2px; top: 2px; background: #fff; border-radius: 50%; transition: .15s; }
+  .switch input:checked + span { background: var(--primary); }
+  .switch input:checked + span:before { transform: translateX(14px); }
+
+  .collapse-panel { margin-top: 12px; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: #fff; }
+  .panel-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: #f7f9fb; cursor: pointer; font-size: 13px; font-weight: 700; color: #3c4a57; user-select: none; }
+  .panel-head .panel-arrow { transition: transform .15s; font-size: 11px; color: var(--muted); }
+  .collapse-panel.collapsed .panel-body { display: none; }
+  .collapse-panel.collapsed .panel-arrow { transform: rotate(-90deg); }
+  .panel-body { padding: 14px; }
+  .form-grid { display: grid; grid-template-columns: repeat(4, minmax(120px, 1fr)); gap: 12px 14px; }
+  .form-cell { display: flex; flex-direction: column; gap: 5px; }
+  .form-cell label { font-size: 12px; line-height: 1.45; color: #5a6b7a; font-weight: 600; }
+  .form-cell input, .form-cell select { height: 32px; padding: 0 8px; font-size: 12px; line-height: 1.45; border: 1px solid var(--border); border-radius: 6px; outline: none; background: #fff; width: 100%; }
+  .form-cell input:focus, .form-cell select:focus { border-color: var(--primary); }
+  .form-cell.span-2 { grid-column: span 2; }
+  .form-cell.span-4 { grid-column: span 4; }
+  .hint { font-size: 11px; color: var(--warning); margin-top: 2px; display: none; }
+  .hint.show { display: block; }
+  .switch-line { display: flex; align-items: center; gap: 8px; min-height: 32px; line-height: 1.45; font-size: 12px; color: #3c4a57; }
+
+  .print-params .form-grid { grid-template-columns: repeat(9, minmax(60px, 1fr)); }
+  .print-params .form-cell.wide { grid-column: span 9; }
+  .seg-control { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; height: 32px; }
+  .seg-btn { border: none; background: #fff; padding: 0 14px; font-size: 12px; cursor: pointer; color: #4a5b6a; }
+  .seg-btn.active { background: var(--primary); color: #fff; }
+  .var-btns { display: inline-flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+  .var-btn { border: 1px solid var(--border); background: #f7f9fb; border-radius: 4px; font-size: 11px; padding: 2px 7px; cursor: pointer; color: #4a5b6a; }
+  .var-btn:hover { border-color: var(--primary); color: var(--primary); }
+
+  /* 右栏预览 */
+  .preview-toolbar { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--border); background: #fff; flex-shrink: 0; font-size: 13px; font-weight: 700; color: #3c4a57; }
+  .preview-toolbar select { height: 28px; border: 1px solid var(--border); border-radius: 5px; font-size: 12px; line-height: 1.45; }
+  .preview-scroll { flex: 1; overflow: auto; padding: 14px; }
+  .preview-stage { position: relative; margin: 0 auto; }
+  .paper { position: absolute; top: 0; left: 0; background: #fff; box-shadow: 0 4px 18px rgba(20,50,70,.18); color: #111; box-sizing: border-box; }
+  .p-page { display: flex; flex-direction: column; box-sizing: border-box; background: #fff; }
+  .p-break-label { text-align: center; color: #b04747; font-size: 11px; padding: 4px 0; border-top: 1px dashed #c98c8c; border-bottom: 1px dashed #c98c8c; background: #fff8f8; }
+  .p-logo { display: flex; align-items: center; gap: 8px; margin-bottom: 4mm; }
+  .p-logo-mark { display: inline-flex; align-items: center; justify-content: center; width: 9mm; height: 9mm; border-radius: 50%; background: #0d7a6f; color: #fff; font-size: 5mm; font-weight: 700; }
+  .p-logo-text { font-size: 3.6mm; font-weight: 700; letter-spacing: .5px; }
+  .p-header { text-align: center; font-size: 3.2mm; color: #333; margin-bottom: 2mm; }
+  .p-title { text-align: center; font-weight: 700; margin-bottom: 3mm; letter-spacing: 1px; }
+  .p-person { display: flex; flex-wrap: wrap; gap: 1mm 4mm; font-size: 2.9mm; border-top: 1px solid #222; border-bottom: 1px solid #222; padding: 1.6mm 0; margin-bottom: 3mm; }
+  .p-barcode { display: flex; flex-direction: column; align-items: flex-start; margin-bottom: 3mm; }
+  .p-barcode svg { height: 9mm; width: auto; max-width: 60mm; }
+  .p-barcode-text { font-size: 2.6mm; letter-spacing: 1px; margin-top: .6mm; }
+  .p-qr { margin-bottom: 3mm; }
+  .p-qr-grid { display: grid; grid-template-columns: repeat(13, 1fr); width: 22mm; height: 22mm; border: 1px solid #111; }
+  .p-qr-grid span { display: block; }
+  .p-qr-grid span.on { background: #111; }
+  .p-cont { display: flex; justify-content: space-between; font-size: 2.8mm; color: #444; border-bottom: 1px solid #999; padding-bottom: 1.2mm; margin-bottom: 2.5mm; }
+  .p-rows { flex: 1; }
+  .p-group { font-weight: 700; font-size: 1.08em; margin: 2.4mm 0 1.2mm; padding-bottom: .8mm; border-bottom: 1px solid #ddd; }
+  .p-fixed { margin: 1.8mm 0; font-size: .95em; color: #333; line-height: 1.6; }
+  .p-row { display: flex; align-items: center; gap: 2mm; padding: .9mm 0; border-bottom: 1px dotted #d5d5d5; }
+  .p-row-box { color: #666; font-size: 1em; }
+  .p-row-name { flex: 1; }
+  .p-row-dept { color: #666; font-size: .86em; white-space: nowrap; }
+  .p-empty { color: #999; font-size: .9em; padding: 4mm 0; text-align: center; }
+  .p-footer { margin-top: 3mm; padding-top: 1.5mm; border-top: 1px solid #999; text-align: center; font-size: 2.7mm; color: #444; }
+  .preview-footer { padding: 8px 12px; border-top: 1px solid var(--border); background: #fff; font-size: 12px; color: var(--muted); text-align: right; flex-shrink: 0; }
+
+  @media (max-width: 1400px) {
+    .col-right { position: absolute; right: 0; top: 0; bottom: 0; z-index: 40; display: none; box-shadow: -6px 0 24px rgba(20,50,70,.18); }
+    .col-right.open { display: flex; }
+    .query-grid { grid-template-columns: repeat(3, minmax(150px, 1fr)); }
+  }
+
+  /* ============ 打印：只输出纸张区域 ============ */
+  @media print {
+    html, body { overflow: visible !important; height: auto !important; background: #fff !important; }
+    body * { visibility: hidden !important; }
+    #paper, #paper * { visibility: visible !important; }
+    #editorView, .editor-body, .col-right, .preview-scroll, .preview-stage { display: block !important; position: static !important; width: auto !important; height: auto !important; min-height: 0 !important; overflow: visible !important; padding: 0 !important; margin: 0 !important; border: none !important; box-shadow: none !important; background: #fff !important; }
+    .editor-top, .col-left, .col-mid, .preview-toolbar, .preview-footer, #listView { display: none !important; }
+    #paper { position: static !important; transform: none !important; box-shadow: none !important; width: 100% !important; min-height: 0 !important; margin: 0 !important; }
+    .p-break-label { display: none !important; }
+    .p-page { break-after: page; page-break-after: always; }
+    .p-page:last-child { break-after: auto; page-break-after: auto; }
+  }
+</style>
+</head>
+<body>
+<!-- ==================== 态 A：模板列表 ==================== -->
+<div id="listView" class="page">
+  <div class="page-header">
+    <div class="page-title">检查单设置</div>
+    <div class="page-desc">检查单打印模板与版式配置</div>
+  </div>
+  <div class="card">
+    <div class="query-grid">
+      <div class="query-item"><span class="ff ff-sm"><input id="qTemplateName" type="text" maxlength="100" placeholder=" "><span class="ff-lb">模板名称</span></span></div>
+      <div class="query-item"><span class="ff ff-sm"><input id="qTemplateCode" type="text" maxlength="32" placeholder=" "><span class="ff-lb">模板编码</span></span></div>
+      <div class="query-item"><label>院区</label><select id="qHospitalId"><option value="">全部院区</option></select></div>
+      <div class="query-item"><label>体检类别</label><select id="qCategory"><option value="">全部类别</option></select></div>
+      <div class="query-item"><label>状态</label><select id="qActiveFlag"><option value="">全部状态</option><option value="1">启用</option><option value="0">停用</option></select></div>
+      <div class="query-item"><label>是否默认</label><select id="qDefaultFlag"><option value="">全部</option><option value="1">是</option><option value="0">否</option></select></div>
+    </div>
+    <div class="query-actions">
+      <button class="btn" id="resetQueryBtn">重置</button>
+      <button class="btn btn-primary" id="queryBtn">查询</button>
+      <button class="btn btn-primary" id="newBtn">新建</button>
+    </div>
+    <div id="listTableWrap"><div class="empty-state">加载中...</div></div>
+    <div class="pagination">
+      <span id="pageInfo">共 0 条</span>
+      <button class="btn btn-sm" id="prevPageBtn">上一页</button>
+      <span id="pageNumText">1</span>
+      <button class="btn btn-sm" id="nextPageBtn">下一页</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 态 B：模板编辑器 ==================== -->
+<div id="editorView">
+  <div class="editor-top">
+    <button class="btn btn-sm" id="backBtn">‹ 返回</button>
+    <div>
+      <span class="ff">
+        <input id="tplNameInput" class="tpl-name-input" type="text" maxlength="100" placeholder=" ">
+        <span class="ff-lb">模板名称</span>
+      </span>
+      <div id="nameError" class="field-error"></div>
+    </div>
+    <span class="tpl-code" id="tplCodeText">编码：保存后自动生成</span>
+    <span class="dirty-flag" id="dirtyFlag">未保存</span>
+    <span class="spacer"></span>
+    <button class="btn" id="previewToggleBtn">预览</button>
+    <button class="btn btn-primary" id="saveBtn">保存</button>
+  </div>
+
+  <div class="editor-body">
+    <!-- 左：项目来源 -->
+    <aside class="col-left">
+      <div class="tabs-row">
+        <button class="tab-btn active" data-source="combo">组合项目</button>
+        <button class="tab-btn" data-source="exam">体检项目</button>
+      </div>
+      <div class="dept-tree">
+        <span class="ff ff-sm"><input id="deptSearch" type="text" placeholder=" ">
+          <span class="ff-lb">检索科室</span></span>
+        <div id="deptTree"></div>
+      </div>
+      <div class="src-search"><span class="ff ff-sm"><input id="srcKeyword" type="text" placeholder=" ">
+        <span class="ff-lb">搜索名称 / 编码</span></span></div>
+      <div class="src-hint">双击或回车加入，也可拖入右侧表格</div>
+      <div id="srcList" class="src-list" tabindex="0"></div>
+    </aside>
+
+    <!-- 中：明细编排 -->
+    <section class="col-mid">
+      <div class="mid-toolbar">
+        <button class="btn btn-sm" id="addGroupBtn">＋分组标题</button>
+        <button class="btn btn-sm" id="addTextBtn">＋固定文本</button>
+        <span class="divider"></span>
+        <button class="btn btn-sm" id="moveUpBtn">↑ 上移</button>
+        <button class="btn btn-sm" id="moveDownBtn">↓ 下移</button>
+        <button class="btn btn-sm btn-danger" id="batchDeleteBtn">🗑 删除</button>
+        <span class="divider"></span>
+        <button class="btn btn-sm" id="batchPrintOnBtn">批量打印</button>
+        <button class="btn btn-sm" id="batchPrintOffBtn">批量不打印</button>
+        <span class="spacer"></span>
+        <span class="muted small" id="itemCountText">0 行</span>
+      </div>
+      <div class="mid-scroll">
+        <div class="detail-table-wrap">
+          <table class="detail-table" id="detailTable">
+            <thead><tr>
+              <th style="width:28px"><input type="checkbox" id="checkAll"></th>
+              <th style="width:44px">序号</th>
+              <th style="width:66px">类型</th>
+              <th>名称</th>
+              <th style="width:86px">科室</th>
+              <th style="width:46px">打印</th>
+              <th style="width:54px">另起页</th>
+              <th style="width:128px">显示名</th>
+              <th style="width:116px">操作</th>
+            </tr></thead>
+            <tbody id="detailBody"></tbody>
+          </table>
+          <div id="detailEmpty" class="empty-state" style="display:none">
+            <div class="empty-icon">▤</div>暂无明细，请从左侧双击/拖入项目，或点击「＋分组标题」「＋固定文本」
+          </div>
+        </div>
+
+        <!-- 基本信息 -->
+        <div class="collapse-panel" id="basicPanel">
+          <div class="panel-head" data-panel="basicPanel"><span>基本信息</span><span class="panel-arrow">▾</span></div>
+          <div class="panel-body">
+            <div class="form-grid">
+              <div class="form-cell"><label>院区</label><select id="tplHospital"><option value="">全院通用</option></select></div>
+              <div class="form-cell"><label>体检类别</label><select id="tplCategory"><option value="">不限制</option></select></div>
+              <div class="form-cell"><label>性别限制</label><select id="tplSexLimit"><option value="3">不限</option><option value="2">女</option><option value="1">男</option></select></div>
+              <div class="form-cell"><label>婚姻限制</label><select id="tplMarital"><option value="0">不限</option><option value="1">已婚</option><option value="2">未婚</option></select></div>
+              <div class="form-cell">
+                <label>是否默认</label>
+                <div class="switch-line"><label class="switch"><input type="checkbox" id="tplDefault"><span></span></label><span id="tplDefaultText">否</span></div>
+                <div class="hint" id="defaultHint">设为默认后，同院区同体检类别的其他模板将自动取消默认</div>
+              </div>
+              <div class="form-cell">
+                <label>状态</label>
+                <div class="switch-line"><label class="switch"><input type="checkbox" id="tplActive"><span></span></label><span id="tplActiveText">启用</span></div>
+              </div>
+              <div class="form-cell"><span class="ff ff-sm"><input id="tplSort" type="number" step="1" value="10" placeholder=" "><span class="ff-lb">排序</span></span></div>
+              <div class="form-cell"><span class="ff ff-sm"><input id="tplMemo" type="text" maxlength="200" placeholder=" "><span class="ff-lb">备注</span></span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 打印参数（默认展开） -->
+        <div class="collapse-panel" id="printPanel">
+          <div class="panel-head" data-panel="printPanel"><span>打印参数</span><span class="panel-arrow">▾</span></div>
+          <div class="panel-body print-params">
+            <div class="form-grid">
+              <div class="form-cell" style="grid-column: span 2"><label>纸张</label>
+                <select id="pfPaperSize"><option value="A4">A4</option><option value="A5">A5</option><option value="A4-2">A4-2（自定义）</option></select>
+              </div>
+              <div class="form-cell" style="grid-column: span 2"><label>方向</label>
+                <div class="seg-control">
+                  <button type="button" class="seg-btn" data-orient="1">纵向</button>
+                  <button type="button" class="seg-btn" data-orient="2">横向</button>
+                </div>
+              </div>
+              <div class="form-cell"><span class="ff ff-sm"><input id="pfMarginTop" type="number" step="0.5" min="0" max="50" placeholder=" "><span class="ff-lb">上边距(mm)</span></span></div>
+              <div class="form-cell"><span class="ff ff-sm"><input id="pfMarginBottom" type="number" step="0.5" min="0" max="50" placeholder=" "><span class="ff-lb">下边距(mm)</span></span></div>
+              <div class="form-cell"><span class="ff ff-sm"><input id="pfMarginLeft" type="number" step="0.5" min="0" max="50" placeholder=" "><span class="ff-lb">左边距(mm)</span></span></div>
+              <div class="form-cell"><span class="ff ff-sm"><input id="pfMarginRight" type="number" step="0.5" min="0" max="50" placeholder=" "><span class="ff-lb">右边距(mm)</span></span></div>
+              <div class="form-cell"><span class="ff ff-sm"><input id="pfPrintCopies" type="number" step="1" min="1" max="5" placeholder=" "><span class="ff-lb">打印份数</span></span></div>
+
+              <div class="form-cell"><span class="ff ff-sm"><input id="pfTitleFontSize" type="number" step="1" min="10" max="24" placeholder=" "><span class="ff-lb">标题字号(pt)</span></span></div>
+              <div class="form-cell"><span class="ff ff-sm"><input id="pfBodyFontSize" type="number" step="1" min="8" max="14" placeholder=" "><span class="ff-lb">正文字号(pt)</span></span></div>
+              <div class="form-cell" style="grid-column: span 2"><label>院徽 / 条码 / 二维码</label>
+                <div class="switch-line">
+                  <label class="switch"><input type="checkbox" id="pfShowLogo"><span></span></label><span class="small">院徽</span>
+                  <label class="switch" style="margin-left:8px"><input type="checkbox" id="pfShowBarcode"><span></span></label><span class="small">条码</span>
+                  <label class="switch" style="margin-left:8px"><input type="checkbox" id="pfShowQr"><span></span></label><span class="small">二维码</span>
+                </div>
+              </div>
+              <div class="form-cell" style="grid-column: span 2"><label>双面打印</label>
+                <div class="switch-line"><label class="switch"><input type="checkbox" id="pfDuplex"><span></span></label><span class="small muted">仅提示，实际双面由打印机驱动决定</span></div>
+              </div>
+
+              <div class="form-cell wide">
+                <span class="ff ff-sm"><input id="pfHeaderText" type="text" maxlength="200" placeholder=" ">
+                  <span class="ff-lb">页眉文本（≤200）</span></span>
+                <div class="var-btns">
+                  <button type="button" class="var-btn" data-var-target="pfHeaderText" data-var="{医院名称}">{医院名称}</button>
+                  <button type="button" class="var-btn" data-var-target="pfHeaderText" data-var="{体检号}">{体检号}</button>
+                  <button type="button" class="var-btn" data-var-target="pfHeaderText" data-var="{姓名}">{姓名}</button>
+                </div>
+              </div>
+              <div class="form-cell wide">
+                <span class="ff ff-sm"><input id="pfFooterText" type="text" maxlength="200" placeholder=" ">
+                  <span class="ff-lb">页脚文本（≤200）</span></span>
+                <div class="var-btns">
+                  <button type="button" class="var-btn" data-var-target="pfFooterText" data-var="{页码}">{页码}</button>
+                  <button type="button" class="var-btn" data-var-target="pfFooterText" data-var="{总页数}">{总页数}</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 右：打印预览 -->
+    <aside class="col-right" id="previewCol">
+      <div class="preview-toolbar">
+        <span>打印预览</span>
+        <span class="spacer"></span>
+        <select id="zoomSelect"><option value="0.8">80%</option><option value="1" selected>100%</option></select>
+        <button class="btn btn-sm" id="printTestBtn">打印测试页</button>
+      </div>
+      <div class="preview-scroll" id="previewScroll">
+        <div class="preview-stage" id="previewStage">
+          <div class="paper" id="paper"></div>
+        </div>
+      </div>
+      <div class="preview-footer">共 <b id="pageCount">1</b> 页</div>
+    </aside>
+  </div>
+</div>
+
+<script src="/js/common.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var API = '/api/medicare/checkSheetTemplate';
+  var SRC_API = '/api/medicare';
+
+  function $(id) { return document.getElementById(id); }
+  function esc(v) { return Common.escapeHtml(v == null ? '' : v); }
+  function toast(msg, isErr) { Common.toast(msg, isErr); }
+  function hasPerm(code) { return Common.hasPerm(code); }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function num(v, d) { var n = parseFloat(v); return isNaN(n) ? d : n; }
+  function todayStr() {
+    var d = new Date(), p = function (n) { return n < 10 ? '0' + n : '' + n; };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+  function nextKey() { S.keySeq = (S.keySeq || 0) + 1; return 'k' + S.keySeq; }
+
+  var options = { loaded: false, hospitals: [], categories: [], depts: [] };
+  var S = {
+    view: 'list', records: [], total: 0, pageNum: 1, pageSize: 10,
+    tpl: null, items: [], selectedKey: null, selectedRows: {}, dirty: false, saveLoading: false,
+    sourceTab: 'combo', deptId: '', deptKeyword: '', srcKeyword: '', srcList: [], highlightId: '',
+    flash: {}, previewTimer: null, zoom: 1, keySeq: 0, isNew: true, editorId: null
+  };
+
+  // ============================================================ 通用弹窗
+
+  function openDialog(opts) {
+    return new Promise(function (resolve) {
+      var buttons = opts.buttons || [{ text: '确定', primary: true, value: 'ok' }];
+      var mask = document.createElement('div');
+      mask.className = 'modal-mask show';
+      var hasInput = opts.input !== undefined && opts.input !== null;
+      var inputHtml = hasInput
+        ? '<div class="form-field ff"><input id="dlgInput" type="text" maxlength="' + (opts.maxlength || 100) + '" value="' + esc(opts.input) + '" placeholder=" "><span class="ff-lb">' + esc(opts.inputLabel || '') + '</span></div>'
+        : '';
+      mask.innerHTML = '<div class="modal" style="width:' + (opts.width || 460) + 'px">' +
+        '<div class="modal-header"><span>' + esc(opts.title || '提示') + '</span><span class="modal-close">×</span></div>' +
+        '<div class="modal-body">' + (opts.message ? '<div class="dlg-msg">' + esc(opts.message) + '</div>' : '') + inputHtml + '</div>' +
+        '<div class="modal-footer">' + buttons.map(function (b, i) {
+          return '<button type="button" class="btn ' + (b.primary ? 'btn-primary ' : '') + (b.danger ? 'btn-danger ' : '') + '" data-dlg-btn="' + i + '">' + esc(b.text) + '</button>';
+        }).join('') + '</div></div>';
+      document.body.appendChild(mask);
+      var input = mask.querySelector('#dlgInput');
+      if (input) { setTimeout(function () { input.focus(); input.select(); }, 30); }
+      function close(val) { if (mask.parentNode) { mask.parentNode.removeChild(mask); } resolve(val); }
+      mask.querySelector('.modal-close').onclick = function () { close(null); };
+      mask.onclick = function (e) { if (e.target === mask) { close(null); } };
+      mask.querySelectorAll('[data-dlg-btn]').forEach(function (btn) {
+        btn.onclick = function () {
+          var b = buttons[Number(btn.getAttribute('data-dlg-btn'))];
+          var val = b.value;
+          if (hasInput && val === 'ok') {
+            val = input.value.trim();
+            if (!val) { toast('请输入内容', true); input.focus(); return; }
+          }
+          close(val);
+        };
+      });
+      if (input) {
+        input.onkeydown = function (e) {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            var btns = mask.querySelectorAll('[data-dlg-btn]');
+            if (btns.length) { btns[btns.length - 1].click(); }
+          }
+        };
+      }
+    });
+  }
+  function askInput(title, label, value, maxlength) {
+    return openDialog({
+      title: title, inputLabel: label, input: value || '', maxlength: maxlength || 100,
+      buttons: [{ text: '取消', value: null }, { text: '确定', primary: true, value: 'ok' }]
+    });
+  }
+  function askConfirm(title, message, okText, okValue, danger) {
+    return openDialog({
+      title: title, message: message,
+      buttons: [{ text: '取消', value: null }, { text: okText || '确定', primary: !danger, danger: !!danger, value: okValue || 'ok' }]
+    });
+  }
+
+  // ============================================================ 选项加载
+
+  function fillSelect(id, list, placeholder, valKey, textKey) {
+    var el = $(id);
+    if (!el) { return; }
+    var cur = el.value;
+    var html = '<option value="">' + esc(placeholder) + '</option>';
+    (list || []).forEach(function (o) {
+      html += '<option value="' + esc(o[valKey]) + '">' + esc(o[textKey]) + '</option>';
+    });
+    el.innerHTML = html;
+    if (cur !== '' && list && list.some(function (o) { return String(o[valKey]) === String(cur); })) {
+      el.value = cur;
+    }
+  }
+
+  function ensureOptions() {
+    if (options.loaded) { return Promise.resolve(); }
+    return Promise.all([
+      Common.get(SRC_API + '/hospital/options').catch(function () { return []; }),
+      Common.get(SRC_API + '/examinationCategory/options').catch(function () { return []; }),
+      Common.get(SRC_API + '/hospitalDepartment/options').catch(function () { return []; })
+    ]).then(function (res) {
+      options.hospitals = res[0] || [];
+      options.categories = res[1] || [];
+      options.depts = res[2] || [];
+      fillSelect('qHospitalId', options.hospitals, '全部院区', 'id', 'name');
+      fillSelect('qCategory', options.categories, '全部类别', 'code', 'name');
+      fillSelect('tplHospital', options.hospitals, '全院通用', 'id', 'name');
+      fillSelect('tplCategory', options.categories, '不限制', 'code', 'name');
+      options.loaded = true;
+      renderDeptTree();
+    });
+  }
+
+  // ============================================================ 列表态
+
+  function loadList(page) {
+    if (page) { S.pageNum = page; }
+    var q = 'current=' + S.pageNum + '&size=' + S.pageSize;
+    var fields = [
+      ['templateName', 'qTemplateName'], ['templateCode', 'qTemplateCode'],
+      ['hospitalId', 'qHospitalId'], ['examinationCategory', 'qCategory'],
+      ['activeFlag', 'qActiveFlag'], ['defaultFlag', 'qDefaultFlag']
+    ];
+    fields.forEach(function (f) {
+      var el = $(f[1]);
+      var v = el ? String(el.value || '').trim() : '';
+      if (v !== '') { q += '&' + f[0] + '=' + encodeURIComponent(v); }
+    });
+    $('listTableWrap').innerHTML = '<div class="empty-state">加载中...</div>';
+    Common.get(API + '/page?' + q).then(function (data) {
+      S.records = (data && data.records) || [];
+      S.total = (data && data.total) || 0;
+      renderList();
+    }).catch(function (e) {
+      $('listTableWrap').innerHTML = '<div class="empty-state"><div class="empty-icon">!</div>' + esc(e.message || '加载失败') + '</div>';
+      updatePager();
+    });
+  }
+
+  function renderList() {
+    var list = S.records;
+    if (!list.length) {
+      $('listTableWrap').innerHTML = '<div class="empty-state"><div class="empty-icon">▤</div>暂无检查单模板，点击「新建」创建</div>';
+      updatePager();
+      return;
+    }
+    var html = '<table class="data-table"><thead><tr>' +
+      '<th>模板编码</th><th>模板名称</th><th>院区</th><th>体检类别</th><th>性别限制</th>' +
+      '<th>默认</th><th>明细数</th><th>状态</th><th>排序</th><th>更新时间</th><th>操作</th>' +
+      '</tr></thead><tbody>';
+    list.forEach(function (t) {
+      var id = t.checkSheetTemplateId;
+      var ops = [];
+      if (hasPerm('checkSheet:edit')) { ops.push('<a class="op-link" data-act="edit" data-id="' + esc(id) + '">编辑</a>'); }
+      if (hasPerm('checkSheet:preview')) { ops.push('<a class="op-link" data-act="preview" data-id="' + esc(id) + '">预览</a>'); }
+      if (hasPerm('checkSheet:add')) { ops.push('<a class="op-link" data-act="copy" data-id="' + esc(id) + '">复制</a>'); }
+      if (hasPerm('checkSheet:edit')) {
+        ops.push('<a class="op-link" data-act="default" data-id="' + esc(id) + '" data-flag="' + (t.defaultFlag === 1 ? '0' : '1') + '">' + (t.defaultFlag === 1 ? '取消默认' : '设为默认') + '</a>');
+        ops.push('<a class="op-link" data-act="active" data-id="' + esc(id) + '" data-flag="' + (t.activeFlag === 1 ? '0' : '1') + '">' + (t.activeFlag === 1 ? '停用' : '启用') + '</a>');
+      }
+      if (hasPerm('checkSheet:delete')) { ops.push('<a class="op-link danger" data-act="delete" data-id="' + esc(id) + '">删除</a>'); }
+      html += '<tr>' +
+        '<td><strong>' + esc(t.templateCode) + '</strong></td>' +
+        '<td>' + esc(t.templateName) + '</td>' +
+        '<td>' + esc(t.hospitalName || '全院通用') + '</td>' +
+        '<td>' + esc(t.examinationCategoryName || '-') + '</td>' +
+        '<td>' + esc(t.sexLimitName || '-') + '</td>' +
+        '<td>' + (t.defaultFlag === 1 ? '<span class="badge badge-green">是</span>' : '<span class="badge badge-gray">否</span>') + '</td>' +
+        '<td>' + (t.itemCount == null ? 0 : t.itemCount) + '</td>' +
+        '<td>' + (t.activeFlag === 1 ? '<span class="badge badge-green">启用</span>' : '<span class="badge badge-gray">停用</span>') + '</td>' +
+        '<td>' + (t.sort == null ? 0 : t.sort) + '</td>' +
+        '<td>' + Common.formatDate(t.updateTime || t.createTime) + '</td>' +
+        '<td>' + (ops.join('') || '<span class="muted">—</span>') + '</td>' +
+        '</tr>';
+    });
+    html += '</tbody></table>';
+    $('listTableWrap').innerHTML = html;
+    updatePager();
+  }
+
+  function updatePager() {
+    $('pageInfo').textContent = '共 ' + S.total + ' 条';
+    $('pageNumText').textContent = String(S.pageNum);
+    $('prevPageBtn').disabled = S.pageNum <= 1;
+    $('nextPageBtn').disabled = S.pageNum * S.pageSize >= S.total;
+  }
+
+  function findRecord(id) {
+    for (var i = 0; i < S.records.length; i++) {
+      if (String(S.records[i].checkSheetTemplateId) === String(id)) { return S.records[i]; }
+    }
+    return null;
+  }
+
+  function onListAction(e) {
+    var link = e.target.closest ? e.target.closest('a.op-link') : null;
+    if (!link) { return; }
+    var act = link.getAttribute('data-act');
+    var id = link.getAttribute('data-id');
+    var flag = link.getAttribute('data-flag');
+    if (act === 'edit' || act === 'preview') {
+      location.hash = '#/checkSheet/edit/' + id;
+    } else if (act === 'copy') {
+      var rec = findRecord(id);
+      askInput('复制模板', '请输入新模板名称', (rec ? rec.templateName : '') + '（副本）', 100).then(function (name) {
+        if (!name) { return; }
+        Common.post(API + '/copy', { checkSheetTemplateId: id, templateName: name }).then(function () {
+          toast('复制成功');
+          loadList();
+        }).catch(function (err) { toast(err.message || '复制失败', true); });
+      });
+    } else if (act === 'default') {
+      Common.put(API + '/default', { checkSheetTemplateId: id, defaultFlag: Number(flag) }).then(function () {
+        toast(flag === '1' ? '已设为默认模板' : '已取消默认');
+        loadList();
+      }).catch(function (err) { toast(err.message || '操作失败', true); });
+    } else if (act === 'active') {
+      Common.put(API + '/active', { checkSheetTemplateId: id, activeFlag: Number(flag) }).then(function () {
+        toast(flag === '1' ? '已启用' : '已停用');
+        loadList();
+      }).catch(function (err) { toast(err.message || '操作失败', true); });
+    } else if (act === 'delete') {
+      var rec2 = findRecord(id);
+      askConfirm('删除模板', '确认删除模板「' + (rec2 ? rec2.templateName : id) + '」？删除后不可恢复。', '确认删除', 'ok', true).then(function (v) {
+        if (v !== 'ok') { return; }
+        Common.del(API + '/' + encodeURIComponent(id)).then(function () {
+          toast('删除成功');
+          loadList();
+        }).catch(function (err) {
+          if (String(err.code) === '40900') {
+            openDialog({
+              title: '无法删除', message: err.message || '该模板已被登记单引用，请改为停用',
+              buttons: [{ text: '取消', value: null }, { text: '改为停用', primary: true, value: 'deactivate' }]
+            }).then(function (choice) {
+              if (choice === 'deactivate') {
+                Common.put(API + '/active', { checkSheetTemplateId: id, activeFlag: 0 }).then(function () {
+                  toast('已改为停用'); loadList();
+                }).catch(function (e2) { toast(e2.message || '停用失败', true); });
+              }
+            });
+          } else {
+            toast(err.message || '删除失败', true);
+          }
+        });
+      });
+    }
+  }
+
+  // ============================================================ 路由
+
+  function handleRoute() {
+    var m = (location.hash || '').match(/^#\/checkSheet\/edit\/(.+)$/);
+    if (m) {
+      openEditor(decodeURIComponent(m[1]));
+    } else {
+      goList();
+    }
+  }
+
+  function goList() {
+    S.view = 'list';
+    document.body.classList.remove('editor-mode');
+    $('editorView').style.display = 'none';
+    $('listView').style.display = 'block';
+    if (location.hash && location.hash !== '#/checkSheet') {
+      try { history.replaceState(null, '', '#/checkSheet'); } catch (e) { location.hash = '#/checkSheet'; }
+    }
+    loadList();
+  }
+
+  function backToList() {
+    if (S.dirty) {
+      askConfirm('未保存提示', '当前模板有未保存的修改，确定离开吗？', '确定离开', 'ok', true).then(function (v) {
+        if (v === 'ok') { S.dirty = false; location.hash = '#/checkSheet'; }
+      });
+    } else {
+      if (location.hash === '#/checkSheet') { goList(); } else { location.hash = '#/checkSheet'; }
+    }
+  }
+
+  // ============================================================ 编辑器：打开与表单填充
+
+  function defaultPrintConfig() {
+    return {
+      configId: '', paperSize: 'A4', orientation: 1,
+      marginTop: 15, marginBottom: 15, marginLeft: 15, marginRight: 15,
+      titleFontSize: 16, bodyFontSize: 10,
+      headerText: '{医院名称} 体检导引单', footerText: '第 {页码} / {总页数} 页',
+      showLogoFlag: 1, showBarcodeFlag: 1, showQrFlag: 0, printCopies: 1, duplexFlag: 0
+    };
+  }
+
+  function normalizePrintConfig(cfg) {
+    var d = defaultPrintConfig();
+    if (!cfg) { return d; }
+    d.configId = cfg.configId || '';
+    d.paperSize = cfg.paperSize || d.paperSize;
+    d.orientation = cfg.orientation === 2 ? 2 : 1;
+    d.marginTop = num(cfg.marginTop, 15); d.marginBottom = num(cfg.marginBottom, 15);
+    d.marginLeft = num(cfg.marginLeft, 15); d.marginRight = num(cfg.marginRight, 15);
+    d.titleFontSize = num(cfg.titleFontSize, 16); d.bodyFontSize = num(cfg.bodyFontSize, 10);
+    d.headerText = cfg.headerText == null ? '' : cfg.headerText;
+    d.footerText = cfg.footerText == null ? '' : cfg.footerText;
+    d.showLogoFlag = cfg.showLogoFlag === 1 ? 1 : 0;
+    d.showBarcodeFlag = cfg.showBarcodeFlag === 1 ? 1 : 0;
+    d.showQrFlag = cfg.showQrFlag === 1 ? 1 : 0;
+    d.printCopies = num(cfg.printCopies, 1);
+    d.duplexFlag = cfg.duplexFlag === 1 ? 1 : 0;
+    return d;
+  }
+
+  function openEditor(id) {
+    S.view = 'editor';
+    document.body.classList.add('editor-mode');
+    $('listView').style.display = 'none';
+    $('editorView').style.display = 'flex';
+    S.isNew = !id || id === 'new';
+    S.editorId = S.isNew ? null : id;
+    S.selectedKey = null; S.selectedRows = {}; S.dirty = false; S.highlightId = '';
+    $('nameError').textContent = '';
+    if ($('checkAll')) { $('checkAll').checked = false; }
+    updateDirtyFlag();
+
+    ensureOptions().then(function () {
+      loadSourceList();
+      if (S.isNew) {
+        S.tpl = {
+          checkSheetTemplateId: '', templateCode: '', templateName: '',
+          hospitalId: '', examinationCategory: '', sexLimit: 3, maritalStatus: 0,
+          defaultFlag: 0, activeFlag: 1, sort: 10, memo: '',
+          printConfig: defaultPrintConfig()
+        };
+        S.items = [];
+        fillEditorForms();
+        renderDetailTable();
+        renderPreview();
+        setTimeout(function () { $('tplNameInput').focus(); }, 50);
+      } else {
+        Common.get(API + '/' + encodeURIComponent(id)).then(function (vo) {
+          S.tpl = {
+            checkSheetTemplateId: vo.checkSheetTemplateId, templateCode: vo.templateCode || '',
+            templateName: vo.templateName || '',
+            hospitalId: vo.hospitalId == null ? '' : String(vo.hospitalId),
+            examinationCategory: vo.examinationCategory == null ? '' : String(vo.examinationCategory),
+            sexLimit: vo.sexLimit == null ? 3 : vo.sexLimit,
+            maritalStatus: vo.maritalStatus == null ? 0 : vo.maritalStatus,
+            defaultFlag: vo.defaultFlag === 1 ? 1 : 0,
+            activeFlag: vo.activeFlag === 0 ? 0 : 1,
+            sort: vo.sort == null ? 0 : vo.sort,
+            memo: vo.memo || '',
+            printConfig: normalizePrintConfig(vo.printConfig)
+          };
+          S.items = (vo.items || []).map(function (it) {
+            var c = clone(it);
+            c._key = it.itemId ? String(it.itemId) : nextKey();
+            c.refId = it.refId == null ? '' : String(it.refId);
+            c.printFlag = it.printFlag ? 1 : 0;
+            c.newPageFlag = it.newPageFlag ? 1 : 0;
+            c.displayName = it.displayName || '';
+            return c;
+          });
+          fillEditorForms();
+          renderDetailTable();
+          renderPreview();
+        }).catch(function (e) {
+          toast(e.message || '加载模板失败', true);
+          goList();
+        });
+      }
+    });
+  }
+
+  function fillEditorForms() {
+    var t = S.tpl, cfg = t.printConfig;
+    $('tplNameInput').value = t.templateName || '';
+    $('tplCodeText').textContent = t.templateCode ? ('编码 ' + t.templateCode) : '编码：保存后自动生成';
+    $('tplHospital').value = t.hospitalId == null ? '' : String(t.hospitalId);
+    $('tplCategory').value = t.examinationCategory == null ? '' : String(t.examinationCategory);
+    $('tplSexLimit').value = String(t.sexLimit);
+    $('tplMarital').value = String(t.maritalStatus);
+    $('tplDefault').checked = t.defaultFlag === 1;
+    $('tplDefaultText').textContent = t.defaultFlag === 1 ? '是' : '否';
+    $('defaultHint').classList.toggle('show', t.defaultFlag === 1);
+    $('tplActive').checked = t.activeFlag === 1;
+    $('tplActiveText').textContent = t.activeFlag === 1 ? '启用' : '停用';
+    $('tplSort').value = t.sort == null ? 0 : t.sort;
+    $('tplMemo').value = t.memo || '';
+
+    $('pfPaperSize').value = cfg.paperSize;
+    document.querySelectorAll('.seg-btn').forEach(function (b) {
+      b.classList.toggle('active', Number(b.getAttribute('data-orient')) === cfg.orientation);
+    });
+    $('pfMarginTop').value = cfg.marginTop; $('pfMarginBottom').value = cfg.marginBottom;
+    $('pfMarginLeft').value = cfg.marginLeft; $('pfMarginRight').value = cfg.marginRight;
+    $('pfTitleFontSize').value = cfg.titleFontSize; $('pfBodyFontSize').value = cfg.bodyFontSize;
+    $('pfHeaderText').value = cfg.headerText || ''; $('pfFooterText').value = cfg.footerText || '';
+    $('pfShowLogo').checked = cfg.showLogoFlag === 1;
+    $('pfShowBarcode').checked = cfg.showBarcodeFlag === 1;
+    $('pfShowQr').checked = cfg.showQrFlag === 1;
+    $('pfPrintCopies').value = cfg.printCopies;
+    $('pfDuplex').checked = cfg.duplexFlag === 1;
+  }
+
+  function markDirty() {
+    S.dirty = true;
+    updateDirtyFlag();
+  }
+  function updateDirtyFlag() {
+    $('dirtyFlag').classList.toggle('show', !!S.dirty);
+  }
+
+  // ============================================================ 左栏：科室树与候选列表
+
+  function renderDeptTree() {
+    var kw = (S.deptKeyword || '').trim().toLowerCase();
+    var html = '<div class="dept-node' + (S.deptId === '' ? ' active' : '') + '" data-dept=""><span>全部科室</span><span class="dept-count">' + options.depts.length + '</span></div>';
+    options.depts.forEach(function (d) {
+      if (kw && (d.name || '').toLowerCase().indexOf(kw) < 0 && (d.code || '').toLowerCase().indexOf(kw) < 0) { return; }
+      var cnt = (d.comboCount || 0) + (d.itemCount || 0);
+      html += '<div class="dept-node' + (String(S.deptId) === String(d.id) ? ' active' : '') + '" data-dept="' + esc(d.id) + '"><span>' + esc(d.name) + '</span><span class="dept-count">' + cnt + '</span></div>';
+    });
+    $('deptTree').innerHTML = html;
+  }
+
+  function loadSourceList() {
+    var base = S.sourceTab === 'combo' ? '/compositeItem/options' : '/examinationItem/options';
+    var url = SRC_API + base + '?keyword=' + encodeURIComponent(S.srcKeyword || '') + '&deptId=' + encodeURIComponent(S.deptId || '');
+    S.srcReqSeq = (S.srcReqSeq || 0) + 1;
+    var seq = S.srcReqSeq;
+    Common.get(url).then(function (list) {
+      if (seq !== S.srcReqSeq) { return; }
+      S.srcList = list || [];
+      renderSourceList();
+    }).catch(function () {
+      if (seq !== S.srcReqSeq) { return; }
+      S.srcList = [];
+      renderSourceList();
+    });
+  }
+
+  function renderSourceList() {
+    var list = S.srcList;
+    if (!list.length) {
+      $('srcList').innerHTML = '<div class="empty-state" style="padding:30px 10px">暂无符合条件的项目</div>';
+      return;
+    }
+    var type = S.sourceTab === 'combo' ? 1 : 2;
+    var html = '';
+    list.forEach(function (s) {
+      var id = String(s.id);
+      var inSheet = S.items.some(function (it) { return it.itemType === type && String(it.refId) === id; });
+      var flashKey = S.sourceTab + ':' + id;
+      var badge = S.flash[flashKey]
+        ? '<span class="badge badge-green">已加入</span>'
+        : (inSheet ? '<span class="badge badge-gray">已在检查单中</span>' : '<span class="badge badge-gray">' + esc(s.sexLimitName || '不限') + '</span>');
+      html += '<div class="src-row' + (inSheet ? ' disabled' : '') + (S.highlightId === id ? ' hl' : '') + '"' +
+        ' draggable="' + (inSheet ? 'false' : 'true') + '" data-id="' + esc(id) + '">' +
+        '<div class="src-main"><div class="src-name" title="' + esc(s.name) + '">' + esc(s.name) + '</div>' +
+        '<div class="src-sub">' + esc(s.code) + ' · ' + esc(s.deptName || '-') + '</div></div>' +
+        '<div class="src-meta">' + badge + '</div></div>';
+    });
+    $('srcList').innerHTML = html;
+  }
+
+  function findSource(id) {
+    for (var i = 0; i < S.srcList.length; i++) {
+      if (String(S.srcList[i].id) === String(id)) { return S.srcList[i]; }
+    }
+    return null;
+  }
+
+  function addSourceItem(tab, id, insertIndex) {
+    var s = findSource(id);
+    if (!s) { return; }
+    var type = tab === 'combo' ? 1 : 2;
+    var exists = S.items.some(function (it) { return it.itemType === type && String(it.refId) === String(s.id); });
+    if (exists) { toast('已在检查单中'); return; }
+    var item = {
+      _key: nextKey(), itemType: type, itemTypeName: type === 1 ? '组合项目' : '体检项目',
+      refId: String(s.id), refCode: s.code, refName: s.name,
+      hospitalDepartmentId: s.deptId || '', hospitalDepartmentName: s.deptName || '',
+      groupTitle: null, displayName: '', sort: 0, printFlag: 1, newPageFlag: 0
+    };
+    if (insertIndex == null || insertIndex < 0 || insertIndex > S.items.length) { insertIndex = S.items.length; }
+    S.items.splice(insertIndex, 0, item);
+    resequenceSort();
+    S.selectedKey = item._key;
+    var flashKey = tab + ':' + String(s.id);
+    S.flash[flashKey] = true;
+    setTimeout(function () {
+      delete S.flash[flashKey];
+      if (S.view === 'editor') { renderSourceList(); }
+    }, 1200);
+    markDirty();
+    renderDetailTable();
+    renderSourceList();
+    schedulePreview();
+  }
+
+  function resequenceSort() {
+    S.items.forEach(function (it, i) { it.sort = (i + 1) * 10; });
+  }
+
+  function indexOfKey(key) {
+    for (var i = 0; i < S.items.length; i++) { if (S.items[i]._key === key) { return i; } }
+    return -1;
+  }
+  function findItem(key) {
+    var i = indexOfKey(key);
+    return i < 0 ? null : S.items[i];
+  }
+  function itemDisplayName(it) {
+    return it.displayName || it.refName || it.groupTitle || '';
+  }
+
+  // ============================================================ 中栏：明细表
+
+  function renderDetailTable() {
+    var tbody = $('detailBody');
+    var items = S.items;
+    $('itemCountText').textContent = items.length + ' 行';
+    $('detailEmpty').style.display = items.length ? 'none' : 'block';
+    $('detailTable').style.display = items.length ? 'table' : 'none';
+    if (!items.length) { tbody.innerHTML = ''; return; }
+    var html = '';
+    items.forEach(function (it, idx) {
+      var key = esc(it._key);
+      var name = itemDisplayName(it);
+      var checked = S.selectedRows[it._key] ? ' checked' : '';
+      var typeCls = 'type-' + it.itemType;
+      var rowCls = (S.selectedKey === it._key ? ' selected' : '') + (it.printFlag === 0 ? ' row-off' : '');
+      var displayText = it.displayName
+        ? esc(it.displayName)
+        : '<span class="ph">默认：' + esc(it.refName || it.groupTitle || '—') + '</span>';
+      html += '<tr data-key="' + key + '" class="' + rowCls.trim() + '">' +
+        '<td><input type="checkbox" class="row-check"' + checked + '></td>' +
+        '<td><span class="drag-handle" draggable="true" title="拖拽排序">⋮⋮</span> ' + (idx + 1) + '</td>' +
+        '<td><span class="type-tag ' + typeCls + '">' + esc(it.itemTypeName || '') + '</span></td>' +
+        '<td class="name-cell" title="' + esc(name) + '">' + esc(name) + '</td>' +
+        '<td title="' + esc(it.hospitalDepartmentName || '') + '">' + esc(it.hospitalDepartmentName || '') + '</td>' +
+        '<td><label class="switch"><input type="checkbox" class="sw-print"' + (it.printFlag === 1 ? ' checked' : '') + '><span></span></label></td>' +
+        '<td><label class="switch"><input type="checkbox" class="sw-newpage"' + (it.newPageFlag === 1 ? ' checked' : '') + '><span></span></label></td>' +
+        '<td><span class="display-name-cell" data-key="' + key + '">' + displayText + '</span></td>' +
+        '<td class="ops-cell">' +
+          '<button type="button" data-act="up" title="上移">↑</button>' +
+          '<button type="button" data-act="down" title="下移">↓</button>' +
+          '<button type="button" data-act="del" class="del" title="删除">删</button>' +
+        '</td></tr>';
+    });
+    tbody.innerHTML = html;
+  }
+
+  function selectedKeys() {
+    return Object.keys(S.selectedRows).filter(function (k) { return S.selectedRows[k]; });
+  }
+
+  function moveSelected(delta) {
+    var idx = indexOfKey(S.selectedKey);
+    if (idx < 0) { toast('请先选中一行', true); return; }
+    var ni = idx + delta;
+    if (ni < 0 || ni >= S.items.length) { return; }
+    var a = S.items[idx], b = S.items[ni];
+    var tmp = a.sort; a.sort = b.sort; b.sort = tmp;
+    S.items.sort(function (x, y) { return (x.sort || 0) - (y.sort || 0); });
+    S.selectedKey = a._key;
+    markDirty();
+    renderDetailTable();
+    schedulePreview();
+  }
+
+  function deleteByKeys(keys) {
+    if (!keys.length) { return; }
+    var set = {};
+    keys.forEach(function (k) { set[k] = true; });
+    S.items = S.items.filter(function (it) { return !set[it._key]; });
+    resequenceSort();
+    keys.forEach(function (k) { delete S.selectedRows[k]; });
+    if (set[S.selectedKey]) { S.selectedKey = null; }
+    markDirty();
+    renderDetailTable();
+    renderSourceList();
+    schedulePreview();
+  }
+
+  function insertNewItem(item) {
+    var idx = indexOfKey(S.selectedKey);
+    var insertAt = idx >= 0 ? idx + 1 : S.items.length;
+    S.items.splice(insertAt, 0, item);
+    resequenceSort();
+    S.selectedKey = item._key;
+    markDirty();
+    renderDetailTable();
+    schedulePreview();
+  }
+
+  function addGroupTitle() {
+    askInput('添加分组标题', '分组标题（≤100 字）', '', 100).then(function (text) {
+      if (!text) { return; }
+      insertNewItem({
+        _key: nextKey(), itemType: 3, itemTypeName: '分组标题', refId: '', refCode: '', refName: text,
+        hospitalDepartmentId: '', hospitalDepartmentName: '', groupTitle: text, displayName: '',
+        sort: 0, printFlag: 1, newPageFlag: 0
+      });
+    });
+  }
+
+  function addFixedText() {
+    askInput('添加固定文本', '固定文本内容（≤100 字）', '', 100).then(function (text) {
+      if (!text) { return; }
+      insertNewItem({
+        _key: nextKey(), itemType: 4, itemTypeName: '固定文本', refId: '', refCode: '', refName: '',
+        hospitalDepartmentId: '', hospitalDepartmentName: '', groupTitle: null, displayName: text,
+        sort: 0, printFlag: 1, newPageFlag: 0
+      });
+    });
+  }
+
+  function startEditDisplayName(cell) {
+    var key = cell.getAttribute('data-key');
+    var it = findItem(key);
+    if (!it) { return; }
+    var input = document.createElement('input');
+    input.className = 'inline-input';
+    input.maxLength = 100;
+    input.value = it.displayName || '';
+    input.placeholder = it.refName || it.groupTitle || '显示名';
+    cell.parentNode.replaceChild(input, cell);
+    input.focus();
+    input.select();
+    var done = false;
+    function commit(save) {
+      if (done) { return; }
+      done = true;
+      if (save) {
+        var v = input.value.trim();
+        if (v.length > 100) { toast('显示名不能超过 100 字', true); }
+        it.displayName = v;
+        markDirty();
+        schedulePreview();
+      }
+      renderDetailTable();
+    }
+    input.onblur = function () { commit(true); };
+    input.onkeydown = function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); input.blur(); }
+      else if (e.key === 'Escape') { e.preventDefault(); commit(false); }
+    };
+  }
+
+  function onDetailClick(e) {
+    var t = e.target;
+    // 显示名行内编辑
+    var cell = t.closest ? t.closest('.display-name-cell') : null;
+    if (cell) { e.stopPropagation(); startEditDisplayName(cell); return; }
+    // 操作按钮
+    var btn = t.closest ? t.closest('button[data-act]') : null;
+    if (btn) {
+      e.stopPropagation();
+      var tr = btn.closest('tr[data-key]');
+      var key = tr ? tr.getAttribute('data-key') : '';
+      var act = btn.getAttribute('data-act');
+      if (act === 'del') { deleteByKeys([key]); }
+      else if (act === 'up') { S.selectedKey = key; moveSelected(-1); }
+      else if (act === 'down') { S.selectedKey = key; moveSelected(1); }
+      return;
+    }
+    if (t.tagName === 'INPUT' || t.tagName === 'LABEL' || (t.closest && t.closest('.switch'))) { return; }
+    if (t.tagName === 'SPAN' && t.classList.contains('drag-handle')) { return; }
+    var row = t.closest ? t.closest('tr[data-key]') : null;
+    if (row) {
+      var k = row.getAttribute('data-key');
+      if (S.selectedKey !== k) {
+        S.selectedKey = k;
+        renderDetailTable();
+      }
+    }
+  }
+
+  function onDetailChange(e) {
+    var t = e.target;
+    var tr = t.closest ? t.closest('tr[data-key]') : null;
+    if (!tr) { return; }
+    var key = tr.getAttribute('data-key');
+    var it = findItem(key);
+    if (!it) { return; }
+    if (t.classList.contains('row-check')) {
+      if (t.checked) { S.selectedRows[key] = true; } else { delete S.selectedRows[key]; }
+      return;
+    }
+    if (t.classList.contains('sw-print')) {
+      it.printFlag = t.checked ? 1 : 0;
+      tr.classList.toggle('row-off', !t.checked);
+      markDirty();
+      schedulePreview();
+      return;
+    }
+    if (t.classList.contains('sw-newpage')) {
+      it.newPageFlag = t.checked ? 1 : 0;
+      markDirty();
+      schedulePreview();
+    }
+  }
+
+  // ============================================================ 明细拖拽
+
+  function onTbodyDragStart(e) {
+    var handle = e.target.closest ? e.target.closest('.drag-handle') : null;
+    if (!handle) { return; }
+    var tr = handle.closest('tr[data-key]');
+    if (!tr) { return; }
+    var idx = indexOfKey(tr.getAttribute('data-key'));
+    if (idx < 0) { return; }
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', 'ROW|' + idx);
+    tr.classList.add('dragging');
+    S._dragRowIdx = idx;
+  }
+
+  function clearDropTargets() {
+    document.querySelectorAll('#detailBody tr.drop-target').forEach(function (r) { r.classList.remove('drop-target'); });
+  }
+
+  function onTbodyDragOver(e) {
+    if (!e.dataTransfer) { return; }
+    e.preventDefault();
+    clearDropTargets();
+    var tr = e.target.closest ? e.target.closest('tr[data-key]') : null;
+    if (tr) { tr.classList.add('drop-target'); }
+  }
+
+  function onTbodyDrop(e) {
+    e.preventDefault();
+    clearDropTargets();
+    var data = '';
+    try { data = e.dataTransfer.getData('text/plain') || ''; } catch (err) { data = ''; }
+    var tr = e.target.closest ? e.target.closest('tr[data-key]') : null;
+    var targetIdx = tr ? indexOfKey(tr.getAttribute('data-key')) : S.items.length;
+    if (data.indexOf('SRC|') === 0) {
+      var parts = data.split('|');
+      addSourceItem(parts[1], parts[2], targetIdx < 0 ? S.items.length : targetIdx);
+      return;
+    }
+    if (data.indexOf('ROW|') === 0) {
+      var srcIdx = parseInt(data.split('|')[1], 10);
+      if (isNaN(srcIdx) || srcIdx < 0 || srcIdx >= S.items.length) { return; }
+      if (targetIdx < 0) { targetIdx = S.items.length; }
+      if (srcIdx === targetIdx) { return; }
+      var moved = S.items.splice(srcIdx, 1)[0];
+      if (srcIdx < targetIdx) { targetIdx--; }
+      if (targetIdx < 0) { targetIdx = 0; }
+      S.items.splice(targetIdx, 0, moved);
+      resequenceSort();
+      S.selectedKey = moved._key;
+      markDirty();
+      renderDetailTable();
+      schedulePreview();
+    }
+  }
+
+  function onTbodyDragEnd(e) {
+    document.querySelectorAll('#detailBody tr.dragging').forEach(function (r) { r.classList.remove('dragging'); });
+    clearDropTargets();
+  }
+
+  // ============================================================ 打印参数与基本信息绑定
+
+  function syncFormsToState() {
+    var t = S.tpl, cfg = t.printConfig;
+    t.templateName = $('tplNameInput').value.trim();
+    t.hospitalId = $('tplHospital').value;
+    t.examinationCategory = $('tplCategory').value;
+    t.sexLimit = Number($('tplSexLimit').value);
+    t.maritalStatus = Number($('tplMarital').value);
+    t.defaultFlag = $('tplDefault').checked ? 1 : 0;
+    t.activeFlag = $('tplActive').checked ? 1 : 0;
+    t.sort = Number($('tplSort').value) || 0;
+    t.memo = $('tplMemo').value.trim();
+
+    cfg.paperSize = $('pfPaperSize').value;
+    cfg.marginTop = num($('pfMarginTop').value, 15);
+    cfg.marginBottom = num($('pfMarginBottom').value, 15);
+    cfg.marginLeft = num($('pfMarginLeft').value, 15);
+    cfg.marginRight = num($('pfMarginRight').value, 15);
+    cfg.titleFontSize = num($('pfTitleFontSize').value, 16);
+    cfg.bodyFontSize = num($('pfBodyFontSize').value, 10);
+    cfg.headerText = $('pfHeaderText').value;
+    cfg.footerText = $('pfFooterText').value;
+    cfg.showLogoFlag = $('pfShowLogo').checked ? 1 : 0;
+    cfg.showBarcodeFlag = $('pfShowBarcode').checked ? 1 : 0;
+    cfg.showQrFlag = $('pfShowQr').checked ? 1 : 0;
+    cfg.printCopies = num($('pfPrintCopies').value, 1);
+    cfg.duplexFlag = $('pfDuplex').checked ? 1 : 0;
+  }
+
+  function insertVar(inputId, variable) {
+    var el = $(inputId);
+    if (!el) { return; }
+    var start = el.selectionStart == null ? el.value.length : el.selectionStart;
+    var end = el.selectionEnd == null ? el.value.length : el.selectionEnd;
+    el.value = el.value.slice(0, start) + variable + el.value.slice(end);
+    var pos = start + variable.length;
+    el.focus();
+    try { el.setSelectionRange(pos, pos); } catch (e) { /* ignore */ }
+    if (S.tpl) {
+      if (inputId === 'pfHeaderText') { S.tpl.printConfig.headerText = el.value; }
+      else if (inputId === 'pfFooterText') { S.tpl.printConfig.footerText = el.value; }
+    }
+    markDirty();
+    schedulePreview();
+  }
+
+  // ============================================================ 保存
+
+  function validateBeforeSave() {
+    var t = S.tpl, cfg = t.printConfig;
+    var name = $('tplNameInput').value.trim();
+    $('nameError').textContent = '';
+    if (!name) {
+      $('nameError').textContent = '模板名称不能为空';
+      toast('模板名称不能为空', true);
+      $('tplNameInput').focus();
+      return false;
+    }
+    if (name.length > 100) {
+      $('nameError').textContent = '模板名称不能超过 100 字';
+      toast('模板名称不能超过 100 字', true);
+      return false;
+    }
+    if (!S.items.length) {
+      toast('检查单至少包含 1 个打印行', true);
+      return false;
+    }
+    for (var i = 0; i < S.items.length; i++) {
+      var it = S.items[i];
+      if ((it.itemType === 1 || it.itemType === 2) && !it.refId) {
+        toast('第 ' + (i + 1) + ' 行缺少引用项目', true);
+        return false;
+      }
+      if (it.itemType === 3 && !(it.groupTitle || it.displayName)) {
+        toast('第 ' + (i + 1) + ' 行分组标题不能为空', true);
+        return false;
+      }
+      if (it.itemType === 4 && !(it.displayName || it.groupTitle)) {
+        toast('第 ' + (i + 1) + ' 行固定文本不能为空', true);
+        return false;
+      }
+    }
+    if (['A4', 'A5', 'A4-2'].indexOf(cfg.paperSize) < 0) { toast('纸张规格不合法', true); return false; }
+    if (cfg.orientation !== 1 && cfg.orientation !== 2) { toast('纸张方向不合法', true); return false; }
+    var margins = [['上边距', cfg.marginTop], ['下边距', cfg.marginBottom], ['左边距', cfg.marginLeft], ['右边距', cfg.marginRight]];
+    for (var m = 0; m < margins.length; m++) {
+      if (isNaN(margins[m][1]) || margins[m][1] < 0 || margins[m][1] > 50) { toast(margins[m][0] + '范围为 0-50 mm', true); return false; }
+    }
+    if (isNaN(cfg.titleFontSize) || cfg.titleFontSize < 10 || cfg.titleFontSize > 24) { toast('标题字号范围为 10-24 pt', true); return false; }
+    if (isNaN(cfg.bodyFontSize) || cfg.bodyFontSize < 8 || cfg.bodyFontSize > 14) { toast('正文字号范围为 8-14 pt', true); return false; }
+    if (isNaN(cfg.printCopies) || cfg.printCopies < 1 || cfg.printCopies > 5) { toast('打印份数范围为 1-5', true); return false; }
+    if ((cfg.headerText || '').length > 200) { toast('页眉文本不能超过 200 字', true); return false; }
+    if ((cfg.footerText || '').length > 200) { toast('页脚文本不能超过 200 字', true); return false; }
+    return true;
+  }
+
+  function saveEditor() {
+    if (S.saveLoading) { return; }
+    syncFormsToState();
+    if (!validateBeforeSave()) { return; }
+    var t = S.tpl, cfg = t.printConfig;
+    var payload = {
+      checkSheetTemplateId: t.checkSheetTemplateId || undefined,
+      templateCode: t.templateCode || undefined,
+      templateName: t.templateName,
+      hospitalId: t.hospitalId || '',
+      examinationCategory: t.examinationCategory === '' || t.examinationCategory == null ? null : Number(t.examinationCategory),
+      sexLimit: Number(t.sexLimit),
+      maritalStatus: Number(t.maritalStatus),
+      defaultFlag: Number(t.defaultFlag),
+      activeFlag: Number(t.activeFlag),
+      sort: Number(t.sort) || 0,
+      memo: t.memo || '',
+      items: S.items.map(function (it, idx) {
+        var o = { itemType: it.itemType, sort: (idx + 1) * 10, printFlag: it.printFlag ? 1 : 0, newPageFlag: it.newPageFlag ? 1 : 0 };
+        if (it.itemType === 1 || it.itemType === 2) {
+          o.refId = String(it.refId);
+          if (it.hospitalDepartmentId) { o.hospitalDepartmentId = it.hospitalDepartmentId; }
+        }
+        if (it.itemType === 3) { o.groupTitle = it.groupTitle || it.displayName || ''; }
+        if (it.displayName) { o.displayName = it.displayName; }
+        return o;
+      }),
+      printConfig: {
+        configId: cfg.configId || undefined,
+        paperSize: cfg.paperSize,
+        orientation: Number(cfg.orientation),
+        marginTop: Number(cfg.marginTop), marginBottom: Number(cfg.marginBottom),
+        marginLeft: Number(cfg.marginLeft), marginRight: Number(cfg.marginRight),
+        titleFontSize: Number(cfg.titleFontSize), bodyFontSize: Number(cfg.bodyFontSize),
+        headerText: cfg.headerText || '', footerText: cfg.footerText || '',
+        showLogoFlag: cfg.showLogoFlag ? 1 : 0, showBarcodeFlag: cfg.showBarcodeFlag ? 1 : 0, showQrFlag: cfg.showQrFlag ? 1 : 0,
+        printCopies: Number(cfg.printCopies), duplexFlag: cfg.duplexFlag ? 1 : 0
+      }
+    };
+    S.saveLoading = true;
+    var btn = $('saveBtn');
+    btn.disabled = true;
+    btn.textContent = '保存中...';
+    Common.post(API + '/save', payload).then(function (res) {
+      S.saveLoading = false;
+      btn.disabled = false;
+      btn.textContent = '保存';
+      S.dirty = false;
+      updateDirtyFlag();
+      var newId = res && res.checkSheetTemplateId ? res.checkSheetTemplateId : t.checkSheetTemplateId;
+      toast('保存成功');
+      if (newId) {
+        var target = '#/checkSheet/edit/' + newId;
+        if (location.hash === target) { openEditor(newId); } else { location.hash = target; }
+      } else {
+        goList();
+      }
+    }).catch(function (e) {
+      S.saveLoading = false;
+      btn.disabled = false;
+      btn.textContent = '保存';
+      var msg = e.message || '保存失败';
+      if (msg.indexOf('模板名称') >= 0 || msg.indexOf('模板编码') >= 0) {
+        $('nameError').textContent = msg;
+      }
+      toast(msg, true);
+    });
+  }
+
+  // ============================================================ 预览
+
+  function paperDims(paperSize, orientation) {
+    var base = paperSize === 'A5' ? [148, 210] : [210, 297];
+    return orientation === 2 ? { w: base[1], h: base[0] } : { w: base[0], h: base[1] };
+  }
+
+  function hospitalNameOf(id) {
+    if (!id) { return ''; }
+    for (var i = 0; i < options.hospitals.length; i++) {
+      if (String(options.hospitals[i].id) === String(id)) { return options.hospitals[i].name; }
+    }
+    return '';
+  }
+
+  function barcodeSvg(text) {
+    var s = String(text || '0');
+    var x = 0, bars = '';
+    for (var i = 0; i < s.length; i++) {
+      var code = s.charCodeAt(i);
+      for (var b = 0; b < 7; b++) {
+        var on = ((code >> b) & 1) === 1 || b === 0 || b === 6;
+        var w = on ? 2.2 : 1.2;
+        if (on) { bars += '<rect x="' + x.toFixed(1) + '" y="0" width="' + w + '" height="30" fill="#111"></rect>'; }
+        x += w + (on ? 1.1 : 0.9);
+      }
+    }
+    var total = Math.ceil(x);
+    return '<svg width="' + total + '" height="30" viewBox="0 0 ' + total + ' 30" preserveAspectRatio="none">' + bars + '</svg>';
+  }
+
+  function qrHtml(text) {
+    var n = 13, s = String(text || ''), seed = 7;
+    for (var i = 0; i < s.length; i++) { seed = (seed * 131 + s.charCodeAt(i)) & 0x7fffffff; }
+    var cells = '';
+    for (var r = 0; r < n; r++) {
+      for (var c = 0; c < n; c++) {
+        var finder = (r < 3 && c < 3) || (r < 3 && c >= n - 3) || (r >= n - 3 && c < 3);
+        var on;
+        if (finder) {
+          var rr = r < 3 ? r : n - 1 - r;
+          var cc = c < 3 ? c : n - 1 - c;
+          on = rr === 0 || rr === 2 || cc === 0 || cc === 2 || (rr === 1 && cc === 1);
+        } else {
+          seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+          on = ((seed >> 16) & 1) === 1;
+        }
+        cells += '<span class="' + (on ? 'on' : '') + '"></span>';
+      }
+    }
+    return '<div class="p-qr-grid">' + cells + '</div>';
+  }
+
+  function schedulePreview() {
+    clearTimeout(S.previewTimer);
+    S.previewTimer = setTimeout(renderPreview, 150);
+  }
+
+  function renderPreview() {
+    if (S.view !== 'editor' || !S.tpl) { return; }
+    var tpl = S.tpl;
+    var cfg = tpl.printConfig || defaultPrintConfig();
+    var dims = paperDims(cfg.paperSize, cfg.orientation);
+    var hospitalName = hospitalNameOf(tpl.hospitalId) || '健康体检中心';
+    var sample = { peNo: 'TJ202612150001', name: '张三', sex: '男', age: 36, unit: '示例单位', date: todayStr() };
+
+    var printed = S.items.slice().sort(function (a, b) { return (a.sort || 0) - (b.sort || 0); })
+      .filter(function (it) { return it.printFlag === 1; });
+    var pages = [], cur = [];
+    printed.forEach(function (it) {
+      if (cur.length > 0 && it.newPageFlag === 1) { pages.push(cur); cur = []; }
+      cur.push(it);
+    });
+    if (cur.length) { pages.push(cur); }
+    if (!pages.length) { pages.push([]); }
+    var total = pages.length;
+
+    function subst(text, pageNo) {
+      return String(text == null ? '' : text)
+        .replace(/\{医院名称\}/g, hospitalName)
+        .replace(/\{体检号\}/g, sample.peNo)
+        .replace(/\{姓名\}/g, sample.name)
+        .replace(/\{页码\}/g, String(pageNo))
+        .replace(/\{总页数\}/g, String(total));
+    }
+
+    var mt = num(cfg.marginTop, 15), mr = num(cfg.marginRight, 15), mb = num(cfg.marginBottom, 15), ml = num(cfg.marginLeft, 15);
+    var bodyPt = num(cfg.bodyFontSize, 10), titlePt = num(cfg.titleFontSize, 16);
+    var html = '';
+    pages.forEach(function (rows, pi) {
+      if (pi > 0) { html += '<div class="p-break-label">— 分页 —</div>'; }
+      html += '<div class="p-page" style="min-height:' + dims.h + 'mm;padding:' + mt + 'mm ' + mr + 'mm ' + mb + 'mm ' + ml + 'mm;font-size:' + bodyPt + 'pt">';
+      if (pi === 0) {
+        if (cfg.showLogoFlag === 1) {
+          html += '<div class="p-logo"><span class="p-logo-mark">✚</span><span class="p-logo-text">' + esc(hospitalName) + '</span></div>';
+        }
+        if (cfg.headerText) { html += '<div class="p-header">' + esc(subst(cfg.headerText, pi + 1)) + '</div>'; }
+        html += '<div class="p-title" style="font-size:' + titlePt + 'pt">' + esc(tpl.templateName || '未命名检查单') + '</div>';
+        html += '<div class="p-person">' +
+          '<span>体检号：' + esc(sample.peNo) + '</span><span>姓名：' + esc(sample.name) + '</span>' +
+          '<span>性别：' + esc(sample.sex) + '</span><span>年龄：' + sample.age + ' 岁</span>' +
+          '<span>单位：' + esc(sample.unit) + '</span><span>体检日期：' + esc(sample.date) + '</span></div>';
+        if (cfg.showBarcodeFlag === 1) {
+          html += '<div class="p-barcode">' + barcodeSvg(sample.peNo) + '<div class="p-barcode-text">' + esc(sample.peNo) + '</div></div>';
+        }
+        if (cfg.showQrFlag === 1) { html += '<div class="p-qr">' + qrHtml(sample.peNo) + '</div>'; }
+      } else {
+        html += '<div class="p-cont"><span>' + esc(tpl.templateName || '') + '</span><span>体检号：' + esc(sample.peNo) + '</span><span>姓名：' + esc(sample.name) + '</span></div>';
+      }
+      html += '<div class="p-rows">';
+      if (!rows.length && pi === 0) { html += '<div class="p-empty">（暂无打印行）</div>'; }
+      rows.forEach(function (it) {
+        var nm = itemDisplayName(it);
+        if (it.itemType === 3) {
+          html += '<div class="p-group">' + esc(nm) + '</div>';
+        } else if (it.itemType === 4) {
+          html += '<div class="p-fixed">' + esc(nm) + '</div>';
+        } else {
+          html += '<div class="p-row"><span class="p-row-box">□</span><span class="p-row-name">' + esc(nm) + '</span>' +
+            '<span class="p-row-dept">' + esc(it.hospitalDepartmentName || '') + '</span></div>';
+        }
+      });
+      html += '</div>';
+      var footer = cfg.footerText ? subst(cfg.footerText, pi + 1) : ('第 ' + (pi + 1) + ' / ' + total + ' 页');
+      html += '<div class="p-footer">' + esc(footer) + '</div>';
+      html += '</div>';
+    });
+
+    var paper = $('paper');
+    paper.setAttribute('style', 'width:' + dims.w + 'mm;min-height:' + dims.h + 'mm');
+    paper.innerHTML = html;
+    $('pageCount').textContent = String(total);
+
+    var ps = $('printPageStyle');
+    if (!ps) { ps = document.createElement('style'); ps.id = 'printPageStyle'; document.head.appendChild(ps); }
+    ps.textContent = '@page { size: ' + dims.w + 'mm ' + dims.h + 'mm; margin: 0; }';
+    scalePaper(dims);
+  }
+
+  function scalePaper(dims) {
+    var paper = $('paper'), stage = $('previewStage'), scroll = $('previewScroll');
+    if (!paper || !stage || !scroll) { return; }
+    var avail = Math.max(scroll.clientWidth - 28, 120);
+    var paperPx = dims.w * 3.7795;
+    var base = Math.min(avail / paperPx, 1);
+    var scale = base * (S.zoom || 1);
+    paper.style.transform = 'scale(' + scale + ')';
+    paper.style.transformOrigin = 'top left';
+    var h = paper.offsetHeight || (dims.h * 3.7795);
+    stage.style.width = Math.round(paperPx * scale) + 'px';
+    stage.style.height = Math.round(h * scale) + 'px';
+  }
+
+  // ============================================================ 事件绑定
+
+  function bindEvents() {
+    // 列表
+    $('queryBtn').onclick = function () { loadList(1); };
+    $('resetQueryBtn').onclick = function () {
+      ['qTemplateName', 'qTemplateCode', 'qHospitalId', 'qCategory', 'qActiveFlag', 'qDefaultFlag'].forEach(function (id) { $(id).value = ''; });
+      loadList(1);
+    };
+    $('newBtn').onclick = function () { location.hash = '#/checkSheet/edit/new'; };
+    if (!hasPerm('checkSheet:add')) { $('newBtn').style.display = 'none'; }
+    $('prevPageBtn').onclick = function () { if (S.pageNum > 1) { loadList(S.pageNum - 1); } };
+    $('nextPageBtn').onclick = function () { if (S.pageNum * S.pageSize < S.total) { loadList(S.pageNum + 1); } };
+    $('listTableWrap').addEventListener('click', onListAction);
+    ['qTemplateName', 'qTemplateCode'].forEach(function (id) {
+      $(id).addEventListener('keydown', function (e) { if (e.key === 'Enter') { loadList(1); } });
+    });
+
+    // 编辑器顶部
+    $('backBtn').onclick = backToList;
+    $('saveBtn').onclick = saveEditor;
+    $('tplNameInput').addEventListener('input', function () {
+      if (S.tpl) { S.tpl.templateName = this.value; }
+      $('nameError').textContent = '';
+      markDirty();
+      schedulePreview();
+    });
+    $('previewToggleBtn').onclick = function () {
+      var col = $('previewCol');
+      if (window.innerWidth < 1400) {
+        col.classList.toggle('open');
+      } else {
+        col.classList.toggle('hidden-col');
+      }
+      setTimeout(function () { renderPreview(); }, 30);
+    };
+    if (!hasPerm('checkSheet:edit') && !hasPerm('checkSheet:add')) {
+      $('saveBtn').style.display = 'none';
+    }
+
+    // 折叠面板
+    document.querySelectorAll('.panel-head').forEach(function (head) {
+      head.onclick = function () {
+        var panel = $(head.getAttribute('data-panel'));
+        if (panel) { panel.classList.toggle('collapsed'); }
+      };
+    });
+
+    // 左栏
+    document.querySelectorAll('.tab-btn').forEach(function (btn) {
+      btn.onclick = function () {
+        document.querySelectorAll('.tab-btn').forEach(function (b) { b.classList.remove('active'); });
+        btn.classList.add('active');
+        S.sourceTab = btn.getAttribute('data-source');
+        S.highlightId = '';
+        loadSourceList();
+      };
+    });
+    $('deptSearch').addEventListener('input', function () {
+      S.deptKeyword = this.value;
+      renderDeptTree();
+    });
+    $('deptTree').addEventListener('click', function (e) {
+      var node = e.target.closest ? e.target.closest('.dept-node') : null;
+      if (!node) { return; }
+      S.deptId = node.getAttribute('data-dept') || '';
+      renderDeptTree();
+      loadSourceList();
+    });
+    var srcTimer = null;
+    $('srcKeyword').addEventListener('input', function () {
+      S.srcKeyword = this.value;
+      clearTimeout(srcTimer);
+      srcTimer = setTimeout(loadSourceList, 220);
+    });
+    $('srcList').addEventListener('click', function (e) {
+      var row = e.target.closest ? e.target.closest('.src-row') : null;
+      if (!row) { return; }
+      S.highlightId = row.getAttribute('data-id');
+      // 仅切换高亮样式，不重建 DOM，避免双击时节点被替换导致 dblclick 不触发
+      var rows = $('srcList').querySelectorAll('.src-row');
+      for (var i = 0; i < rows.length; i++) {
+        rows[i].classList.toggle('hl', rows[i] === row);
+      }
+      $('srcList').focus();
+    });
+    $('srcList').addEventListener('dblclick', function (e) {
+      var row = e.target.closest ? e.target.closest('.src-row') : null;
+      if (!row || row.classList.contains('disabled')) { return; }
+      addSourceItem(S.sourceTab, row.getAttribute('data-id'));
+    });
+    $('srcList').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && S.highlightId) {
+        e.preventDefault();
+        addSourceItem(S.sourceTab, S.highlightId);
+      }
+    });
+    $('srcList').addEventListener('dragstart', function (e) {
+      var row = e.target.closest ? e.target.closest('.src-row') : null;
+      if (!row || row.classList.contains('disabled')) { e.preventDefault(); return; }
+      e.dataTransfer.effectAllowed = 'copy';
+      e.dataTransfer.setData('text/plain', 'SRC|' + S.sourceTab + '|' + row.getAttribute('data-id'));
+    });
+
+    // 中栏工具栏
+    $('addGroupBtn').onclick = addGroupTitle;
+    $('addTextBtn').onclick = addFixedText;
+    $('moveUpBtn').onclick = function () { moveSelected(-1); };
+    $('moveDownBtn').onclick = function () { moveSelected(1); };
+    $('batchDeleteBtn').onclick = function () {
+      var keys = selectedKeys();
+      if (!keys.length) { toast('请先勾选要删除的明细行', true); return; }
+      deleteByKeys(keys);
+    };
+    $('batchPrintOnBtn').onclick = function () { batchPrint(1); };
+    $('batchPrintOffBtn').onclick = function () { batchPrint(0); };
+    $('checkAll').onchange = function () {
+      var checked = this.checked;
+      S.selectedRows = {};
+      if (checked) { S.items.forEach(function (it) { S.selectedRows[it._key] = true; }); }
+      renderDetailTable();
+    };
+    $('detailBody').addEventListener('click', onDetailClick);
+    $('detailBody').addEventListener('change', onDetailChange);
+    $('detailBody').addEventListener('dragstart', onTbodyDragStart);
+    $('detailBody').addEventListener('dragover', onTbodyDragOver);
+    $('detailBody').addEventListener('drop', onTbodyDrop);
+    $('detailBody').addEventListener('dragend', onTbodyDragEnd);
+
+    // 基本信息
+    $('tplHospital').onchange = function () { S.tpl.hospitalId = this.value; markDirty(); schedulePreview(); };
+    $('tplCategory').onchange = function () { S.tpl.examinationCategory = this.value; markDirty(); };
+    $('tplSexLimit').onchange = function () { S.tpl.sexLimit = Number(this.value); markDirty(); };
+    $('tplMarital').onchange = function () { S.tpl.maritalStatus = Number(this.value); markDirty(); };
+    $('tplDefault').onchange = function () {
+      S.tpl.defaultFlag = this.checked ? 1 : 0;
+      $('tplDefaultText').textContent = this.checked ? '是' : '否';
+      $('defaultHint').classList.toggle('show', this.checked);
+      if (this.checked) { toast('设为默认后，同院区同体检类别的其他模板将自动取消默认'); }
+      markDirty();
+    };
+    $('tplActive').onchange = function () {
+      S.tpl.activeFlag = this.checked ? 1 : 0;
+      $('tplActiveText').textContent = this.checked ? '启用' : '停用';
+      markDirty();
+    };
+    $('tplSort').addEventListener('input', function () { S.tpl.sort = Number(this.value) || 0; markDirty(); });
+    $('tplMemo').addEventListener('input', function () { S.tpl.memo = this.value; markDirty(); });
+
+    // 打印参数
+    $('pfPaperSize').onchange = function () { S.tpl.printConfig.paperSize = this.value; markDirty(); schedulePreview(); };
+    document.querySelectorAll('.seg-btn').forEach(function (btn) {
+      btn.onclick = function () {
+        var v = Number(btn.getAttribute('data-orient'));
+        S.tpl.printConfig.orientation = v;
+        document.querySelectorAll('.seg-btn').forEach(function (b) { b.classList.toggle('active', b === btn); });
+        markDirty();
+        schedulePreview();
+      };
+    });
+    function bindNum(id, key, def) {
+      $(id).addEventListener('input', function () {
+        S.tpl.printConfig[key] = num(this.value, def);
+        markDirty();
+        schedulePreview();
+      });
+    }
+    bindNum('pfMarginTop', 'marginTop', 15);
+    bindNum('pfMarginBottom', 'marginBottom', 15);
+    bindNum('pfMarginLeft', 'marginLeft', 15);
+    bindNum('pfMarginRight', 'marginRight', 15);
+    bindNum('pfTitleFontSize', 'titleFontSize', 16);
+    bindNum('pfBodyFontSize', 'bodyFontSize', 10);
+    bindNum('pfPrintCopies', 'printCopies', 1);
+    $('pfHeaderText').addEventListener('input', function () { S.tpl.printConfig.headerText = this.value; markDirty(); schedulePreview(); });
+    $('pfFooterText').addEventListener('input', function () { S.tpl.printConfig.footerText = this.value; markDirty(); schedulePreview(); });
+    $('pfShowLogo').onchange = function () { S.tpl.printConfig.showLogoFlag = this.checked ? 1 : 0; markDirty(); schedulePreview(); };
+    $('pfShowBarcode').onchange = function () { S.tpl.printConfig.showBarcodeFlag = this.checked ? 1 : 0; markDirty(); schedulePreview(); };
+    $('pfShowQr').onchange = function () { S.tpl.printConfig.showQrFlag = this.checked ? 1 : 0; markDirty(); schedulePreview(); };
+    $('pfDuplex').onchange = function () { S.tpl.printConfig.duplexFlag = this.checked ? 1 : 0; markDirty(); };
+    document.querySelectorAll('.var-btn').forEach(function (btn) {
+      btn.onclick = function () { insertVar(btn.getAttribute('data-var-target'), btn.getAttribute('data-var')); };
+    });
+
+    // 预览
+    $('zoomSelect').onchange = function () { S.zoom = num(this.value, 1); renderPreview(); };
+    $('printTestBtn').onclick = function () { renderPreview(); setTimeout(function () { window.print(); }, 60); };
+    window.addEventListener('resize', function () { if (S.view === 'editor') { schedulePreview(); } });
+
+    // 路由与离开拦截
+    window.addEventListener('hashchange', handleRoute);
+    window.addEventListener('beforeunload', function (e) {
+      if (S.dirty) { e.preventDefault(); e.returnValue = ''; return ''; }
+    });
+  }
+
+  function batchPrint(flag) {
+    var keys = selectedKeys();
+    if (!keys.length) { toast('请先勾选明细行', true); return; }
+    keys.forEach(function (k) {
+      var it = findItem(k);
+      if (it) { it.printFlag = flag; }
+    });
+    markDirty();
+    renderDetailTable();
+    schedulePreview();
+  }
+
+  // ============================================================ 启动
+
+  function init() {
+    bindEvents();
+    ensureOptions().then(handleRoute).catch(handleRoute);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
+</script>
+</body>
+</html>

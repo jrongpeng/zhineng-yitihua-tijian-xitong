@@ -1,0 +1,388 @@
+<!doctype html><html><head><meta charset="utf-8"></head><body><script>
+/**
+ * 导检单五套版式的前端打印渲染（A4 竖版 210×297mm）。
+ *
+ * 版式与设计稿《A4 体检导检单 · 5 版打印稿》一一对应：
+ *   STD      标准表格  → 体检导检单（序号 / 项目 / 科室位置 / 完成 / 医师签名）
+ *   ZONE     分区勾选  → 体检导检单（按楼层·科室色块分组勾选）
+ *   TIMELINE 时段行程  → 体检行程单（08:00 起按时段排布）
+ *   COMPACT  双栏紧凑  → 体检导检单（双栏列项 + 科室位置索引）
+ *   CARD     卡片清单  → 体检核对单（卡片式逐项勾选签名）
+ *
+ * 版式由系统参数 print.guide.layout 决定；抬头（中心名称 / 英文名）与页脚（地址 / 咨询电话）
+ * 由 print.center.* 参数下发，前端不写死机构信息。
+ * 与后端 GuideSlipPdfRenderer（iText 通道）保持同一套版式编码与信息结构。
+ */
+
+const GUIDE_LAYOUTS = [
+  { value: 'STD', label: '标准表格', title: '体检导检单', desc: '按科室顺序逐项的完整表格，含完成勾选与医师签名' },
+  { value: 'ZONE', label: '分区勾选', title: '体检导检单', desc: '按楼层 / 科室分区，色块分组逐项勾选' },
+  { value: 'TIMELINE', label: '时段行程', title: '体检行程单', desc: '按时段排布的检查行程单，便于分流排队' },
+  { value: 'COMPACT', label: '双栏紧凑', title: '体检导检单', desc: '双栏列项 + 科室位置索引，单页放更多项目' },
+  { value: 'CARD', label: '卡片清单', title: '体检核对单', desc: '卡片式核对清单，医生逐项勾选并签名' },
+  { value: 'CUSTOM', label: '自定义设计稿', title: '体检导检单', desc: '单据设计页拖拽生成并保存的模板' }
+]
+
+const DEFAULT_CENTER = {
+  name: '阳光健康体检中心',
+  nameEn: 'SUNSHINE HEALTH CHECK-UP CENTER',
+  addr: 'XX 市 XX 区 XX 路 88 号',
+  tel: '400-800-1200'
+}
+
+const ZONE_COLORS = ['#58B2DC', '#00AA90', '#B481BB']
+const DEFAULT_ITEMS = [
+  { dept: '一楼 A 区', itemName: '一般检查（身高体重血压）', place: '一楼 A 区' },
+  { dept: '一楼 B 区', itemName: '内科检查', place: '一楼 B 区' },
+  { dept: '一楼 B 区', itemName: '外科检查', place: '一楼 B 区' },
+  { dept: '检验科', itemName: '空腹抽血（生化 / 血常规）', place: '二楼 检验科' },
+  { dept: '检验科', itemName: '尿液检查', place: '二楼 检验科' },
+  { dept: '超声科', itemName: '腹部彩超（空腹 · 憋尿）', place: '三楼 超声科' },
+  { dept: '功能科', itemName: '心电图', place: '三楼 功能科' },
+  { dept: '影像科', itemName: '胸部 CT', place: '三楼 影像科' },
+  { dept: '服务台', itemName: '领取报告', place: '一楼 服务台' }
+]
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+})[c])
+
+const pad2 = (n) => String(n).padStart(2, '0')
+
+const EXAM_TYPE_NAME = { HEALTH: '健康体检', OCCUP: '职业病体检', CERT: '健康证体检', STUDENT: '学生体检' }
+
+function maskId(id) {
+  const v = String(id || '')
+  if (v.length < 8) return v
+  return v.slice(0, 4) + '**********' + v.slice(-4)
+}
+
+function itemsOf(slip) {
+  const list = Array.isArray(slip?.items) && slip.items.length ? slip.items : DEFAULT_ITEMS
+  return list.map((it, i) => ({
+    no: pad2(it.sortNo || i + 1),
+    name: it.itemName || it.comboName || it.name || '—',
+    place: it.place || it.dept || it.deptName || '',
+    dept: it.dept || it.deptName || it.department || ''
+  }))
+}
+
+/** 分区名：优先取位置里的楼层（如「一楼 A 区」→「一楼」），其次科室。 */
+function zoneOf(it) {
+  const src = it.place || it.dept || ''
+  const m = src.match(/([一二三四五六七八九十0-9]{1,2}\s*[楼Ff层])/)
+  if (m) return m[1]
+  if (it.dept) return it.dept
+  return src || '检查科室'
+}
+
+function groupZones(items) {
+  const map = new Map()
+  items.forEach((it) => {
+    const key = zoneOf(it)
+    if (!map.has(key)) map.set(key, [])
+    map.get(key).push(it)
+  })
+  return [...map.entries()]
+}
+
+function barcodeBlock(visitNo) {
+  return `<div class="barcode"></div><div class="barcode-t">${esc(visitNo)}</div>`
+}
+
+function header(slip, center, title) {
+  return `<div class="ph">
+    <div class="brand-l">${esc(center.name)}<small>${esc(center.nameEn)}</small></div>
+    <div class="brand-r">${esc(title)}</div>
+  </div>`
+}
+
+function metaBar(slip) {
+  const date = String(slip.examDate || slip.registerDate || '').slice(0, 10) || new Date().toISOString().slice(0, 10)
+  return `<div class="hdrow">
+    <div class="meta">编号 ${esc(slip.visitNo || '-')}　·　体检日期 ${esc(date)}</div>
+    <div class="bc">${barcodeBlock(slip.visitNo || '-')}</div>
+  </div>`
+}
+
+function infoGrid(slip) {
+  const cells = [
+    ['姓名', slip.name], ['性别', slip.gender], ['年龄', slip.age ? `${slip.age} 岁` : ''],
+    ['类型', EXAM_TYPE_NAME[slip.examType] || slip.examType], ['套餐', slip.packageName],
+    ['联系方式', slip.phone], ['证件号', maskId(slip.idCard)], ['指引牌', slip.guideGroup || slip.groupDesc]
+  ]
+  return `<div class="info">${cells.map(([k, v]) =>
+    `<div><b>${k}</b>${esc(v || '-')}</div>`).join('')}</div>`
+}
+
+function tipBox(text) {
+  return `<div class="tip"><b>重要提示：</b>${esc(text)}</div>`
+}
+
+function section(text) {
+  return `<div class="sec">${esc(text)}</div>`
+}
+
+function stampRow() {
+  return `<div class="stamp">
+    <div><b>分诊台审核（章）</b>日期：　月　日</div>
+    <div><b>总检处审核（章）</b>日期：　月　日</div>
+  </div>`
+}
+
+/** 纯 CSS 伪二维码（无外部依赖，离线打印）：21×21 网格 + 三个定位角，纹理由体检号确定性生成。 */
+function pseudoQr(text) {
+  const cells = 21
+  let bits = 0
+  for (const ch of String(text || 'hms')) bits = (bits * 31 + ch.charCodeAt(0)) >>> 0
+  const isDark = (r, c) => {
+    for (const [r0, c0] of [[0, 0], [0, cells - 7], [cells - 7, 0]]) {
+      const rr = r - r0
+      const cc = c - c0
+      if (rr >= 0 && rr <= 6 && cc >= 0 && cc <= 6) {
+        const ring = Math.max(Math.abs(rr - 3), Math.abs(cc - 3))
+        return ring === 3 || ring <= 1
+      }
+    }
+    const h = (bits ^ (r * 73856093) ^ (c * 19349663)) >>> 0
+    return ((h >> (r % 13)) & 1) === 1
+  }
+  const squares = []
+  for (let r = 0; r < cells; r++) {
+    for (let c = 0; c < cells; c++) {
+      if (isDark(r, c)) {
+        squares.push(`<i style="left:${(c / cells) * 100}%;top:${(r / cells) * 100}%;width:${100 / cells}%;height:${100 / cells}%"></i>`)
+      }
+    }
+  }
+  return `<div class="qr">${squares.join('')}</div>`
+}
+
+function footer(center, slip) {
+  return `<div class="foot">
+    <div class="notes"><b>咨询电话</b> ${esc(center.tel)} · 地址：${esc(center.addr)}<br>本单仅限本人使用，涂改无效；报告约 3~5 个工作日出具。</div>
+    <div>${pseudoQr('体检号：' + (slip?.visitNo || ''))}<div class="qr-t">扫码查报告</div></div>
+  </div>`
+}
+
+// ---------------- 五套版式 ----------------
+
+function layoutStd(slip, center) {
+  const items = itemsOf(slip)
+  const rows = items.map((it, i) => `<tr>
+    <td class="c-no">${pad2(i + 1)}</td><td>${esc(it.name)}</td><td>${esc(it.place)}</td>
+    <td class="c-mid"><span class="chk"></span></td><td></td></tr>`).join('')
+  return `${header(slip, center, '体检导检单')}${metaBar(slip)}${infoGrid(slip)}
+    ${tipBox('空腹项目（抽血、腹部彩超）请于 10:00 前完成，检查前禁食 8~12 小时；腹部彩超需憋尿，检查前 30 分钟饮水约 500ml；全部完成后将本单交回导检台。')}
+    ${section('检查项目（请按顺序逐项完成）')}
+    <table>
+      <thead><tr><th style="width:8%">序号</th><th style="width:36%">检查项目</th><th style="width:24%">科室 / 位置</th><th style="width:12%">完成</th><th style="width:20%">医师签名</th></tr></thead>
+      <tbody>${rows || `<tr><td colspan="5" class="c-mid">暂无组合项目</td></tr>`}</tbody>
+    </table>
+    <div class="sum">本次共 ${items.length} 项，请按序号依次完成。</div>
+    ${stampRow()}${footer(center, slip)}`
+}
+
+function layoutZone(slip, center) {
+  const zones = groupZones(itemsOf(slip))
+  const blocks = zones.map(([zone, list], i) => {
+    const color = ZONE_COLORS[i % ZONE_COLORS.length]
+    const rows = list.map((it) => {
+      const loc = it.place.startsWith(zone) ? it.place.slice(zone.length).trim() : it.place
+      return `<div class="v2row">
+        <span class="chk"></span><span class="nm">${esc(it.name)}</span>
+        <span class="loc">${esc(loc || it.dept || '')}</span><span class="sign"></span></div>`
+    }).join('')
+    return `<div class="v2zone">
+        <div class="v2h" style="background:${color}"><span>${esc(zone)}</span><span>共 ${list.length} 项</span></div>
+        ${rows}
+      </div>`
+  }).join('')
+  return `${header(slip, center, '体检导检单')}${metaBar(slip)}${infoGrid(slip)}
+    ${tipBox('请按楼层顺序检查；空腹项目 10:00 前完成、禁食 8~12 小时；腹部彩超需憋尿。完成一项由医生勾选并签名。')}
+    ${blocks || tipBox('暂无组合项目')}
+    ${stampRow()}${footer(center, slip)}`
+}
+
+function layoutTimeline(slip, center) {
+  const items = itemsOf(slip)
+  const rows = items.map((it, i) => {
+    const from = 8 * 60 + i * 20
+    const hh = pad2(Math.floor(from / 60))
+    const mm = pad2(from % 60)
+    const slot = i === items.length - 1 ? `${hh}:${mm} 起` : `${hh}:${mm}-${pad2(Math.floor((from + 20) / 60))}:${pad2((from + 20) % 60)}`
+    return `<div class="v3row">
+      <div class="v3time">${slot}</div>
+      <div class="v3body"><div class="v3name">${esc(it.name)}</div><div class="v3loc">${esc(it.place)}</div></div>
+      <span class="chk"></span></div>`
+  }).join('')
+  return `${header(slip, center, '体检行程单')}${metaBar(slip)}${infoGrid(slip)}
+    ${tipBox('按时段参检可减少排队。空腹项目请 10:00 前完成，禁食 8~12 小时；腹部彩超需憋尿；迟到请到分诊台顺延。')}
+    ${section('今日检查行程（按时间顺序）')}
+    ${rows || tipBox('暂无组合项目')}
+    ${stampRow()}${footer(center, slip)}`
+}
+
+function layoutCompact(slip, center) {
+  const items = itemsOf(slip)
+  const half = Math.ceil(items.length / 2)
+  let rows = ''
+  for (let i = 0; i < half; i++) {
+    const left = items[i]
+    const right = items[i + half]
+    rows += `<tr>
+      <td class="c-no">${pad2(i + 1)}</td><td>${esc(left.name)}</td><td class="c-mid"><span class="chk"></span></td>
+      <td class="c-no">${right ? pad2(i + half + 1) : ''}</td><td>${right ? esc(right.name) : ''}</td>
+      <td class="c-mid">${right ? '<span class="chk"></span>' : ''}</td></tr>`
+  }
+  const places = [...new Set(items.map((i) => i.place).filter(Boolean))]
+  const cols = Math.min(3, places.length)
+  const cells = places.map((p) => `<td>${esc(p)}</td>`)
+  while (cols && cells.length % cols !== 0) cells.push('<td></td>')
+  const index = places.length
+    ? `${section('科室位置索引')}<table class="idx">${(() => {
+      const rowsHtml = []
+      for (let i = 0; i < cells.length; i += cols) {
+        rowsHtml.push(`<tr>${cells.slice(i, i + cols).join('')}</tr>`)
+      }
+      return rowsHtml.join('')
+    })()}</table>`
+    : ''
+  return `${header(slip, center, '体检导检单')}${metaBar(slip)}${infoGrid(slip)}
+    ${tipBox('请按序号逐项完成并签字；空腹项目 10:00 前完成、禁食 8~12 小时；腹部彩超需憋尿。')}
+    ${section(`检查项目清单（共 ${items.length} 项）`)}
+    <table class="two-col">
+      <thead><tr><th style="width:7%">序号</th><th style="width:33%">检查项目</th><th style="width:10%">完成</th>
+      <th style="width:7%">序号</th><th style="width:33%">检查项目</th><th style="width:10%">完成</th></tr></thead>
+      <tbody>${rows || `<tr><td colspan="6" class="c-mid">暂无组合项目</td></tr>`}</tbody>
+    </table>
+    ${index}
+    <div class="sum">左列 01-${pad2(half)}、右列依次检查，全部完成后交回导检台领取报告。</div>
+    ${stampRow()}${footer(center, slip)}`
+}
+
+function layoutCard(slip, center) {
+  const items = itemsOf(slip)
+  const cards = items.map((it, i) => `<div class="v5card">
+      <span class="chk"></span>
+      <div class="no">${pad2(i + 1)}</div>
+      <div class="nm">${esc(it.name)}</div>
+      <div class="loc">${esc(it.place)}</div>
+      <span class="sign"></span>
+    </div>`).join('')
+  return `${header(slip, center, '体检核对单')}${metaBar(slip)}${infoGrid(slip)}
+    ${tipBox('每完成一项，由医生在卡片右上角勾选并签名；全部完成后交回导检台领取报告。')}
+    ${section('检查项目核对卡')}
+    <div class="v5grid">${cards || tipBox('暂无组合项目')}</div>
+    ${stampRow()}${footer(center, slip)}`
+}
+
+const RENDERERS = {
+  STD: layoutStd,
+  ZONE: layoutZone,
+  TIMELINE: layoutTimeline,
+  COMPACT: layoutCompact,
+  CARD: layoutCard
+}
+
+const BASE_CSS = `
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:#f4f4f6;font-family:'Microsoft YaHei',ui-sans-serif,system-ui,sans-serif;color:#1f1f1f}
+.paper{width:210mm;min-height:297mm;margin:0 auto;background:#fff;padding:10mm 12mm 12mm;position:relative;display:flex;flex-direction:column}
+.bind{position:absolute;left:4mm;top:10mm;bottom:12mm;border-left:1px dashed #c9c9c9}
+.bind span{position:absolute;top:44%;left:-1px;transform:translateX(-50%);writing-mode:vertical-rl;font-size:6pt;color:#b5b5b5;letter-spacing:3pt;background:#fff;padding:4pt 0}
+.ph{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2.5pt solid #00AA90;padding-bottom:2.5mm}
+.brand-l{font-size:9.5pt;font-weight:600;color:#0d7d6f}
+.brand-l small{display:block;font-size:5pt;letter-spacing:.4pt;color:#8a8a8a;font-weight:400;margin-top:1pt}
+.brand-r{font-size:15pt;font-weight:700;letter-spacing:3pt}
+.hdrow{display:flex;justify-content:space-between;align-items:flex-start;margin-top:3mm}
+.meta{font-size:7.5pt;color:#666;line-height:1.6}
+.bc{text-align:right}
+.barcode{height:8mm;width:38mm;background:repeating-linear-gradient(90deg,#222 0 1.2px,#fff 1.2px 2px,#222 2px 2.4px,#fff 2.4px 3.6px,#222 3.6px 5.4px,#fff 5.4px 6.6px)}
+.barcode-t{font-size:5.5pt;color:#888;letter-spacing:.8pt;margin-top:1pt}
+.info{display:grid;grid-template-columns:repeat(4,1fr);gap:1.5mm 3mm;margin-top:3mm;border:.6pt solid #bbb;border-radius:2pt;padding:2.5mm 3mm}
+.info div{font-size:7.5pt;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.info b{font-weight:400;color:#777;margin-right:2mm}
+.tip{margin-top:2.5mm;border:.6pt solid #bfe3dc;background:#f1faf7;border-radius:2pt;padding:2mm 3mm;font-size:7pt;line-height:1.6}
+.tip b{color:#0d7d6f}
+.sec{font-size:8.5pt;font-weight:700;margin:3.2mm 0 1.5mm;padding-left:2mm;border-left:2.5pt solid #00AA90}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+th{font-size:7pt;color:#555;font-weight:600;text-align:left;padding:1.6mm 1mm;border-top:.6pt solid #999;border-bottom:.6pt solid #999;background:#f6f6f6}
+td{font-size:7.5pt;padding:1.6mm 1mm;border-bottom:.4pt solid #d8d8d8;height:7.5mm;vertical-align:middle}
+.c-no{color:#999;font-size:7pt;text-align:center}
+.c-mid{text-align:center}
+.chk{display:inline-block;width:3mm;height:3mm;border:.8pt solid #666;border-radius:1pt;vertical-align:-.5mm}
+.sign{border-bottom:.5pt solid #bbb;display:inline-block;width:78%;height:3mm}
+.sum{font-size:7pt;color:#666;margin-top:1.5mm}
+.stamp{display:flex;gap:3mm;margin-top:3.5mm}
+.stamp div{flex:1;border:.6pt dashed #aaa;border-radius:2pt;height:14mm;display:flex;align-items:center;justify-content:center;flex-direction:column;font-size:7pt;color:#999}
+.stamp b{font-weight:400;color:#777;margin-bottom:1.2mm}
+.foot{display:flex;justify-content:space-between;align-items:flex-end;margin-top:auto;border-top:.5pt solid #ccc;padding-top:2mm}
+.notes{font-size:6.2pt;color:#777;line-height:1.6;max-width:150mm}
+.notes b{color:#444}
+.qr{position:relative;width:16mm;height:16mm;border:.5pt solid #ccc;background:#fff}
+.qr i{position:absolute;background:#222}
+.qr-t{font-size:5.5pt;color:#888;text-align:center;margin-top:.6mm}
+.v2zone{border:.6pt solid #bbb;border-radius:2pt;margin-bottom:2.5mm;overflow:hidden}
+.v2h{display:flex;justify-content:space-between;padding:1.5mm 2.5mm;font-size:7.5pt;font-weight:600;color:#fff}
+.v2row{display:flex;align-items:center;gap:2.5mm;padding:1.5mm 2.5mm;font-size:7.5pt;border-bottom:.4pt solid #e2e2e2}
+.v2row:last-child{border-bottom:0}
+.v2row .nm{flex:1}
+.v2row .loc{color:#888;font-size:6.8pt}
+.v2row .sign{width:16mm}
+.v3row{display:flex;gap:3mm;align-items:flex-start;padding:1.8mm .5mm;border-bottom:.4pt solid #e2e2e2}
+.v3time{font-size:7pt;color:#0d7d6f;font-weight:600;width:24mm;flex:none}
+.v3body{flex:1}
+.v3name{font-size:7.5pt;font-weight:500}
+.v3loc{font-size:6.5pt;color:#888;margin-top:.4mm}
+.two-col td{height:7mm}
+.idx td{font-size:7pt;color:#555;border:.4pt solid #d8d8d8;padding:2mm}
+.v5grid{display:grid;grid-template-columns:1fr 1fr;gap:2.5mm}
+.v5card{border:.6pt solid #ccc;border-radius:2pt;padding:2.5mm;position:relative;min-height:17mm}
+.v5card .no{font-size:5.8pt;color:#999}
+.v5card .nm{font-size:7.5pt;font-weight:600;margin:.6mm 0 1.2mm;padding-right:5mm}
+.v5card .loc{font-size:6.3pt;color:#888}
+.v5card .chk{position:absolute;top:2.5mm;right:2.5mm}
+.v5card .sign{width:80%;height:3mm;margin-top:1.5mm}
+@page{size:210mm 297mm;margin:0}
+@media print{body{background:#fff}.paper{margin:0;box-shadow:none;width:210mm}}
+`
+
+/**
+ * 按版式渲染完整可打印 HTML。
+ * @param {object} slip 单据数据（visitNo / name / items ...）
+ * @param {string} layout 版式编码 STD|ZONE|TIMELINE|COMPACT|CARD
+ * @param {object} center 中心抬头 { name, nameEn, addr, tel }
+ */
+function renderGuideLayoutHtml(slip = {}, layout = 'STD', center = DEFAULT_CENTER) {
+  const code = String(layout || 'STD').toUpperCase()
+  const render = RENDERERS[code] || layoutStd
+  const meta = GUIDE_LAYOUTS.find((l) => l.value === code) || GUIDE_LAYOUTS[0]
+  const c = { ...DEFAULT_CENTER, ...(center || {}) }
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(meta.title)}-${esc(slip.visitNo || '')}</title>
+<style>${BASE_CSS}</style></head><body><div class="paper"><div class="bind"><span>装 订 线</span></div>
+${render(slip, c)}
+</div></body></html>`
+}
+
+/** 版式元信息（标题 / 说明）。 */
+function guideLayoutMeta(layout) {
+  const code = String(layout || 'STD').toUpperCase()
+  return GUIDE_LAYOUTS.find((l) => l.value === code) || GUIDE_LAYOUTS[0]
+}
+
+var params = new URLSearchParams(location.search);
+var layout = (params.get('layout') || 'STD').toUpperCase();
+var slip = {visitNo:'TJ202612220001', name:'张明', gender:'男', age:35, examType:'HEALTH',
+  packageName:'职场精英 A', phone:'13800006621', idCard:'310101199005011234', guideGroup:'第 3 组',
+  examDate:'2026-12-22', items:[
+  {dept:'一楼 A 区', itemName:'一般检查（身高体重血压）', place:'一楼 A 区'},
+  {dept:'一楼 B 区', itemName:'内科检查', place:'一楼 B 区'},
+  {dept:'一楼 B 区', itemName:'外科检查', place:'一楼 B 区'},
+  {dept:'检验科', itemName:'空腹抽血（生化 / 血常规）', place:'二楼 检验科'},
+  {dept:'检验科', itemName:'尿液检查', place:'二楼 检验科'},
+  {dept:'超声科', itemName:'腹部彩超（空腹 · 憋尿）', place:'三楼 超声科'},
+  {dept:'功能科', itemName:'心电图', place:'三楼 功能科'},
+  {dept:'影像科', itemName:'胸部 CT', place:'三楼 影像科'},
+  {dept:'服务台', itemName:'领取报告', place:'一楼 服务台'}]};
+document.open(); document.write(renderGuideLayoutHtml(slip, layout, DEFAULT_CENTER)); document.close();</script></body></html>

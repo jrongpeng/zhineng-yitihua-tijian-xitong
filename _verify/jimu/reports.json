@@ -1,0 +1,32 @@
+{
+  "reports": [
+    { "code": "HMS_GUIDE_SLIP", "id": "hms-guide-slip-000000000000001", "name": "体检导检单-标准表格", "file": "guide-slip-std.json",
+      "datasets": [
+        { "key": "guideMain", "cn": "导检单主表", "bean": "hmsGuideSlipMainDataSet", "list": 0 },
+        { "key": "guideItem", "cn": "导检单项目明细", "bean": "hmsGuideSlipItemDataSet", "list": 1 }
+      ] },
+    { "code": "HMS_GUIDE_SLIP_ZONE", "id": "hms-guide-slip-zone-0000000001", "name": "体检导检单-分区勾选", "file": "guide-slip-zone.json",
+      "datasets": [
+        { "key": "guideMain", "cn": "导检单主表", "bean": "hmsGuideSlipMainDataSet", "list": 0 },
+        { "key": "guideFloor1", "cn": "一楼项目", "bean": "hmsGuideSlipFloor1DataSet", "list": 1 },
+        { "key": "guideFloor2", "cn": "二楼项目", "bean": "hmsGuideSlipFloor2DataSet", "list": 1 },
+        { "key": "guideFloor3", "cn": "三楼项目", "bean": "hmsGuideSlipFloor3DataSet", "list": 1 },
+        { "key": "guideFloor9", "cn": "其他项目", "bean": "hmsGuideSlipFloor9DataSet", "list": 1 }
+      ] },
+    { "code": "HMS_GUIDE_SLIP_TIMELINE", "id": "hms-guide-slip-timeline-00001", "name": "体检导检单-时段行程", "file": "guide-slip-timeline.json",
+      "datasets": [
+        { "key": "guideMain", "cn": "导检单主表", "bean": "hmsGuideSlipMainDataSet", "list": 0 },
+        { "key": "guideItem", "cn": "导检单项目明细", "bean": "hmsGuideSlipItemDataSet", "list": 1 }
+      ] },
+    { "code": "HMS_GUIDE_SLIP_COMPACT", "id": "hms-guide-slip-compact-000001", "name": "体检导检单-双栏紧凑", "file": "guide-slip-compact.json",
+      "datasets": [
+        { "key": "guideMain", "cn": "导检单主表", "bean": "hmsGuideSlipMainDataSet", "list": 0 },
+        { "key": "guidePair", "cn": "项目配对行", "bean": "hmsGuideSlipPairDataSet", "list": 1 }
+      ] },
+    { "code": "HMS_GUIDE_SLIP_CARD", "id": "hms-guide-slip-card-00000001", "name": "体检导检单-卡片清单", "file": "guide-slip-card.json",
+      "datasets": [
+        { "key": "guideMain", "cn": "导检单主表", "bean": "hmsGuideSlipMainDataSet", "list": 0 },
+        { "key": "guidePair", "cn": "项目配对行", "bean": "hmsGuideSlipPairDataSet", "list": 1 }
+      ] }
+  ]
+}

@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>发放报告 · 列头筛选原型 v10</title>
+<style>
+:root{
+  --bg:#f5f7f9;--card:#fff;--line:#eceff3;--line2:#dce3ea;
+  --text:#1d2833;--sub:#546572;--mut:#8d9ca8;
+  --pri:#2f6fed;--pri-l:#eaf1fd;--pri-d:#2358b8;
+  --amber:#cf8a1e;--amber-l:#fbf1e0;--red:#c94b45;--red-l:#fceceb;
+  --green:#1e9c6d;--green-l:#e4f4ee;--teal:#0f8a84;--teal-l:#e3f3f2;
+  --violet:#6f57c4;--violet-l:#efecf9;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"PingFang SC","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:13px;-webkit-font-smoothing:antialiased}
+button{font-family:inherit}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-thumb{background:#d3dde4;border-radius:4px}
+
+/* 顶栏 */
+.top{height:52px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:0 22px}
+.top .logo{width:28px;height:28px;border-radius:8px;background:var(--pri);color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px}
+.top .title{font-weight:600;font-size:14px}
+.top .crumb{font-size:12px;color:var(--mut)}
+.top .sp{flex:1}
+.top .user{font-size:12px;color:var(--sub)}
+.top .user b{color:var(--text)}
+
+.page{max-width:1280px;margin:0 auto;padding:20px 22px 30px}
+
+.ph{display:flex;align-items:baseline;gap:12px;margin-bottom:16px}
+.ph h1{margin:0;font-size:18px}
+.ph .sub{color:var(--mut);font-size:12px}
+.ph .hint{margin-left:auto;font-size:11.5px;color:var(--mut)}
+.ph .hint b{color:var(--pri-d)}
+
+/* 指标 */
+.stats{display:flex;gap:26px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 20px;margin-bottom:16px;flex-wrap:wrap}
+.stat .k{font-size:11.5px;color:var(--mut)}
+.stat .v{font-size:20px;font-weight:700;font-family:var(--mono);margin-top:2px}
+.stat .v small{font-size:11px;font-weight:400;color:var(--mut);margin-left:2px}
+
+/* 控件 */
+.btn{display:inline-flex;align-items:center;gap:5px;height:31px;padding:0 11px;border-radius:8px;border:1px solid var(--line2);background:#fff;color:var(--sub);font-size:12.5px;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:#bcccd8;color:var(--text)}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:#fff;font-weight:600}
+.btn.soft{background:var(--pri-l);border-color:#d3e1fb;color:var(--pri-d)}
+.btn.warn{background:var(--amber-l);border-color:#f0d9b4;color:#9c6415}
+.btn.dan{background:var(--red-l);border-color:#f4cbc9;color:#a33833}
+.btn.mini{height:25px;padding:0 8px;font-size:11.5px;border-radius:7px}
+.btn.ghost{border-color:transparent;background:none}
+.tag{display:inline-flex;align-items:center;gap:4px;height:18px;padding:0 7px;border-radius:6px;font-size:11px;background:#f1f5f8;color:var(--sub);border:1px solid var(--line);white-space:nowrap}
+.tag.green{background:var(--green-l);color:#177a58;border-color:#c6e7d8}
+.tag.amber{background:var(--amber-l);color:#95631a;border-color:#f0d9b4}
+.tag.red{background:var(--red-l);color:#a33833;border-color:#f4cbc9}
+.tag.teal{background:var(--teal-l);color:#0c6e69;border-color:#bde3e1}
+.tag.violet{background:var(--violet-l);color:#58419f;border-color:#ddd3f4}
+.mono{font-family:var(--mono);font-size:11.5px}
+
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+
+/* 标签页 */
+.tabs{display:flex;gap:18px;padding:0 18px;border-bottom:1px solid var(--line)}
+.tabs button{border:0;background:none;padding:13px 2px;font-size:13px;color:var(--sub);cursor:pointer;position:relative}
+.tabs button.on{color:var(--pri-d);font-weight:600}
+.tabs button.on::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--pri)}
+.tabs button .n{font-size:10.5px;color:var(--mut);margin-left:3px}
+
+/* 已选条件 chips */
+.active-filters{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:11px 18px;border-bottom:1px solid var(--line)}
+.active-filters .fl{font-size:11.5px;color:var(--mut)}
+.chip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 8px;border-radius:7px;background:var(--pri-l);border:1px solid #d3e1fb;color:var(--pri-d);font-size:11.5px}
+.chip b{font-weight:600}
+.chip x{cursor:pointer;font-style:normal;opacity:.7}
+.chip x:hover{opacity:1}
+.active-filters .clear{margin-left:auto}
+
+/* 操作条 */
+.opbar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:12px 18px;border-bottom:1px solid var(--line)}
+.opbar .quick{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--sub)}
+
+/* ===== 表格 + 列头筛选 ===== */
+.tbl-wrap{overflow:auto;max-height:calc(100vh - 340px);position:relative}
+table.tbl{width:100%;border-collapse:collapse;font-size:12.5px;white-space:nowrap}
+.tbl thead th{position:sticky;top:0;background:#f8fafc;color:var(--sub);font-weight:600;text-align:left;padding:0;border-bottom:1px solid var(--line);font-size:11.5px;z-index:2}
+/* 列头单元格：标题行 */
+.th-head{display:flex;align-items:center;gap:5px;padding:10px 12px;cursor:pointer;user-select:none}
+.th-head:hover{background:#f1f6fc}
+.th-head .fname{flex:1}
+.th-head .ficon{font-size:10px;color:var(--mut);width:13px;text-align:center}
+.th-head.on .fname{color:var(--pri-d)}
+.th-head.on .ficon{color:var(--pri)}
+.th-head .sort{display:inline-flex;flex-direction:column;font-size:8px;color:var(--mut);gap:1px}
+/* 列头筛选输入行（默认隐藏，激活时显示） */
+.th-filter{display:none;padding:0 10px 9px}
+th.open .th-filter{display:block}
+.th-filter input,.th-filter select{width:100%;height:28px;border:1px solid var(--line2);border-radius:7px;padding:0 9px;font-size:12px;color:var(--text);outline:none;background:#fff}
+.th-filter input:focus,.th-filter select:focus{border-color:var(--pri);box-shadow:0 0 0 3px rgba(47,111,237,.13)}
+.th-filter .rs{display:flex;gap:4px;flex-wrap:wrap}
+.th-filter .rs button{height:24px;padding:0 8px;border:1px solid var(--line2);border-radius:6px;background:#fff;font-size:11px;color:var(--sub);cursor:pointer}
+.th-filter .rs button.on{background:var(--pri-l);border-color:var(--pri);color:var(--pri-d);font-weight:600}
+.tbl tbody td{padding:11px 12px;border-bottom:1px solid #f2f5f8}
+.tbl tbody tr:hover{background:#f8fbff}
+.tbl tbody tr.sel{background:var(--pri-l)}
+.tbl .c{text-align:center}
+.tbl .nm{font-weight:600}
+.tbl .nm .sub{display:block;font-size:10.5px;color:var(--mut);font-weight:400}
+.tbl .op{display:flex;gap:5px;justify-content:center}
+.id-cell{display:flex;align-items:center;gap:9px}
+.id-cell .av{width:29px;height:29px;border-radius:8px;background:var(--pri-l);color:var(--pri-d);display:grid;place-items:center;font-weight:600;font-size:12px;flex:0 0 29px}
+.empty{padding:44px 0;text-align:center;color:var(--mut);font-size:12px}
+
+/* 分页 */
+.pager{display:flex;align-items:center;gap:12px;padding:12px 18px;font-size:12px;color:var(--sub);flex-wrap:wrap}
+.pager .pg{display:flex;gap:5px}
+.pager .pg button{min-width:27px;height:27px;border:1px solid var(--line2);background:#fff;border-radius:7px;font-size:11.5px;color:var(--sub);cursor:pointer}
+.pager .pg button.on{background:var(--pri);border-color:var(--pri);color:#fff}
+.pager .sel{margin-left:auto;display:flex;align-items:center;gap:8px}
+.pager .sel .select{height:27px;width:104px}
+.pager .jump{display:flex;align-items:center;gap:6px}
+.pager .jump .inp{width:44px;height:27px;padding:0 6px;text-align:center}
+
+/* 下钻 */
+.detail{display:grid;grid-template-columns:1.3fr 1fr;gap:16px;margin-top:16px}
+.dcard{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.dcard .dh{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.dcard .dh .t{font-weight:600;font-size:13px}
+.seg{margin-left:auto;display:inline-flex;border:1px solid var(--line2);border-radius:7px;overflow:hidden;background:#fff}
+.seg button{height:27px;padding:0 11px;border:0;background:none;font-size:11.5px;color:var(--sub);cursor:pointer}
+.seg button.on{background:var(--pri-l);color:var(--pri-d);font-weight:600}
+.dcard .tbl-wrap{max-height:230px}
+
+@media (max-width:1100px){.detail{grid-template-columns:1fr}.stats{gap:16px}}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="logo">H</div>
+  <div class="title">体检系统</div>
+  <div class="crumb">报告管理 / 发放报告</div>
+  <div class="sp"></div>
+  <div class="user">宋秋刚 · <b>翠苑院区</b></div>
+</header>
+
+<main class="page">
+  <section class="ph">
+    <h1>发放报告</h1>
+    <span class="sub">报告预览、发放、领取入柜、PDF 下载与封存审核</span>
+    <span class="hint">点击 <b>表头列名</b> 即可在该列下输入条件筛选</span>
+  </section>
+
+  <section class="stats">
+    <div class="stat"><div class="k">待发放</div><div class="v">8<small>份</small></div></div>
+    <div class="stat"><div class="k">已发放</div><div class="v">126<small>份</small></div></div>
+    <div class="stat"><div class="k">已入柜</div><div class="v">43<small>份</small></div></div>
+    <div class="stat"><div class="k">待审核</div><div class="v">3<small>份</small></div></div>
+    <div class="stat"><div class="k">今日打印</div><div class="v">17<small>次</small></div></div>
+  </section>
+
+  <div class="panel">
+    <div class="tabs">
+      <button class="on">发放报告<span class="n">126</span></button>
+      <button>批量扫描打印</button>
+      <button>批量扫描入柜</button>
+      <button>批量扫描领取</button>
+    </div>
+
+    <!-- 已生效筛选条件 -->
+    <div class="active-filters" id="activeFilters">
+      <span class="fl">已选条件：</span>
+      <span id="filterChips"></span>
+      <button class="btn mini ghost clear" id="clearFilters">清空全部</button>
+    </div>
+
+    <!-- 操作条 -->
+    <div class="opbar">
+      <button class="btn pri">预览</button>
+      <button class="btn soft">批量发放</button>
+      <button class="btn soft">下载 PDF</button>
+      <button class="btn">批量领取</button>
+      <button class="btn dan">取消领取</button>
+      <button class="btn">存入报告柜</button>
+      <button class="btn">出柜</button>
+      <button class="btn dan">取消发放</button>
+      <button class="btn">导出</button>
+      <button class="btn">签字</button>
+      <button class="btn">360 视图</button>
+      <button class="btn warn">封存</button>
+      <button class="btn warn">审核</button>
+      <label class="quick"><input type="checkbox">快速查询</label>
+    </div>
+
+    <!-- 表格 -->
+    <div class="tbl-wrap">
+      <table class="tbl" id="reportTable">
+        <thead>
+          <tr>
+            <th class="c" style="width:34px"><input type="checkbox"></th>
+            <th data-col="tjno" data-label="体检号" data-type="text">
+              <div class="th-head"><span class="fname">体检号</span><span class="ficon">▾</span></div>
+              <div class="th-filter"><input type="text" placeholder="输入体检号筛选"></div>
+            </th>
+            <th data-col="name" data-label="姓名" data-type="text">
+              <div class="th-head"><span class="fname">姓名</span><span class="ficon">▾</span></div>
+              <div class="th-filter"><input type="text" placeholder="输入姓名筛选"></div>
+            </th>
+            <th data-col="sex" data-label="性别" data-type="select">
+              <div class="th-head"><span class="fname">性别</span><span class="ficon">▾</span></div>
+              <div class="th-filter"><select><option value="">全部</option><option>男</option><option>女</option></select></div>
+            </th>
+            <th data-col="phone" data-label="联系电话" data-type="text">
+              <div class="th-head"><span class="fname">联系电话</span><span class="ficon">▾</span></div>
+              <div class="th-filter"><input type="text" placeholder="输入手机号筛选"></div>
+            </th>
+            <th data-col="unit" data-label="单位名称" data-type="text">
+              <div class="th-head"><span class="fname">单位名称</span><span class="ficon">▾</span></div>
+              <div class="th-filter"><input type="text" placeholder="输入单位筛选"></div>
+            </th>
+            <th data-col="status" data-label="报告状态" data-type="select">
+              <div class="th-head"><span class="fname">报告状态</span><span class="ficon">▾</span></div>
+              <div class="th-filter"><select><option value="">全部</option><option>已发放</option><option>待领取</option><option>已入柜</option><option>待审核</option><option>已封存</option></select></div>
+            </th>
+            <th data-col="date" data-label="体检日期" data-type="text">
+              <div class="th-head"><span class="fname">体检日期</span><span class="ficon">▾</span></div>
+              <div class="th-filter"><input type="text" placeholder="如 12-19"></div>
+            </th>
+            <th data-col="way" data-label="领取方式" data-type="select">
+              <div class="th-head"><span class="fname">领取方式</span><span class="ficon">▾</span></div>
+              <div class="th-filter"><select><option value="">全部</option><option>自取</option><option>邮寄</option><option>单位代领</option></select></div>
+            </th>
+            <th data-col="cab" data-label="柜位" data-type="text">
+              <div class="th-head"><span class="fname">柜位</span><span class="ficon">▾</span></div>
+              <div class="th-filter"><input type="text" placeholder="输入柜位筛选"></div>
+            </th>
+            <th class="c" data-col="print" data-label="打印">
+              <div class="th-head"><span class="fname">打印</span></div>
+            </th>
+            <th class="c">操作</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+      <div class="empty" id="emptyTip">当前筛选条件下暂无数据（原型示例行）</div>
+    </div>
+
+    <div class="pager">
+      <span>已选 <b>1</b> 条 · 共 <b id="totalCount">5</b> 条</span>
+      <div class="pg"><button disabled>‹</button><button class="on">1</button><button>2</button><button>3</button><button>…</button><button>›</button></div>
+      <div class="sel">
+        <select class="select"><option>50 条/页</option><option>20 条/页</option></select>
+        <div class="jump">前往 <input class="inp" value="1"> 页</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 下钻 -->
+  <div class="detail">
+    <section class="dcard">
+      <div class="dh"><span class="t">项目明细</span>
+        <div class="seg"><button class="on">组合项目</button><button>复检</button></div>
+      </div>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>项目编码</th><th>组合项目名称</th><th>状态</th><th>科室</th><th>检查类型</th><th>操作医生 / 日期</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">0101</td><td>一般检查</td><td><span class="tag green">完成</span></td><td>内科</td><td>常规</td><td class="mono">李医生 12-18</td></tr>
+            <tr><td class="mono">0203</td><td>彩色 B 超（腹部）</td><td><span class="tag green">完成</span></td><td>超声科</td><td>常规</td><td class="mono">王医生 12-18</td></tr>
+            <tr><td class="mono">0311</td><td>胸部 CT</td><td><span class="tag amber">待复</span></td><td>放射科</td><td>复检</td><td>—</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <section class="dcard">
+      <div class="dh"><span class="t">操作日志</span>
+        <div class="seg"><button class="on">发放报告</button><button>全部</button></div>
+      </div>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>体检类别</th><th>操作内容</th><th>操作人</th><th>操作时间</th></tr></thead>
+          <tbody>
+            <tr><td>个人</td><td>报告发放成功</td><td>宋秋刚</td><td class="mono">12-21 09:12</td></tr>
+            <tr><td>个人</td><td>报告打印（第 1 次）</td><td>宋秋刚</td><td class="mono">12-21 09:10</td></tr>
+            <tr><td>单位</td><td>报告入柜 A-03-12</td><td>李护士</td><td class="mono">12-19 16:44</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+// 原型示例数据
+const rows = [
+  {tjno:'TJ20261221001', av:'王', name:'王建国', sub:'总检 · 李医生', sex:'男', phone:'138****6621', unit:'省建工集团一公司', status:'已发放', tag:'green', date:'12-18', way:'自取', cab:'A-03-12', print:'2'},
+  {tjno:'TJ20261221002', av:'李', name:'李秀英', sub:'总检 · 陈医生', sex:'女', phone:'139****0832', unit:'同德医院职工', status:'待领取', tag:'amber', date:'12-19', way:'邮寄', cab:'—', print:'1'},
+  {tjno:'TJ20261221003', av:'张', name:'张伟', sub:'总检 · 李医生', sex:'男', phone:'137****4455', unit:'浙大网新科技', status:'已入柜', tag:'teal', date:'12-19', way:'单位代领', cab:'B-01-07', print:'0'},
+  {tjno:'TJ20261221004', av:'陈', name:'陈静', sub:'总检 · 赵医生', sex:'女', phone:'136****7789', unit:'省建工集团一公司', status:'待审核', tag:'red', date:'12-20', way:'自取', cab:'—', print:'0'},
+  {tjno:'TJ20261221005', av:'刘', name:'刘洋', sub:'总检 · 陈医生', sex:'男', phone:'135****2210', unit:'杭州银行营业部', status:'已封存', tag:'violet', date:'12-17', way:'自取', cab:'A-05-20', print:'3'},
+];
+
+// 各列当前筛选值
+const filters = {};
+const theadThs = document.querySelectorAll('#reportTable thead th[data-col]');
+
+function render(){
+  const tbody = document.getElementById('tbody');
+  const filtered = rows.filter(r=>{
+    return Object.entries(filters).every(([col,val])=>{
+      if(val===''||val==null) return true;
+      return String(r[col]).toLowerCase().includes(String(val).toLowerCase());
+    });
+  });
+  tbody.innerHTML = filtered.map(r=>`
+    <tr>
+      <td class="c"><input type="checkbox"></td>
+      <td class="mono">${r.tjno}</td>
+      <td><div class="id-cell"><span class="av">${r.av}</span><span class="nm">${r.name}<span class="sub">${r.sub}</span></span></div></td>
+      <td>${r.sex}</td>
+      <td class="mono">${r.phone}</td>
+      <td>${r.unit}</td>
+      <td><span class="tag ${r.tag}">${r.status}</span></td>
+      <td class="mono">${r.date}</td>
+      <td>${r.way}</td>
+      <td>${r.cab}</td>
+      <td class="c">${r.print}</td>
+      <td class="op"><button class="btn mini ghost">预览</button><button class="btn mini ghost">操作</button></td>
+    </tr>`).join('');
+  document.getElementById('emptyTip').style.display = filtered.length? 'none':'block';
+  document.getElementById('totalCount').textContent = filtered.length;
+  renderChips();
+  bindRowCheck();
+}
+
+function renderChips(){
+  const box = document.getElementById('filterChips');
+  const active = Object.entries(filters).filter(([,v])=>v!==''&&v!=null);
+  if(!active.length){ box.innerHTML='<span style="color:var(--mut);font-size:11.5px">无</span>'; return; }
+  const labelMap = {};
+  theadThs.forEach(th=>labelMap[th.dataset.col]=th.dataset.label);
+  box.innerHTML = active.map(([col,val])=>
+    `<span class="chip">${labelMap[col]}：<b>${val}</b><x data-col="${col}">✕</x></span>`
+  ).join('');
+  box.querySelectorAll('x').forEach(x=>x.addEventListener('click',()=>{
+    filters[x.dataset.col]='';
+    const th=document.querySelector(`#reportTable thead th[data-col="${x.dataset.col}"]`);
+    const input=th.querySelector('input,select'); if(input) input.value='';
+    render();
+  }));
+}
+
+// 点击列头：展开/收起该列筛选框
+theadThs.forEach(th=>{
+  const head=th.querySelector('.th-head');
+  head.addEventListener('click',(e)=>{
+    const isOpen=th.classList.contains('open');
+    // 关闭其它
+    theadThs.forEach(t=>t.classList.remove('open'));
+    if(!isOpen){ th.classList.add('open'); const f=th.querySelector('input,select'); if(f) setTimeout(()=>f.focus(),30); }
+  });
+  const input=th.querySelector('input,select');
+  if(input){
+    const ev = input.tagName==='SELECT'?'change':'input';
+    input.addEventListener(ev,()=>{ filters[th.dataset.col]=input.value.trim(); render(); });
+  }
+});
+
+// 点击表格外部收起所有筛选
+document.addEventListener('click',(e)=>{
+  if(!e.target.closest('#reportTable thead')) theadThs.forEach(t=>t.classList.remove('open'));
+});
+
+document.getElementById('clearFilters').addEventListener('click',()=>{
+  Object.keys(filters).forEach(k=>filters[k]='');
+  theadThs.forEach(th=>{ const f=th.querySelector('input,select'); if(f) f.value=''; });
+  render();
+});
+
+// 标签页 / 分段 / 勾选
+document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('on'));b.classList.add('on');
+}));
+document.querySelectorAll('.seg').forEach(seg=>seg.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{
+  seg.querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on');
+})));
+function bindRowCheck(){
+  document.querySelectorAll('#tbody input[type=checkbox]').forEach(cb=>cb.addEventListener('change',()=>cb.closest('tr').classList.toggle('sel',cb.checked)));
+}
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>检前问诊 · 方案五 单屏驾驶舱</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#060F0C;--panel:#0C1714;--panel2:#08120F;--line:#254238;--line2:#1B322A;
+  --ink:#DCEBE4;--ink2:#A9C4B7;--ink3:#7C9C8E;--ink4:#5E7C70;
+  --green:#3DDC97;--green-d:#22B67A;--green-l:rgba(61,220,151,.12);
+  --amber:#F2B544;--red:#F2606A;
+  --sans:-apple-system,"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;
+  --mono:Consolas,"SF Mono",ui-monospace,monospace;
+}
+html,body{height:100%}
+body{background:radial-gradient(1200px 600px at 80% -10%,#0E2A22 0%,#060F0C 48%,#050C0A 100%);color:var(--ink);font-family:var(--sans);font-size:13px;-webkit-font-smoothing:antialiased}
+button{font-family:inherit;font-size:inherit;color:inherit;cursor:pointer;border:0;background:none}
+input,textarea{font-family:inherit;font-size:inherit;color:inherit;outline:0}
+.app{height:100%;display:flex;flex-direction:column;max-width:1700px;margin:0 auto}
+
+/* 顶栏 */
+.bar{flex-shrink:0;height:52px;display:flex;align-items:center;gap:14px;padding:0 16px;border-bottom:1px solid var(--line);background:#08120F}
+.bar .lg{display:flex;align-items:center;gap:9px;flex-shrink:0}
+.bar .lg .m{width:26px;height:26px;border-radius:7px;background:linear-gradient(135deg,#3DDC97,#1E9E74);display:grid;place-items:center;color:#04231A;font-size:12px;font-weight:700}
+.bar .lg b{font-size:13px;letter-spacing:.6px}
+.bar .lg em{font-style:normal;margin-left:8px;font-size:9.5px;letter-spacing:2px;color:var(--ink4);text-transform:uppercase}
+.bar .sep{width:1px;height:22px;background:var(--line)}
+.bar .pt{display:flex;align-items:center;gap:14px;min-width:0;overflow:hidden}
+.bar .pt .nm{font-size:14.5px;font-weight:600;letter-spacing:.4px;color:#EAF6F0}
+.bar .pt .sx{font-size:11px;color:var(--green);border:1px solid rgba(61,220,151,.34);border-radius:4px;padding:1px 5px}
+.bar .pt .kv{display:flex;align-items:baseline;gap:5px;font-size:11.5px;color:var(--ink3);white-space:nowrap}
+.bar .pt .kv b{font-family:var(--mono);font-size:12px;color:var(--ink2);font-weight:500}
+.bar .grow{flex:1}
+.bar .st{font-size:11px;color:var(--amber);border:1px solid rgba(242,181,68,.3);background:rgba(242,181,68,.1);border-radius:20px;padding:2.5px 9px;white-space:nowrap}
+.bar .x{width:28px;height:28px;border-radius:7px;color:var(--ink3);font-size:17px;line-height:1;flex-shrink:0}
+.bar .x:hover{background:var(--line);color:var(--ink)}
+
+/* 主网格 */
+.main{flex:1;display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,1.34fr);grid-template-rows:minmax(0,1.06fr) minmax(0,.94fr);gap:10px;padding:10px;min-height:0}
+.p{background:var(--panel);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.p.a{grid-row:1;grid-column:1}
+.p.b{grid-row:2;grid-column:1}
+.p.c{grid-row:1/3;grid-column:2}
+.ph{flex-shrink:0;height:34px;display:flex;align-items:center;gap:8px;padding:0 12px;border-bottom:1px solid var(--line2)}
+.ph .t{font-size:11px;letter-spacing:1.6px;color:var(--green);font-weight:600}
+.ph .n{font-family:var(--mono);font-size:11px;color:var(--ink3)}
+.ph .grow{flex:1}
+.ph .mini{height:22px;padding:0 8px;border:1px solid var(--line);border-radius:5px;font-size:10.5px;color:var(--ink3);white-space:nowrap}
+.ph .mini:hover{border-color:var(--green);color:var(--green)}
+.ph .mini.on{border-color:var(--green);color:var(--green);background:var(--green-l)}
+
+/* A 问诊六格 */
+.asks{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr 1fr;gap:8px;padding:10px;min-height:0}
+.f{position:relative;padding-top:7px;min-height:0;display:flex}
+.f label{position:absolute;top:0;left:8px;background:var(--panel);padding:0 4px;font-size:9.5px;letter-spacing:.6px;color:var(--ink3);z-index:1}
+.f textarea{flex:1;border:1px solid #2E4F44;border-radius:7px;background:#071310;padding:8px 9px 16px;font-size:12px;line-height:1.6;resize:none;color:var(--ink);transition:.15s;min-height:0}
+.f textarea::placeholder{color:var(--ink4)}
+.f textarea:focus{border-color:var(--green-d);background:#08110E;box-shadow:0 0 0 2px rgba(61,220,151,.12)}
+.f .c{position:absolute;right:8px;bottom:5px;font-family:var(--mono);font-size:9.5px;color:var(--ink4)}
+.f .c.on{color:var(--green)}
+
+/* B 已选 */
+.plist{flex:1;overflow:auto;min-height:0}
+table{width:100%;border-collapse:separate;border-spacing:0;font-size:12px}
+th{position:sticky;top:0;z-index:2;background:#0A1512;text-align:left;font-size:10px;font-weight:600;letter-spacing:.8px;color:var(--ink4);padding:6px 9px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:6px 9px;border-bottom:1px solid var(--line2);color:var(--ink2);vertical-align:middle}
+tbody tr:hover td{background:#0F1E1A}
+td.i{width:32px;font-family:var(--mono);color:var(--ink4);font-size:11px}
+td.n{color:var(--ink)}
+td.n small{display:none}
+td.num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+td.num.s{color:var(--green)}
+.x2{width:20px;height:20px;border-radius:5px;color:var(--ink4);font-size:12px;line-height:1}
+.x2:hover{background:rgba(242,96,106,.16);color:var(--red)}
+.foot2{flex-shrink:0;height:36px;display:flex;align-items:center;gap:14px;padding:0 12px;border-top:1px solid var(--line);background:#091310}
+.foot2 .k{font-size:10.5px;color:var(--ink4);letter-spacing:.6px}
+.foot2 .v{font-family:var(--mono);font-size:13px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.foot2 .v.big{font-size:17px;color:var(--green);font-weight:600;letter-spacing:-.3px}
+.foot2 .grow{flex:1}
+
+/* C 可选 */
+.tools{flex-shrink:0;display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line2)}
+.tools .sg{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;flex-shrink:0}
+.tools .sg button{height:26px;padding:0 11px;font-size:11px;color:var(--ink3)}
+.tools .sg button.on{background:var(--green-l);color:var(--green)}
+.tools .sw{flex:1;display:flex;align-items:center;gap:7px;height:28px;border:1px solid var(--line);border-radius:6px;padding:0 9px;background:var(--panel2)}
+.tools .sw input{flex:1;border:0;background:none;font-size:12px}
+.tools .sw input::placeholder{color:var(--ink4)}
+.tools .sw i{font-style:normal;color:var(--ink4);font-size:11px}
+.tools .res{font-family:var(--mono);font-size:10.5px;color:var(--ink4);white-space:nowrap}
+.p.c .plist{padding-bottom:2px}
+.tag{font-size:9.5px;padding:1px 5px;border-radius:3px;border:1px solid var(--line);color:var(--ink3);white-space:nowrap}
+.tag.m{color:#7FB2FF;border-color:rgba(127,178,255,.3)}
+.tag.f{color:#F58FB6;border-color:rgba(245,143,182,.3)}
+.addb{height:22px;padding:0 8px;border:1px solid rgba(61,220,151,.34);border-radius:5px;font-size:10.5px;color:var(--green);white-space:nowrap}
+.addb:hover{background:var(--green);color:#04231A;border-color:var(--green)}
+.addb:disabled{opacity:.4;cursor:default}
+.done-tag{font-size:10px;color:var(--ink4)}
+
+/* 底部状态栏 */
+.status{flex-shrink:0;height:40px;display:flex;align-items:center;gap:14px;padding:0 14px;border-top:1px solid var(--line);background:#08120F;font-family:var(--mono);font-size:10.5px;color:var(--ink4)}
+.status .dot{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 8px rgba(61,220,151,.8)}
+.status .grow{flex:1}
+.status .btn{height:26px;padding:0 13px;border:1px solid var(--line);border-radius:6px;font-family:var(--sans);font-size:11.5px;color:var(--ink2)}
+.status .btn:hover{border-color:var(--ink3);color:var(--ink)}
+.status .btn.pri{background:var(--green);border-color:var(--green);color:#04231A;font-weight:600}
+.status .btn.pri:hover{background:var(--green-d);color:#04231A}
+.toast{position:fixed;left:50%;bottom:58px;transform:translate(-50%,8px);background:#0F2A22;border:1px solid rgba(61,220,151,.34);color:var(--ink);font-size:12px;padding:8px 16px;border-radius:7px;opacity:0;transition:.2s;pointer-events:none;z-index:60}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+@media(max-width:1080px){
+  html,body{height:auto;overflow:auto}
+  .app{height:auto;min-height:100%}
+  .main{grid-template-columns:1fr;grid-template-rows:auto auto auto;padding:10px}
+  .p.a{grid-row:auto;grid-column:auto}
+  .p.b{grid-row:auto;grid-column:auto}
+  .p.c{grid-row:auto;grid-column:auto}
+  .asks{grid-template-rows:repeat(3,86px)}
+  .p.b .plist{max-height:260px}
+  .p.c .plist{max-height:420px}
+  .bar{height:auto;flex-wrap:wrap;padding:8px 12px;gap:8px 12px}
+  .bar .sep,.bar .lg em,.bar .kv.bd,.bar .kv.tm{display:none}
+  .bar .pt{gap:10px;flex-wrap:wrap}
+  .status{height:auto;flex-wrap:wrap;padding:8px 12px;gap:10px}
+}
+@media(max-width:560px){
+  .asks{grid-template-columns:1fr;grid-template-rows:repeat(6,80px)}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="bar">
+    <div class="lg"><div class="m">诊</div><b>检前问诊</b><em>inquiry console</em></div>
+    <div class="sep"></div>
+    <div class="pt">
+      <span class="nm">钟吉升</span><span class="sx">男</span>
+      <span class="kv">年龄 <b>32</b></span>
+      <span class="kv bd">生日 <b>1994-12-22</b></span>
+      <span class="kv">门诊 <b>900045672</b></span>
+      <span class="kv">体检 <b>900045672</b></span>
+      <span class="kv tm">时间 <b>2026-12-23 21:35</b></span>
+    </div>
+    <div class="grow"></div>
+    <span class="st">未归档</span>
+    <button class="x" onclick="toast('关闭问诊（原型占位）')">×</button>
+  </div>
+
+  <div class="main">
+    <section class="p a">
+      <div class="ph"><span class="t">病历 6 段</span><span class="n" id="askN">0 / 6</span><div class="grow"></div><span class="mini" style="pointer-events:none">TAB 顺序填写</span></div>
+      <div class="asks" id="asks"></div>
+    </section>
+
+    <section class="p b">
+      <div class="ph"><span class="t">已选组合项目</span><span class="n" id="pkN">0</span><div class="grow"></div><button class="mini" id="bClear">清空</button></div>
+      <div class="plist">
+        <table><thead><tr><th>#</th><th>项目名称</th><th class="num" style="width:74px">价格</th><th style="width:32px"></th></tr></thead>
+          <tbody id="tbPk"></tbody></table>
+      </div>
+      <div class="foot2"><span class="k">原价</span><span class="v" id="sOri">¥0</span><span class="k">应收</span><span class="v big" id="sPay">¥0</span><span class="grow"></span><span class="k" id="sCnt">0 项</span></div>
+    </section>
+
+    <section class="p c">
+      <div class="ph"><span class="t">可选项目库</span><span class="n" id="libN"></span><div class="grow"></div><span class="mini on" style="pointer-events:none">单击右侧绿色按钮加入</span></div>
+      <div class="tools">
+        <div class="sg"><button class="on" data-mode="combo">组合项目</button><button data-mode="pkg">套餐</button></div>
+        <div class="sw"><input id="q" placeholder="名称 / 简码（ct · xcg · jzx）"><i>⌕</i></div>
+        <span class="res" id="res"></span>
+      </div>
+      <div class="plist">
+        <table><thead id="th"></thead><tbody id="tb"></tbody></table>
+      </div>
+    </section>
+  </div>
+
+  <div class="status">
+    <span class="dot"></span><span id="stTxt">READY · 6 段病历未填写，已选 9 项</span>
+    <span class="grow"></span>
+    <button class="btn" onclick="toast('已取消，返回体检登记')">取消</button>
+    <button class="btn pri" id="bSave">保存问诊</button>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const FIELDS=[
+  {k:'chief',label:'主诉',ph:'症状与持续时间'},
+  {k:'hist',label:'病史',ph:'既往 / 过敏 / 用药'},
+  {k:'exam',label:'体检',ph:'生命体征与查体'},
+  {k:'diag',label:'初步诊断',ph:'按主次列出'},
+  {k:'deal',label:'处理',ph:'检查 / 用药 / 随访'},
+  {k:'advice',label:'嘱托',ph:'饮食 / 运动 / 复诊'}
+];
+const AVAIL=[
+  {id:'c10',name:'碳14-呼气试验',price:81,dept:'呼气试验',sex:'不限',mar:'不限',py:'tan14'},
+  {id:'c11',name:'干保无痛胃肠镜（胃镜）',price:1654,dept:'胃肠镜',sex:'不限',mar:'不限',py:'gnj'},
+  {id:'c12',name:'双下肢动脉彩超',price:62.8,dept:'B超',sex:'不限',mar:'不限',py:'sxz'},
+  {id:'c13',name:'中医评估',price:60,dept:'中医评估',sex:'不限',mar:'不限',py:'zypg'},
+  {id:'c14',name:'双肾输尿管（男）',price:72,dept:'B超',sex:'男',mar:'不限',py:'sssn'},
+  {id:'c15',name:'骨密度（<20岁）',price:0,dept:'骨密度',sex:'不限',mar:'不限',py:'gmd'},
+  {id:'c16',name:'胸部CT+增强',price:406.8,dept:'放射科',sex:'不限',mar:'不限',py:'xbct'},
+  {id:'c17',name:'全脊柱站立正侧位DR',price:296,dept:'放射科',sex:'不限',mar:'不限',py:'qjz'},
+  {id:'c18',name:'血常规（五分类）',price:22,dept:'检验科',sex:'不限',mar:'不限',py:'xcg'},
+  {id:'c19',name:'肝功能十项',price:68,dept:'检验科',sex:'不限',mar:'不限',py:'ggn'},
+  {id:'c20',name:'肾功能四项',price:54,dept:'检验科',sex:'不限',mar:'不限',py:'sgn'},
+  {id:'c21',name:'甲状腺彩超',price:88,dept:'B超',sex:'不限',mar:'不限',py:'jzx'},
+  {id:'c22',name:'颈动脉彩超',price:120,dept:'B超',sex:'不限',mar:'不限',py:'jdm'},
+  {id:'c23',name:'心脏彩超',price:180,dept:'B超',sex:'不限',mar:'不限',py:'xzcc'},
+  {id:'c24',name:'肺功能检查',price:110,dept:'肺功能',sex:'不限',mar:'不限',py:'fgn'},
+  {id:'c25',name:'妇科检查（女）',price:95,dept:'妇科',sex:'女',mar:'已婚',py:'fkjc'},
+  {id:'c26',name:'乳腺彩超（女）',price:130,dept:'B超',sex:'女',mar:'不限',py:'rxcc'},
+  {id:'c27',name:'前列腺特异性抗原（男）',price:76,dept:'检验科',sex:'男',mar:'不限',py:'psa'}
+];
+const PKGS=[
+  {id:'p1',name:'入职体检套餐 A',price:299,items:8,dept:'套餐'},
+  {id:'p2',name:'基础健康体检套餐',price:880,items:18,dept:'套餐'},
+  {id:'p3',name:'中老年深度筛查',price:2380,items:32,dept:'套餐'},
+  {id:'p4',name:'女性专项套餐',price:1560,items:24,dept:'套餐'},
+  {id:'p5',name:'心脑血管专项',price:1180,items:16,dept:'套餐'}
+];
+const BASE=[
+  {id:'c1',name:'心电图',price:20},{id:'c2',name:'空腹血糖',price:6},{id:'c3',name:'外科',price:10},
+  {id:'c4',name:'骨密度',price:135},{id:'c5',name:'肺低剂量CT平扫',price:139},{id:'c6',name:'碳13-呼气试验',price:144},
+  {id:'c7',name:'名医免挂号优先就诊权(1位名医)',price:0},{id:'c8',name:'大便常规',price:3},{id:'c9',name:'前列腺、膀胱彩超',price:72}
+];
+const S={picked:BASE.map(x=>({...x})),mode:'combo',q:'',texts:{}};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const yuan=n=>'¥'+(Math.round(n*100)/100).toLocaleString('zh-CN');
+
+function renderAsk(){
+  $('#asks').innerHTML=FIELDS.map(f=>`<div class="f"><label>${f.label}</label>
+    <textarea data-k="${f.k}" maxlength="1000" placeholder="${f.ph}">${esc(S.texts[f.k]||'')}</textarea>
+    <span class="c ${S.texts[f.k]?'on':''}" data-c="${f.k}">${(S.texts[f.k]||'').length}</span></div>`).join('');
+  updateStatus();
+}
+function updateStatus(){
+  const n=FIELDS.filter(f=>S.texts[f.k]&&S.texts[f.k].trim()).length;
+  const ch=FIELDS.reduce((a,f)=>a+(S.texts[f.k]||'').length,0);
+  $('#askN').textContent=n+' / 6';
+  $('#stTxt').textContent='READY · 病历 '+n+'/6 段（'+ch+' 字）· 已选 '+S.picked.length+' 项';
+}
+function renderPk(){
+  $('#tbPk').innerHTML=S.picked.length?S.picked.map((r,i)=>`<tr>
+    <td class="i">${String(i+1).padStart(2,'0')}</td>
+    <td class="n">${esc(r.name)}</td>
+    <td class="num s">${r.price?yuan(r.price):'免费'}</td>
+    <td><button class="x2" data-rm="${r.id}">×</button></td></tr>`).join('')
+    :'<tr><td colspan="4" style="padding:22px;text-align:center;color:var(--ink4)">尚未选择组合项目</td></tr>';
+  const sum=S.picked.reduce((a,b)=>a+b.price,0);
+  $('#pkN').textContent=S.picked.length;
+  $('#sCnt').textContent=S.picked.length+' 项';
+  $('#sOri').textContent=yuan(sum);
+  $('#sPay').textContent=yuan(sum);
+  updateStatus();
+}
+function renderLib(){
+  const q=S.q.trim().toLowerCase();
+  if(S.mode==='combo'){
+    const rows=AVAIL.filter(x=>!q||x.name.toLowerCase().includes(q)||x.py.includes(q));
+    $('#th').innerHTML='<tr><th style="width:34px">#</th><th>组合项目名称</th><th style="width:82px">科室</th><th style="width:52px">性别</th><th class="num" style="width:74px">价格</th><th style="width:62px"></th></tr>';
+    $('#tb').innerHTML=rows.length?rows.map((r,i)=>{
+      const has=S.picked.some(x=>x.id===r.id);
+      return `<tr><td class="i">${String(i+1).padStart(2,'0')}</td>
+        <td class="n">${esc(r.name)}</td>
+        <td><span class="tag">${r.dept}</span></td>
+        <td><span class="tag ${r.sex==='男'?'m':r.sex==='女'?'f':''}">${r.sex}</span></td>
+        <td class="num">${r.price?yuan(r.price):'—'}</td>
+        <td>${has?'<span class="done-tag">已选</span>':`<button class="addb" data-add="${r.id}">＋ 加入</button>`}</td></tr>`;
+    }).join(''):'<tr><td colspan="6" style="padding:22px;text-align:center;color:var(--ink4)">没有匹配项</td></tr>';
+    $('#res').textContent=rows.length+' / '+AVAIL.length;
+    $('#libN').textContent='组合项目 · 共 '+AVAIL.length+' 项';
+  }else{
+    const rows=PKGS.filter(x=>!q||x.name.toLowerCase().includes(q));
+    $('#th').innerHTML='<tr><th style="width:34px">#</th><th>套餐名称</th><th style="width:78px">项数</th><th class="num" style="width:84px">价格</th><th style="width:62px"></th></tr>';
+    $('#tb').innerHTML=rows.map((r,i)=>{
+      const has=S.picked.some(x=>x.id===r.id);
+      return `<tr><td class="i">${String(i+1).padStart(2,'0')}</td>
+        <td class="n">${esc(r.name)}</td>
+        <td><span class="tag">${r.items} 项</span></td>
+        <td class="num">${yuan(r.price)}</td>
+        <td>${has?'<span class="done-tag">已选</span>':`<button class="addb" data-pkg="${r.id}">＋ 加入</button>`}</td></tr>`;
+    }).join('')||'<tr><td colspan="5" style="padding:22px;text-align:center;color:var(--ink4)">没有匹配套餐</td></tr>';
+    $('#res').textContent=rows.length+' / '+PKGS.length;
+    $('#libN').textContent='体检套餐 · 共 '+PKGS.length+' 个';
+  }
+}
+document.addEventListener('click',e=>{
+  const ad=e.target.closest('[data-add]'), pk=e.target.closest('[data-pkg]'), rm=e.target.closest('[data-rm]');
+  const sg=e.target.closest('.sg button');
+  if(ad){const r=AVAIL.find(x=>x.id===ad.dataset.add);if(r&&!S.picked.some(x=>x.id===r.id)){S.picked.push({id:r.id,name:r.name,price:r.price});renderPk();renderLib();toast('已加入：'+r.name);}return;}
+  if(pk){const r=PKGS.find(x=>x.id===pk.dataset.pkg);if(r&&!S.picked.some(x=>x.id===r.id)){S.picked.push({id:r.id,name:r.name,price:r.price});renderPk();renderLib();toast('已加入套餐：'+r.name);}return;}
+  if(rm){S.picked=S.picked.filter(x=>x.id!==rm.dataset.rm);renderPk();renderLib();toast('已移除');return;}
+  if(sg){document.querySelectorAll('.sg button').forEach(b=>b.classList.remove('on'));sg.classList.add('on');S.mode=sg.dataset.mode;S.q='';$('#q').value='';renderLib();return;}
+});
+document.addEventListener('input',e=>{
+  const t=e.target.closest('.f textarea');
+  if(t){
+    S.texts[t.dataset.k]=t.value;
+    const c=document.querySelector(`[data-c="${t.dataset.k}"]`);
+    c.textContent=t.value.length;c.classList.toggle('on',!!t.value);
+    updateStatus();return;
+  }
+  if(e.target.id==='q'){S.q=e.target.value;renderLib();}
+});
+$('#bClear').onclick=()=>{if(!S.picked.length)return;S.picked=[];renderPk();renderLib();toast('已清空已选项目');};
+$('#bSave').onclick=()=>{
+  const n=FIELDS.filter(f=>S.texts[f.k]&&S.texts[f.k].trim()).length;
+  $('#stTxt').textContent='SAVED · 病历 '+n+'/6 段 · 项目 '+S.picked.length+' 项（原型，不落库）';
+  toast('问诊已保存');
+};
+let tm;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tm);tm=setTimeout(()=>t.classList.remove('on'),1700);}
+
+renderAsk();renderPk();renderLib();
+</script>
+</body>
+</html>

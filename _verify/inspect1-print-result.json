@@ -1,0 +1,59 @@
+{
+  "page": {
+    "rows": 200,
+    "picked": 1,
+    "railBtn": "打印"
+  },
+  "panel": {
+    "mode": "打印方式：积木报表系统参数 print.guide.engine",
+    "footer": "已选 2 项预览开始打印",
+    "checked": [
+      "导检单打印",
+      "条码单打印"
+    ]
+  },
+  "preview": {
+    "open": true,
+    "head": "单据预览 打印方式：积木报表 参数 print.guide.engine ×",
+    "meta": "联调测试 · TJ202612210001 · 共 2 种单据",
+    "tabs": [
+      "导检单",
+      "条码单"
+    ],
+    "active": "导检单",
+    "src": "http://127.0.0.1:5173/jmreport/view/hms-guide-slip-000000000000001?visitNo=TJ202612210001",
+    "hasSrcdoc": false,
+    "frameText": ""
+  },
+  "tab2": "条码单",
+  "tab2View": "体检条码单 姓名：联调测试 体检号：TJ202612210001 TJ202612210001 检查项目 科室 一般检查 一般检查 内科 内科 外科 外科 眼科（色盲） 眼科 耳鼻咽喉科 耳鼻喉科 心电图 心电图 血常规 检验科 胸部正位片 放射科 尿流式分析 检验科 肝功能七项 检验科 肌酐 检验科 尿素氮 检验科 ",
+  "printJimu": {
+    "log": "[]",
+    "toast": "",
+    "hiddenFrames": 1,
+    "jimuSrc": "http://127.0.0.1:5173/jmreport/view/hms-guide-slip-000000000000001?visitNo=TJ202612210001",
+    "net": [
+      "200 jmreport/view/hms-guide-slip-000000000000001?visitNo=TJ202612210001",
+      "200 admin/v2/pdf-template/render"
+    ]
+  },
+  "printItext": {
+    "log": "[]",
+    "toast": "",
+    "hiddenFrames": 1,
+    "jimuSrc": "http://127.0.0.1:5173/jmreport/view/hms-guide-slip-000000000000001?visitNo=TJ202612210001",
+    "net": [
+      "200 admin/v2/pdf-template/render",
+      "200 admin/v2/pdf-template/render"
+    ]
+  },
+  "printHtml": {
+    "log": "[]",
+    "toast": "",
+    "hiddenFrames": 0,
+    "jimuSrc": "",
+    "net": [
+      "200 admin/v2/pdf-template/render"
+    ]
+  }
+}

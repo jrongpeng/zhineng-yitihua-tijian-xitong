@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>结果录入</title>
+<link rel="stylesheet" href="/css/app.css">
+<link rel="stylesheet" href="/css/field.css">
+</head>
+<body>
+<div class="page">
+  <div class="page-header">
+    <div class="page-title">结果录入</div>
+    <div class="page-desc">手工补录检验/检查结果，支持数值、定性、文本三种类型</div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+    <div class="card">
+      <div class="card-body">
+        <div style="font-size:15px;font-weight:700;margin-bottom:16px">单条录入</div>
+        <form id="resultForm">
+          <div class="form-field ff">
+            <input type="number" id="visitId" placeholder=" " required>
+            <span class="ff-lb">体检ID <i class="req">*</i></span>
+          </div>
+          <div class="form-field ff">
+            <input type="text" id="itemCode" placeholder=" " required>
+            <span class="ff-lb">项目编码 <i class="req">*</i></span>
+          </div>
+          <div class="form-field">
+            <label>结果类型 <span style="color:#e05252">*</span></label>
+            <select id="resultType">
+              <option value="1">数值</option>
+              <option value="2">定性（阴性/阳性）</option>
+              <option value="3">文本</option>
+              <option value="4">影像所见</option>
+            </select>
+          </div>
+          <div class="form-field ff">
+            <input type="text" id="rawText" placeholder=" " required>
+            <span class="ff-lb">原始结果 <i class="req">*</i></span>
+          </div>
+          <div class="form-field ff">
+            <input type="text" id="unit" placeholder=" ">
+            <span class="ff-lb">单位</span>
+          </div>
+          <div class="form-field">
+            <label>结果来源</label>
+            <select id="sourceType">
+              <option value="2">手工</option>
+              <option value="3">补录</option>
+              <option value="1">接口</option>
+            </select>
+          </div>
+          <div id="parsePreview" style="padding:12px;background:#f7f9fb;border-radius:6px;font-size:12px;color:#7a8b9a;margin-bottom:16px">
+            结果值将自动归一化解析（全角转半角、科学计数、比较符识别），异常项自动标记
+          </div>
+          <button type="submit" class="btn btn-primary" style="width:100%">保存结果</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-body">
+        <div style="font-size:15px;font-weight:700;margin-bottom:16px">批量录入（JSON）</div>
+        <div class="form-field ff">
+          <textarea id="batchJson" rows="14" style="font-family:monospace;font-size:12px" placeholder=" ">[
+  {
+    "visitId": 1001,
+    "itemCode": "WBC",
+    "rawText": "6.2",
+    "resultType": 1,
+    "unit": "10^9/L",
+    "sourceType": 2
+  },
+  {
+    "visitId": 1001,
+    "itemCode": "HBsAg",
+    "rawText": "阴性",
+    "resultType": 2,
+    "sourceType": 2
+  }
+]</textarea>
+          <span class="ff-lb">批量结果数组</span>
+        </div>
+        <button class="btn btn-primary" style="width:100%" onclick="submitBatch()">批量保存</button>
+        <div style="margin-top:14px;padding:12px;background:#fdf2e0;border-radius:6px;font-size:12px;color:#8a6d3b;line-height:1.8">
+          提示：批量保存调用 <code>/admin/result/batch</code>，单次建议不超过 200 条。
+          原始报文会落库留痕，便于追溯。
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="/js/common.js"></script>
+<script>
+document.getElementById('resultForm').onsubmit = function (e) {
+  e.preventDefault();
+  var btn = e.target.querySelector('button[type=submit]');
+  btn.disabled = true;
+  Common.post('/admin/result/save', {
+    institutionId: '1000000000000000001',
+    campusId: '1000000000000000002',
+    visitId: document.getElementById('visitId').value,
+    itemCode: document.getElementById('itemCode').value.trim(),
+    rawText: document.getElementById('rawText').value.trim(),
+    resultType: Number(document.getElementById('resultType').value),
+    unit: document.getElementById('unit').value.trim(),
+    sourceType: Number(document.getElementById('sourceType').value)
+  }).then(function (data) {
+    Common.toast('结果保存成功');
+    document.getElementById('parsePreview').innerHTML =
+      '<strong style="color:#1a9c6b">保存成功</strong><br>返回：' + Common.escapeHtml(JSON.stringify(data));
+  }).catch(function (err) {
+    Common.toast(err.message || '保存失败', true);
+  }).finally(function () { btn.disabled = false; });
+};
+
+function submitBatch() {
+  var text = document.getElementById('batchJson').value.trim();
+  var list;
+  try {
+    list = JSON.parse(text);
+    if (!Array.isArray(list)) throw new Error('必须是数组');
+  } catch (e) {
+    Common.toast('JSON 格式错误：' + e.message, true);
+    return;
+  }
+  var payload = list.map(function (item) {
+    item.institutionId = '1000000000000000001';
+    item.campusId = '1000000000000000002';
+    return item;
+  });
+  Common.post('/admin/result/batch', payload)
+    .then(function (data) { Common.toast('批量保存成功：' + JSON.stringify(data)); })
+    .catch(function (err) { Common.toast(err.message || '批量保存失败', true); });
+}
+</script>
+</body>
+</html>

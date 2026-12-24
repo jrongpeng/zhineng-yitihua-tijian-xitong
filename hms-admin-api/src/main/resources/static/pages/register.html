@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>体检列表</title>
+<link rel="stylesheet" href="/css/app.css">
+<link rel="stylesheet" href="/css/field.css">
+</head>
+<body>
+<div class="page">
+  <div class="page-header">
+    <div class="page-title">体检列表</div>
+    <div class="page-desc">查询体检记录，支持按体检号/姓名/手机号搜索，数据按权限范围过滤</div>
+  </div>
+
+  <div class="card">
+    <div class="toolbar">
+      <span class="ff" style="width:240px">
+        <input type="text" id="keyword" placeholder=" " style="width:100%">
+        <span class="ff-lb">体检号 / 姓名 / 手机号</span>
+      </span>
+      <select id="statusFilter">
+        <option value="">全部状态</option>
+        <option value="10">已登记</option>
+        <option value="20">检查中</option>
+        <option value="30">待总检</option>
+        <option value="40">待总审</option>
+        <option value="50">已完成</option>
+      </select>
+      <button class="btn btn-primary" onclick="loadList(1)">查询</button>
+      <button class="btn" onclick="resetQuery()">重置</button>
+      <button class="btn" style="margin-left:auto" onclick="parent.App.openTab('exam:register:add','到检登记','/pages/checkin.html')">+ 到检登记</button>
+    </div>
+
+    <div id="tableWrap">
+      <div class="empty-state"><div class="empty-icon">▤</div>加载中...</div>
+    </div>
+
+    <div class="pagination">
+      <span id="pageInfo">共 0 条</span>
+      <button class="btn btn-sm" id="prevBtn" onclick="changePage(-1)">上一页</button>
+      <span id="pageNum">1</span>
+      <button class="btn btn-sm" id="nextBtn" onclick="changePage(1)">下一页</button>
+    </div>
+  </div>
+</div>
+<script src="/js/common.js"></script>
+<script>
+var pageNum = 1, pageSize = 10, total = 0;
+
+function buildQuery() {
+  var kw = document.getElementById('keyword').value.trim();
+  var status = document.getElementById('statusFilter').value;
+  var q = 'pageNum=' + pageNum + '&pageSize=' + pageSize;
+  if (kw) q += '&keyword=' + encodeURIComponent(kw);
+  if (status) q += '&statusList=' + status;
+  return q;
+}
+
+function loadList(p) {
+  if (p) pageNum = p;
+  document.getElementById('tableWrap').innerHTML = '<div class="empty-state">加载中...</div>';
+  Common.get('/admin/register/list?' + buildQuery())
+    .then(function (data) {
+      var list = (data && data.list) || [];
+      total = (data && data.total) || 0;
+      document.getElementById('pageInfo').textContent = '共 ' + total + ' 条';
+      document.getElementById('pageNum').textContent = pageNum;
+      document.getElementById('prevBtn').disabled = pageNum <= 1;
+      document.getElementById('nextBtn').disabled = pageNum * pageSize >= total;
+      renderTable(list);
+    })
+    .catch(function (e) {
+      document.getElementById('tableWrap').innerHTML =
+        '<div class="empty-state"><div class="empty-icon">!</div>' + Common.escapeHtml(e.message) + '</div>';
+    });
+}
+
+function renderTable(list) {
+  if (!list.length) {
+    document.getElementById('tableWrap').innerHTML =
+      '<div class="empty-state"><div class="empty-icon">▤</div>暂无体检记录</div>';
+    return;
+  }
+  var html = '<table class="data-table"><thead><tr>' +
+    '<th>体检号</th><th>姓名</th><th>性别</th><th>年龄</th><th>体检类型</th>' +
+    '<th>状态</th><th>预约日期</th><th>到检时间</th></tr></thead><tbody>';
+  list.forEach(function (v) {
+    html += '<tr>' +
+      '<td><strong>' + Common.escapeHtml(v.visitNo || '-') + '</strong></td>' +
+      '<td>' + Common.escapeHtml(v.name || '-') + '</td>' +
+      '<td>' + (v.gender === 1 ? '男' : v.gender === 2 ? '女' : '-') + '</td>' +
+      '<td>' + (v.age != null ? v.age : '-') + '</td>' +
+      '<td>' + visitType(v) + '</td>' +
+      '<td>' + statusBadge(v) + '</td>' +
+      '<td>' + Common.formatDate(v.appointmentDate || v.appointmentTime) + '</td>' +
+      '<td>' + Common.formatDate(v.checkinTime) + '</td>' +
+      '</tr>';
+  });
+  html += '</tbody></table>';
+  document.getElementById('tableWrap').innerHTML = html;
+}
+
+function visitType(v) {
+  var t = v.visitTypeName || v.visitType;
+  if (t === 1 || t === '1' || t === 'PERSONAL') return '个人';
+  if (t === 2 || t === '2' || t === 'GROUP') return '团体';
+  if (t === 3 || t === '3') return '职业体检';
+  return Common.escapeHtml(t || '-');
+}
+
+function statusBadge(v) {
+  var s = v.statusName || v.visitStatusName || v.status || '';
+  var code = v.statusCode != null ? v.statusCode : v.status;
+  if (!s && code != null) s = '状态' + code;
+  var cls = 'badge-gray';
+  var num = parseInt(code, 10);
+  if (num >= 50 || /完成|已出|发布/.test(s)) cls = 'badge-green';
+  else if (num >= 20 || /检查|检中|进行/.test(s)) cls = 'badge-orange';
+  else if (/危急|阳性/.test(s)) cls = 'badge-red';
+  return '<span class="badge ' + cls + '">' + Common.escapeHtml(s || '-') + '</span>';
+}
+
+function changePage(delta) {
+  var next = pageNum + delta;
+  if (next < 1 || (pageNum * pageSize >= total && delta > 0)) return;
+  loadList(next);
+}
+
+function resetQuery() {
+  document.getElementById('keyword').value = '';
+  document.getElementById('statusFilter').value = '';
+  loadList(1);
+}
+
+document.getElementById('keyword').addEventListener('keydown', function (e) {
+  if (e.key === 'Enter') loadList(1);
+});
+
+loadList(1);
+</script>
+</body>
+</html>

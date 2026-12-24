@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hms.dao.mapper.ExamVisitMapper">
+
+    <!-- 体检列表：多表关联，参数全部使用 #{} 绑定 -->
+    <select id="selectVisitPage" resultType="com.hms.dao.vo.VisitListVO">
+        SELECT v.id, v.visit_no, v.visit_status, v.positive_level, v.positive_count,
+               v.checkin_time, v.finish_time, v.created_at,
+               a.name, a.gender, a.archive_no, a.phone_hash,
+               c.campus_name, v.package_name, v.company_id
+        FROM exam_visit v
+        LEFT JOIN cust_archive a ON a.id = v.archive_id AND a.is_deleted = 0
+        LEFT JOIN org_campus c ON c.id = v.campus_id AND c.is_deleted = 0
+        WHERE v.is_deleted = 0
+        <if test="institutionId != null">
+            AND v.institution_id = #{institutionId}
+        </if>
+        <if test="campusIds != null and campusIds.size() > 0">
+            AND v.campus_id IN
+            <foreach collection="campusIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
+        </if>
+        <if test="statusList != null and statusList.size() > 0">
+            AND v.visit_status IN
+            <foreach collection="statusList" item="st" open="(" separator="," close=")">#{st}</foreach>
+        </if>
+        <if test="keyword != null and keyword != ''">
+            AND (v.visit_no = #{keyword} OR a.name LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <if test="beginTime != null">
+            AND v.created_at &gt;= #{beginTime}
+        </if>
+        <if test="endTime != null">
+            AND v.created_at &lt;= #{endTime}
+        </if>
+        <if test="companyId != null">
+            AND v.company_id = #{companyId}
+        </if>
+        ORDER BY v.created_at DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countVisitPage" resultType="long">
+        SELECT COUNT(*) FROM exam_visit v
+        LEFT JOIN cust_archive a ON a.id = v.archive_id AND a.is_deleted = 0
+        WHERE v.is_deleted = 0
+        <if test="institutionId != null">
+            AND v.institution_id = #{institutionId}
+        </if>
+        <if test="campusIds != null and campusIds.size() > 0">
+            AND v.campus_id IN
+            <foreach collection="campusIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
+        </if>
+        <if test="statusList != null and statusList.size() > 0">
+            AND v.visit_status IN
+            <foreach collection="statusList" item="st" open="(" separator="," close=")">#{st}</foreach>
+        </if>
+        <if test="keyword != null and keyword != ''">
+            AND (v.visit_no = #{keyword} OR a.name LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <if test="beginTime != null">
+            AND v.created_at &gt;= #{beginTime}
+        </if>
+        <if test="endTime != null">
+            AND v.created_at &lt;= #{endTime}
+        </if>
+        <if test="companyId != null">
+            AND v.company_id = #{companyId}
+        </if>
+    </select>
+
+    <!-- 体检主表高级统计：阳性率 -->
+    <select id="selectPositiveStat" resultType="com.hms.dao.vo.PositiveStatVO">
+        SELECT DATE(v.created_at) AS statDate,
+               COUNT(*) AS totalVisit,
+               SUM(CASE WHEN v.positive_level IS NOT NULL THEN 1 ELSE 0 END) AS positiveVisit,
+               SUM(CASE WHEN v.positive_level = 'A' THEN 1 ELSE 0 END) AS levelA,
+               SUM(CASE WHEN v.positive_level = 'B' THEN 1 ELSE 0 END) AS levelB
+        FROM exam_visit v
+        WHERE v.is_deleted = 0 AND v.institution_id = #{institutionId}
+          AND v.created_at &gt;= #{beginTime} AND v.created_at &lt;= #{endTime}
+        <if test="campusIds != null and campusIds.size() > 0">
+            AND v.campus_id IN
+            <foreach collection="campusIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
+        </if>
+        GROUP BY DATE(v.created_at)
+        ORDER BY statDate
+    </select>
+</mapper>

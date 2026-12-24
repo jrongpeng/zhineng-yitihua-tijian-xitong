@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>到检登记</title>
+<link rel="stylesheet" href="/css/app.css">
+<link rel="stylesheet" href="/css/field.css">
+</head>
+<body>
+<div class="page">
+  <div class="page-header">
+    <div class="page-title">到检登记</div>
+    <div class="page-desc">录入体检者信息，生成唯一体检号并初始化状态机</div>
+  </div>
+
+  <div class="card" style="max-width:800px">
+    <div class="card-body">
+      <form id="checkinForm">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 20px">
+          <div class="form-field ff">
+            <input type="text" id="name" placeholder=" " required>
+            <span class="ff-lb">姓名 <i class="req">*</i></span>
+          </div>
+          <div class="form-field">
+            <label>性别 <span style="color:#e05252">*</span></label>
+            <select id="gender">
+              <option value="1">男</option>
+              <option value="2">女</option>
+            </select>
+          </div>
+          <div class="form-field ff">
+            <input type="text" id="idCard" placeholder=" " required>
+            <span class="ff-lb">身份证号 <i class="req">*</i></span>
+          </div>
+          <div class="form-field ff">
+            <input type="text" id="phone" placeholder=" ">
+            <span class="ff-lb">手机号</span>
+          </div>
+          <div class="form-field">
+            <label>院区 <span style="color:#e05252">*</span></label>
+            <select id="campus">
+              <option value="1000000000000000002|1">总院（院区码 1）</option>
+            </select>
+          </div>
+          <div class="form-field ff">
+            <input type="number" id="packageId" value="1" placeholder=" ">
+            <span class="ff-lb">体检套餐ID <i class="req">*</i></span>
+          </div>
+          <div class="form-field">
+            <label>体检类型</label>
+            <select id="visitType">
+              <option value="1">个人</option>
+              <option value="2">团体</option>
+              <option value="3">职业体检</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label>到检方式</label>
+            <select id="checkinType">
+              <option value="1">前台</option>
+              <option value="2">自助机</option>
+              <option value="3">小程序</option>
+            </select>
+          </div>
+        </div>
+        <div style="padding:14px;background:#f7f9fb;border-radius:8px;font-size:12px;color:#7a8b9a;line-height:1.8;margin-bottom:18px">
+          说明：身份证号仅用于生成 SHA-256 哈希后入库，系统不保存明文。
+          体检号按机构 + 日期 + 序号规则生成。
+        </div>
+        <div id="resultBox" style="display:none;padding:16px;background:#e6f7ef;border:1px solid #b8e5d0;border-radius:8px;margin-bottom:18px">
+          <div style="font-size:14px;font-weight:700;color:#1a9c6b;margin-bottom:8px">✓ 登记成功</div>
+          <div id="resultText" style="font-size:13px;line-height:1.9"></div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:10px">
+          <button type="button" class="btn" onclick="document.getElementById('checkinForm').reset()">重置</button>
+          <button type="submit" class="btn btn-primary" id="submitBtn">提交登记</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+<script src="/js/common.js"></script>
+<script>
+document.getElementById('checkinForm').onsubmit = function (e) {
+  e.preventDefault();
+  var idCard = document.getElementById('idCard').value.trim();
+  if (!/^\d{17}[\dXx]$/.test(idCard)) {
+    Common.toast('请输入18位身份证号', true);
+    return;
+  }
+  var phone = document.getElementById('phone').value.trim();
+  if (phone && !/^1\d{10}$/.test(phone)) {
+    Common.toast('手机号格式不正确', true);
+    return;
+  }
+  var campusParts = document.getElementById('campus').value.split('|');
+  var btn = document.getElementById('submitBtn');
+  btn.disabled = true;
+  btn.textContent = '提交中...';
+
+  HashSHA256(idCard).then(function (idCardHash) {
+    return Common.post('/admin/register/checkin', {
+      institutionId: '1000000000000000001',
+      campusId: campusParts[0],
+      campusCode: Number(campusParts[1]),
+      packageId: document.getElementById('packageId').value,
+      idCardHash: idCardHash,
+      name: document.getElementById('name').value.trim(),
+      gender: Number(document.getElementById('gender').value),
+      phone: phone,
+      visitType: Number(document.getElementById('visitType').value),
+      checkinType: Number(document.getElementById('checkinType').value)
+    });
+  }).then(function (data) {
+    document.getElementById('resultBox').style.display = 'block';
+    document.getElementById('resultText').innerHTML =
+      '体检号：<strong>' + Common.escapeHtml(data && (data.visitNo || data.visitNoStr) || '已生成') + '</strong><br>' +
+      '姓名：' + Common.escapeHtml(document.getElementById('name').value) + '<br>' +
+      '状态：登记成功，可进入检查流程';
+    Common.toast('登记成功');
+  }).catch(function (err) {
+    Common.toast(err.message || '登记失败', true);
+  }).finally(function () {
+    btn.disabled = false;
+    btn.textContent = '提交登记';
+  });
+};
+
+// 使用浏览器原生 crypto.subtle 计算 SHA-256
+function HashSHA256(text) {
+  return crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)).then(function (buf) {
+    return Array.from(new Uint8Array(buf)).map(function (b) {
+      return b.toString(16).padStart(2, '0');
+    }).join('');
+  });
+}
+</script>
+</body>
+</html>

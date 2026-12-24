@@ -1,0 +1,632 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>体检系统 · v6 首页控制台 + 我的工作台</title>
+<style>
+  :root{
+    --bg:#f2f6f4;--side:#fff;--line:#e3ebe7;--line2:#d3e0da;
+    --text:#22332e;--sub:#4d635c;--muted:#86988f;
+    --green:#0e8f6e;--green-d:#0a6b54;--green-l:#e9f5f1;
+    --blue:#2c7be5;--amber:#c47b13;--red:#c8453f;--violet:#6b5bd2;
+    --side-w:240px;--side-wc:68px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font-family:"PingFang SC","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;padding:22px 18px 56px}
+  .wrap{max-width:1360px;margin:0 auto}
+  .head{display:flex;align-items:flex-end;gap:14px;margin:0 2px 13px;flex-wrap:wrap}
+  .head h1{margin:0;font-size:16.5px;font-weight:600}
+  .head h1 em{font-style:normal;color:var(--green)}
+  .head p{margin:4px 0 0;font-size:12px;color:var(--muted)}
+  .head .spacer{flex:1}
+  .head button{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 12px;border-radius:6px;background:#fff;border:1px solid var(--line2);color:var(--sub);font-size:12.5px;cursor:pointer;font-family:inherit}
+  .head button:hover{border-color:var(--green);color:var(--green)}
+  .head kbd{font-family:ui-monospace,Menlo,monospace;font-size:10.5px;color:#6d8279;background:#f2f6f4;border:1px solid var(--line);border-radius:4px;padding:0 4px}
+
+  .frame{background:#fff;border:1px solid var(--line2);border-radius:10px;overflow:hidden;box-shadow:0 18px 44px -28px rgba(23,58,48,.42)}
+  .app{display:grid;grid-template-columns:var(--side-w) 1fr;min-height:900px;transition:grid-template-columns .28s ease}
+  .app.is-collapsed{grid-template-columns:var(--side-wc) 1fr}
+
+  /* ============ 侧栏 ============ */
+  .side{background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;position:relative}
+  .side::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:linear-gradient(90deg,var(--green),#39b98d,#8fd6b6)}
+  .brand{display:flex;align-items:center;gap:9px;padding:15px 13px 11px}
+  .brand .logo{width:31px;height:31px;flex:0 0 31px;border-radius:7px;display:grid;place-items:center;background:var(--green);color:#fff;box-shadow:0 3px 8px -3px rgba(14,143,110,.7)}
+  .brand .logo svg{width:17px;height:17px}
+  .brand .t{font-size:13px;font-weight:600;white-space:nowrap}
+  .brand .s{font-size:9px;color:var(--muted);letter-spacing:1.1px;margin-top:2px;white-space:nowrap}
+  .org{margin:0 11px 9px;display:flex;align-items:center;gap:7px;height:31px;padding:0 8px;border:1px solid var(--line);border-radius:6px;background:#fafcfb;font-size:12px;color:var(--sub);cursor:pointer}
+  .org svg{width:14px;height:14px;color:var(--green);flex:0 0 14px}
+  .org b{font-weight:500;color:var(--text)}
+  .org .cv{margin-left:auto;width:12px;height:12px;color:#9db0a8}
+  .search{margin:0 11px 6px;display:flex;align-items:center;gap:6px;height:29px;padding:0 8px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--muted);font-size:12px}
+  .search svg{width:13px;height:13px;flex:0 0 13px}
+  .search input{flex:1;min-width:0;border:0;outline:none;background:none;font-family:inherit;font-size:12px;color:var(--text)}
+  .search input::placeholder{color:#a8b7b0}
+
+  .nav{flex:1 1 auto;overflow-y:auto;padding:4px 8px 10px}
+  .nav::-webkit-scrollbar{width:6px}
+  .nav::-webkit-scrollbar-thumb{background:#d9e5df;border-radius:3px}
+  .group-head{width:100%;display:flex;align-items:center;gap:7px;padding:9px 6px 5px;border:0;background:none;color:#93a49c;font-size:11px;letter-spacing:.6px;cursor:pointer;font-family:inherit}
+  .group-head .idx{color:#9aada4;font-size:11.5px;flex:0 0 auto}
+  .group-head .ln{flex:1;height:1px;background:var(--line)}
+  .group-head svg{width:9px;height:9px;fill:none;stroke:currentColor;stroke-width:2.4;transition:transform .22s}
+  .group.is-closed .group-head svg{transform:rotate(-90deg)}
+  .group.is-closed .group-body{display:none}
+
+  .row{position:relative;display:flex;align-items:center;gap:9px;width:100%;height:42px;padding:0 8px;border:0;border-radius:6px;background:none;color:var(--sub);font-size:13.5px;font-family:inherit;cursor:pointer;text-align:left;transition:.15s}
+  .row:hover{background:#f4f8f6;color:var(--text)}
+  .row.is-active{background:var(--green-l);color:var(--green-d);font-weight:600}
+  .row.is-active::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:0 2px 2px 0;background:var(--green)}
+  .row .ico{width:20px;height:20px;flex:0 0 20px;display:grid;place-items:center;color:#8fa39b}
+  .row.is-active .ico{color:var(--green)}
+  .icon{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+  .row .label{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row .badge{min-width:18px;height:16px;padding:0 5px;border-radius:8px;display:grid;place-items:center;font-family:ui-monospace,Menlo,monospace;font-size:10px;background:#eff3f1;color:#7d9189}
+  .row.is-active .badge{background:#d5ebe2;color:var(--green-d)}
+  .row .badge.alert{background:#fdeceb;color:#b8392f}
+  .sub{max-height:0;overflow:hidden;transition:max-height .26s ease;margin-left:18px;padding-left:10px;border-left:1px solid var(--line)}
+  .sub.is-open{max-height:200px}
+  .sub button{display:flex;align-items:center;width:100%;height:31px;padding:0 8px;border:0;border-radius:5px;background:none;color:#6b8079;font-size:12.5px;font-family:inherit;cursor:pointer;text-align:left}
+  .sub button:hover{background:#f4f8f6;color:var(--text)}
+  .sub button i{width:4px;height:4px;border-radius:50%;background:#c7d5cf;margin-right:7px;flex:0 0 4px;font-style:normal}
+
+  .foot{flex:0 0 auto;padding:9px 11px 11px;border-top:1px solid var(--line);background:#fbfdfc}
+  .alert{display:flex;align-items:center;gap:7px;padding:7px 8px;border-radius:6px;background:#fdf6ea;border:1px solid #f6e4c6;font-size:11.5px;color:#8a6520}
+  .alert svg{width:14px;height:14px;flex:0 0 14px;color:var(--amber)}
+  .alert .txt{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .alert b{font-family:ui-monospace,Menlo,monospace;font-size:12px;color:#a8650f}
+  .alert .go{color:var(--green-d);font-size:11px;cursor:pointer;flex:0 0 auto}
+  .user{width:100%;display:flex;align-items:center;gap:8px;margin-top:7px;padding:5px;border:0;border-radius:6px;background:none;cursor:pointer;text-align:left}
+  .user:hover{background:#f2f7f4}
+  .avatar{width:26px;height:26px;flex:0 0 26px;border-radius:50%;display:grid;place-items:center;background:var(--green-l);color:var(--green-d);font-size:12px;font-weight:600;border:1px solid #cfe7dd}
+  .user .meta{display:flex;flex-direction:column;min-width:0}
+  .user .n{font-size:12.5px}
+  .user .r{font-size:10px;color:var(--muted);margin-top:1px}
+
+  .app.is-collapsed .label,.app.is-collapsed .badge,.app.is-collapsed .brand .t,.app.is-collapsed .brand .s,
+  .app.is-collapsed .org,.app.is-collapsed .search,.app.is-collapsed .sub,.app.is-collapsed .alert,
+  .app.is-collapsed .user .meta,.app.is-collapsed .group-head .idx,.app.is-collapsed .group-head .ln{display:none}
+  .app.is-collapsed .side{overflow:visible}
+  .app.is-collapsed .nav{overflow:visible;padding:4px 8px 10px}
+  .app.is-collapsed .brand{justify-content:center;padding:14px 0 9px}
+  .app.is-collapsed .row{justify-content:center;padding:0;height:44px}
+  .app.is-collapsed .row .ico{width:22px;height:22px;flex:0 0 22px}
+  .app.is-collapsed .row .icon{width:20px;height:20px}
+  .app.is-collapsed .group-head{justify-content:center;padding:8px 0 2px}
+  .app.is-collapsed .user{justify-content:center}
+  .app.is-collapsed .row:hover::after{content:attr(data-title);position:absolute;left:calc(100% + 10px);top:50%;transform:translateY(-50%);padding:5px 9px;border-radius:5px;white-space:nowrap;font-size:12px;font-weight:400;background:#22332e;color:#fff;z-index:30}
+
+  /* ============ 主区 ============ */
+  .main{min-width:0;background:#fbfdfc;display:flex;flex-direction:column}
+  .bar{display:flex;align-items:center;gap:11px;padding:11px 17px;background:#fff;border-bottom:1px solid var(--line);flex:0 0 auto}
+  .bar .tog{width:30px;height:30px;border-radius:6px;display:grid;place-items:center;cursor:pointer;border:1px solid var(--line);background:#fff;color:#7d9189}
+  .bar .tog:hover{border-color:var(--green);color:var(--green)}
+  .bar .crumb{font-size:12.5px;color:var(--muted)}
+  .bar .crumb b{color:var(--text);font-weight:500}
+  .bar .spacer{flex:1}
+  .chip{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 9px;border-radius:4px;font-size:11.5px;color:var(--green-d);background:var(--green-l);border:1px solid #cfe7dd}
+  .chip i{width:5px;height:5px;border-radius:50%;background:#28b483;font-style:normal}
+
+  .page{display:none;padding:14px 17px 20px}
+  .page.is-on{display:block}
+
+  .cards{display:grid;grid-template-columns:repeat(6,1fr);gap:9px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:11px 12px;position:relative;overflow:hidden}
+  .card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--green)}
+  .card.b::before{background:var(--blue)}.card.y::before{background:#e3a13c}.card.r::before{background:var(--red)}.card.v::before{background:var(--violet)}
+  .card .k{font-size:11.5px;color:var(--muted)}
+  .card .v{font-family:ui-monospace,Menlo,monospace;font-size:22px;font-weight:600;margin:4px 0 2px}
+  .card .m{font-size:10.5px;color:#93a49c}
+  .card .m em{font-style:normal;color:var(--green-d)}
+  .card .m em.warn{color:#b8650f}
+  .card .m em.bad{color:#b8392f}
+
+  .sec{margin-top:12px;background:#fff;border:1px solid var(--line);border-radius:8px}
+  .sec-h{display:flex;align-items:center;gap:8px;padding:10px 13px;border-bottom:1px solid var(--line)}
+  .sec-h h3{margin:0;font-size:13px;font-weight:600;display:flex;align-items:center;gap:7px}
+  .sec-h h3::before{content:"";width:3px;height:12px;border-radius:2px;background:var(--green)}
+  .sec-h .tip{font-size:11px;color:var(--muted)}
+  .sec-h .more{margin-left:auto;font-size:11.5px;color:var(--green-d);cursor:pointer}
+  .sec-b{padding:13px}
+
+  .grid2{display:grid;grid-template-columns:1.55fr 1fr;gap:12px;margin-top:12px}
+  .grid2b{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+
+  /* 流程 */
+  .pipe{display:flex;align-items:stretch;gap:0}
+  .pipe .st{flex:1;text-align:center;padding:9px 4px;border-radius:6px;background:#f7fbf9;border:1px solid #e8f1ec;position:relative}
+  .pipe .st .n{font-family:ui-monospace,Menlo,monospace;font-size:19px;font-weight:600;color:var(--green-d)}
+  .pipe .st .l{font-size:11px;color:var(--muted);margin-top:2px}
+  .pipe .st.warn{background:#fdf6ea;border-color:#f3e2c4}
+  .pipe .st.warn .n{color:#a8650f}
+  .pipe .ar{width:22px;display:grid;place-items:center;color:#c3d3cc;font-size:12px}
+
+  /* 趋势图 */
+  .chart{position:relative;height:170px}
+  .chart svg{width:100%;height:100%;display:block}
+  .legend{display:flex;gap:14px;font-size:11px;color:var(--muted);margin-left:auto}
+  .legend span{display:flex;align-items:center;gap:5px}
+  .legend i{width:8px;height:8px;border-radius:2px;font-style:normal}
+
+  /* 科室负载 */
+  .load{display:flex;flex-direction:column;gap:9px}
+  .load .it{display:flex;align-items:center;gap:8px;font-size:12px}
+  .load .nm{width:58px;color:var(--sub);flex:0 0 58px}
+  .load .tr{flex:1;height:7px;border-radius:4px;background:#eef4f1;overflow:hidden}
+  .load .tr i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#2fb98c,var(--green))}
+  .load .tr i.warn{background:linear-gradient(90deg,#eebe6a,#d99424)}
+  .load .tr i.full{background:linear-gradient(90deg,#e98b84,#c8453f)}
+  .load .num{width:46px;text-align:right;font-family:ui-monospace,Menlo,monospace;font-size:11.5px;color:#5f7c72;flex:0 0 46px}
+
+  /* 队列 */
+  .queue{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .queue .q{border:1px solid var(--line);border-radius:6px;padding:8px 9px;background:#fbfdfc}
+  .queue .q .nm{font-size:11.5px;color:var(--sub)}
+  .queue .q .n{font-family:ui-monospace,Menlo,monospace;font-size:17px;font-weight:600;color:var(--text);margin-top:2px}
+  .queue .q .n small{font-size:10px;color:var(--muted);font-weight:400;margin-left:3px}
+
+  /* 表格 */
+  .tbl .tr{display:grid;gap:8px;padding:9px 13px;font-size:12.5px;align-items:center}
+  .tbl .tr.th{background:#f6faf8;color:#6b8079;font-size:11.5px;border-bottom:1px solid var(--line)}
+  .tbl .tr:not(.th){border-bottom:1px solid #eef3f0;color:var(--sub)}
+  .tbl .tr:not(.th):last-child{border-bottom:0}
+  .tbl .tr:not(.th):hover{background:#fbfdfc}
+  .mono{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;color:#5f7c72}
+  .tg{display:inline-block;padding:1px 6px;border-radius:3px;font-size:10.5px;border:1px solid}
+  .tg.g{color:var(--green-d);background:#eef8f3;border-color:#cfe7dd}
+  .tg.y{color:#8a6520;background:#fdf6ea;border-color:#f3e2c4}
+  .tg.r{color:#9c2f2a;background:#fdeeed;border-color:#f6d3d1}
+  .tg.b{color:#1f5da8;background:#eef4fd;border-color:#d3e2f8}
+  .lnk{color:var(--green-d);font-size:11.5px;cursor:pointer}
+
+  /* ============ 我的工作台 ============ */
+  .hi{display:flex;align-items:center;gap:14px;background:linear-gradient(100deg,#f1faf6,#fbfdfc 60%);border:1px solid #dcece4;border-radius:8px;padding:14px 16px}
+  .hi .av{width:44px;height:44px;flex:0 0 44px;border-radius:50%;display:grid;place-items:center;background:var(--green);color:#fff;font-size:17px;font-weight:600;box-shadow:0 6px 14px -6px rgba(14,143,110,.8)}
+  .hi h2{margin:0;font-size:15px;font-weight:600}
+  .hi p{margin:4px 0 0;font-size:11.5px;color:var(--muted)}
+  .hi .tags{display:flex;gap:6px;margin-top:7px}
+  .hi .tags span{font-size:10.5px;padding:2px 7px;border-radius:3px;background:#fff;border:1px solid #d8e9e1;color:var(--green-d)}
+  .hi .sp{flex:1}
+  .hi .mini{display:flex;gap:18px}
+  .hi .mini .m{text-align:center}
+  .hi .mini .m b{display:block;font-family:ui-monospace,Menlo,monospace;font-size:19px;font-weight:600;color:var(--text)}
+  .hi .mini .m.g b{color:var(--green-d)}
+  .hi .mini .m.y b{color:#b8650f}
+  .hi .mini .m.r b{color:#b8392f}
+  .hi .mini .m span{font-size:10.5px;color:var(--muted)}
+
+  .quick{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+  .qi{display:flex;align-items:center;gap:9px;border:1px solid var(--line);border-radius:7px;padding:10px;background:#fff;cursor:pointer;transition:.15s;position:relative}
+  .qi:hover{border-color:#bfe0d3;box-shadow:0 8px 18px -14px rgba(14,143,110,.6);transform:translateY(-1px)}
+  .qi .ic{width:30px;height:30px;flex:0 0 30px;border-radius:6px;display:grid;place-items:center;background:var(--green-l);color:var(--green-d)}
+  .qi .tt{min-width:0}
+  .qi .tt b{display:block;font-size:12.5px;font-weight:500;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .qi .tt span{font-size:10.5px;color:var(--muted)}
+  .qi .pin{position:absolute;right:6px;top:5px;font-size:9.5px;color:#b9c9c2}
+
+  .rem{display:flex;flex-direction:column}
+  .rem .ri{display:flex;gap:9px;padding:10px 13px;border-bottom:1px solid #eef3f0;align-items:flex-start}
+  .rem .ri:last-child{border-bottom:0}
+  .rem .dotm{width:7px;height:7px;border-radius:50%;margin-top:5px;flex:0 0 7px;background:#c9d8d2}
+  .rem .dotm.r{background:var(--red)}.rem .dotm.y{background:#e0a13c}.rem .dotm.g{background:#2fb98c}
+  .rem .rb{flex:1;min-width:0}
+  .rem .rt{font-size:12.5px;color:var(--text)}
+  .rem .rt b{font-weight:600}
+  .rem .rm{font-size:10.5px;color:var(--muted);margin-top:3px}
+  .rem .go{font-size:11.5px;color:var(--green-d);cursor:pointer;white-space:nowrap;flex:0 0 auto}
+
+  /* 任务 tabs */
+  .tabsline{display:flex;gap:4px;padding:9px 13px 0;border-bottom:1px solid var(--line);background:#fbfdfc}
+  .tb{padding:6px 12px;font-size:12.5px;color:#6b8079;border:1px solid transparent;border-bottom:0;border-radius:5px 5px 0 0;background:none;cursor:pointer;font-family:inherit;position:relative;top:1px}
+  .tb.is-on{background:#fff;border-color:var(--line);color:var(--green-d);font-weight:600}
+  .tb .c{font-family:ui-monospace,Menlo,monospace;font-size:10px;background:#eef3f1;color:#6b8079;border-radius:8px;padding:0 5px;margin-left:4px}
+  .tb.is-on .c{background:#d5ebe2;color:var(--green-d)}
+  .tsk{display:none}
+  .tsk.is-on{display:block}
+
+  .empty{padding:26px;text-align:center;color:#a8b7b0;font-size:12px}
+
+  /* toast */
+  .toast{position:fixed;left:50%;bottom:34px;transform:translateX(-50%) translateY(10px);background:#22332e;color:#fff;font-size:12.5px;padding:9px 16px;border-radius:6px;opacity:0;pointer-events:none;transition:.22s;z-index:99}
+  .toast.is-on{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  @media (max-width:1180px){.cards{grid-template-columns:repeat(3,1fr)}.quick{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-cross" viewBox="0 0 24 24"><path d="M12 3.2v17.6M3.2 12h17.6"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 10.4 12 3.6l8 6.8V20a.9.9 0 0 1-.9.9H4.9A.9.9 0 0 1 4 20v-9.6Z"/><path d="M9.6 20.9v-6.4h4.8v6.4"/></symbol>
+  <symbol id="i-desk" viewBox="0 0 24 24"><rect x="3.2" y="4.4" width="17.6" height="12.4" rx="1.8"/><path d="M8.4 20.6h7.2M12 16.8v3.8"/><path d="M6.6 8.2h4.2M6.6 11.4h6.6"/></symbol>
+  <symbol id="i-msg" viewBox="0 0 24 24"><path d="M20 12.6c0 3.6-3.6 6.5-8 6.5-1 0-2-.14-2.9-.4L4 20.2l1.5-3.6C4.6 15.4 4 14.1 4 12.6c0-3.6 3.6-6.5 8-6.5s8 2.9 8 6.5Z"/></symbol>
+  <symbol id="i-reg" viewBox="0 0 24 24"><circle cx="9.5" cy="8.2" r="3.3"/><path d="M3.8 19.2c0-2.8 2.6-4.6 5.7-4.6 1.2 0 2.3.25 3.2.72"/><path d="M18 9.2v5.6M15.2 12h5.6"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9.2h17M8.6 9.2v10.3"/></symbol>
+  <symbol id="i-res" viewBox="0 0 24 24"><path d="M14 3.4v4.8h4.8"/><path d="M18.8 8.8V20a.9.9 0 0 1-.9.9H6.1a.9.9 0 0 1-.9-.9V4a.9.9 0 0 1 .9-.9H14l4.8 5.7Z"/><path d="M8.8 12.6h6.4M8.8 16.2h4.2"/></symbol>
+  <symbol id="i-chief" viewBox="0 0 24 24"><path d="M12 3.4 19 6v5.4c0 4.2-2.9 7.5-7 9-4.1-1.5-7-4.8-7-9V6l7-2.6Z"/><path d="M9 12l2.2 2.2 4-4.2"/></symbol>
+  <symbol id="i-rep" viewBox="0 0 24 24"><path d="M14 3.4v4.8h4.8"/><path d="M18.8 8.8V20a.9.9 0 0 1-.9.9H6.1a.9.9 0 0 1-.9-.9V4a.9.9 0 0 1 .9-.9H14l4.8 5.7Z"/></symbol>
+  <symbol id="i-pay" viewBox="0 0 24 24"><rect x="3.2" y="6.2" width="17.6" height="12.6" rx="2.2"/><path d="M3.2 10.4h17.6"/><circle cx="16.4" cy="14.6" r="1.15"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10.5M9.3 20V4.5M14.7 20v-6.6M20 20V8.2"/></symbol>
+  <symbol id="i-kb" viewBox="0 0 24 24"><path d="M4 5.6A2.6 2.6 0 0 1 6.6 3H20v15H6.6A2.6 2.6 0 0 0 4 20.6V5.6Z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20"/></symbol>
+  <symbol id="i-set" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.1"/><path d="M12 3v2.4M12 18.6V21M4.4 7.6l2 1.2M17.6 15.2l2 1.2M4.4 16.4l2-1.2M17.6 8.8l2-1.2"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6"/><path d="M15.3 15.3 20 20"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9.5 12 15.5 18 9.5"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4.2 21 19.5H3L12 4.2Z"/><path d="M12 9.6v4M12 16.4v.2"/></symbol>
+  <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4.6" width="18" height="14.8" rx="2.2"/><path d="M9.3 4.6v14.8"/></symbol>
+  <symbol id="i-org" viewBox="0 0 24 24"><path d="M4 20.5V6.4L12 3.5l8 2.9v14.1"/><path d="M9 20.5v-5.2h6v5.2M8.2 10.6h1.2M14.6 10.6h1.2"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4"/><path d="M12 7.6V12l3.2 2"/></symbol>
+</svg>
+
+<div class="wrap">
+  <div class="head">
+    <div>
+      <h1>体检系统 · <em>v6 首页控制台 + 我的工作台</em></h1>
+      <p>首页＝全院控制台（管理视角）· 原“控制台”改为“我的工作台”（操作员视角，常点功能 + 提醒 + 任务）</p>
+    </div>
+    <div class="spacer"></div>
+    <button id="toggleTop"><svg class="icon" style="width:14px;height:14px"><use href="#i-panel"/></svg>切换展开 / 收起</button>
+  </div>
+
+  <div class="frame">
+    <div class="app" id="app">
+      <!-- ============ 侧栏 ============ -->
+      <aside class="side">
+        <div class="brand">
+          <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><use href="#i-cross"/></svg></div>
+          <div><div class="t">体检健康管理系统</div><div class="s">HEALTH EXAM SYSTEM</div></div>
+        </div>
+        <div class="org">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><use href="#i-org"/></svg>
+          <b>总院区</b>
+          <svg class="cv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><use href="#i-chev"/></svg>
+        </div>
+        <div class="search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><use href="#i-search"/></svg>
+          <input id="q" placeholder="搜索功能菜单">
+        </div>
+
+        <nav class="nav">
+          <div class="group">
+            <button class="group-head"><span class="idx">一、</span>工作台<i class="ln"></i><svg viewBox="0 0 24 24"><use href="#i-chev"/></svg></button>
+            <div class="group-body">
+              <button class="row is-active" data-page="console" data-title="首页 · 控制台">
+                <span class="ico"><svg class="icon"><use href="#i-home"/></svg></span>
+                <span class="label">首页 · 控制台</span>
+              </button>
+              <button class="row" data-page="workbench" data-title="我的工作台">
+                <span class="ico"><svg class="icon"><use href="#i-desk"/></svg></span>
+                <span class="label">我的工作台</span><span class="badge">12</span>
+              </button>
+              <button class="row" data-page="msg" data-title="我的消息">
+                <span class="ico"><svg class="icon"><use href="#i-msg"/></svg></span>
+                <span class="label">我的消息</span><span class="badge alert">4</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="group">
+            <button class="group-head"><span class="idx">二、</span>体检业务<i class="ln"></i><svg viewBox="0 0 24 24"><use href="#i-chev"/></svg></button>
+            <div class="group-body">
+              <button class="row" data-page="biz" data-title="现场登记"><span class="ico"><svg class="icon"><use href="#i-reg"/></svg></span><span class="label">现场登记</span><span class="badge">8</span></button>
+              <button class="row" data-page="biz" data-title="体检列表"><span class="ico"><svg class="icon"><use href="#i-list"/></svg></span><span class="label">体检列表</span></button>
+              <button class="row" data-page="biz" data-title="科室录结果"><span class="ico"><svg class="icon"><use href="#i-res"/></svg></span><span class="label">科室录结果</span></button>
+              <button class="row" data-page="biz" data-title="总检管理" id="rowChief"><span class="ico"><svg class="icon"><use href="#i-chief"/></svg></span><span class="label">总检管理</span><span class="badge alert">3</span></button>
+              <div class="sub" id="subChief">
+                <button data-page="biz"><i></i>预总检</button>
+                <button data-page="biz"><i></i>总审</button>
+                <button data-page="biz"><i></i>积案处理</button>
+              </div>
+              <button class="row" data-page="biz" data-title="报告管理"><span class="ico"><svg class="icon"><use href="#i-rep"/></svg></span><span class="label">报告管理</span></button>
+              <button class="row" data-page="biz" data-title="结算与折扣"><span class="ico"><svg class="icon"><use href="#i-pay"/></svg></span><span class="label">结算与折扣</span></button>
+              <button class="row" data-page="biz" data-title="统计报表"><span class="ico"><svg class="icon"><use href="#i-chart"/></svg></span><span class="label">统计报表</span></button>
+            </div>
+          </div>
+
+          <div class="group">
+            <button class="group-head"><span class="idx">三、</span>知识库<i class="ln"></i><svg viewBox="0 0 24 24"><use href="#i-chev"/></svg></button>
+            <div class="group-body">
+              <button class="row" data-page="biz" data-title="知识库维护"><span class="ico"><svg class="icon"><use href="#i-kb"/></svg></span><span class="label">知识库维护</span></button>
+            </div>
+          </div>
+
+          <div class="group">
+            <button class="group-head"><span class="idx">四、</span>系统<i class="ln"></i><svg viewBox="0 0 24 24"><use href="#i-chev"/></svg></button>
+            <div class="group-body">
+              <button class="row" data-page="biz" data-title="系统设置"><span class="ico"><svg class="icon"><use href="#i-set"/></svg></span><span class="label">系统设置</span></button>
+            </div>
+          </div>
+        </nav>
+
+        <div class="foot">
+          <div class="alert">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-warn"/></svg>
+            <span class="txt">待处理 <b>12</b> 项 · <b>3</b> 项超时</span>
+            <span class="go">去处理</span>
+          </div>
+          <button class="user">
+            <span class="avatar">a</span>
+            <span class="meta"><span class="n">admin</span><span class="r">总院区 · 总检医师</span></span>
+          </button>
+        </div>
+      </aside>
+
+      <!-- ============ 主区 ============ -->
+      <main class="main">
+        <div class="bar">
+          <div class="tog" id="toggleBar"><svg class="icon" style="width:15px;height:15px"><use href="#i-panel"/></svg></div>
+          <div class="crumb">首页 / <b id="crumbNow">控制台</b></div>
+          <div class="spacer"></div>
+          <span class="chip"><i></i>系统运行正常</span>
+        </div>
+
+        <!-- ================= 页面 1：首页 · 控制台 ================= -->
+        <section class="page is-on" id="page-console">
+          <div class="cards">
+            <div class="card"><div class="k">今日登记</div><div class="v">128</div><div class="m">较昨日 <em>+12%</em></div></div>
+            <div class="card b"><div class="k">今日到检</div><div class="v">112</div><div class="m">到检率 <em>87.5%</em></div></div>
+            <div class="card v"><div class="k">当前在检</div><div class="v">18</div><div class="m">总院 12 / 东院 6</div></div>
+            <div class="card y"><div class="k">待总检</div><div class="v">12</div><div class="m">超 24h <em class="warn">3 份</em></div></div>
+            <div class="card"><div class="k">报告已出</div><div class="v">34</div><div class="m">待打印 6 份</div></div>
+            <div class="card r"><div class="k">AB 级阳性</div><div class="v">5</div><div class="m">A 级 <em class="bad">2 例</em> 待处理</div></div>
+          </div>
+
+          <div class="sec">
+            <div class="sec-h"><h3>今日检查流程</h3><span class="tip">已登记 → 报告已出 全链路人数</span><span class="more">查看明细 ›</span></div>
+            <div class="sec-b">
+              <div class="pipe">
+                <div class="st"><div class="n">128</div><div class="l">已登记</div></div><div class="ar">›</div>
+                <div class="st"><div class="n">112</div><div class="l">已到检</div></div><div class="ar">›</div>
+                <div class="st"><div class="n">18</div><div class="l">在检中</div></div><div class="ar">›</div>
+                <div class="st warn"><div class="n">12</div><div class="l">待总检</div></div><div class="ar">›</div>
+                <div class="st"><div class="n">34</div><div class="l">报告已出</div></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid2">
+            <div class="sec" style="margin-top:0">
+              <div class="sec-h">
+                <h3>近 7 日登记 / 到检趋势</h3>
+                <div class="legend">
+                  <span><i style="background:#0e8f6e"></i>登记</span>
+                  <span><i style="background:#2c7be5"></i>到检</span>
+                </div>
+              </div>
+              <div class="sec-b">
+                <div class="chart">
+                  <svg viewBox="0 0 620 170" preserveAspectRatio="none">
+                    <defs>
+                      <linearGradient id="ga" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#0e8f6e" stop-opacity=".22"/><stop offset="1" stop-color="#0e8f6e" stop-opacity="0"/>
+                      </linearGradient>
+                    </defs>
+                    <g stroke="#eef3f0" stroke-width="1">
+                      <line x1="0" y1="20" x2="620" y2="20"/><line x1="0" y1="60" x2="620" y2="60"/>
+                      <line x1="0" y1="100" x2="620" y2="100"/><line x1="0" y1="140" x2="620" y2="140"/>
+                    </g>
+                    <path d="M20,120 L116,96 L212,104 L308,72 L404,84 L500,52 L596,40 L596,150 L20,150 Z" fill="url(#ga)"/>
+                    <polyline points="20,120 116,96 212,104 308,72 404,84 500,52 596,40" fill="none" stroke="#0e8f6e" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+                    <polyline points="20,132 116,112 212,118 308,92 404,100 500,70 596,58" fill="none" stroke="#2c7be5" stroke-width="2.2" stroke-dasharray="1 0" stroke-linejoin="round" stroke-linecap="round"/>
+                    <g fill="#0e8f6e">
+                      <circle cx="20" cy="120" r="3"/><circle cx="116" cy="96" r="3"/><circle cx="212" cy="104" r="3"/>
+                      <circle cx="308" cy="72" r="3"/><circle cx="404" cy="84" r="3"/><circle cx="500" cy="52" r="3"/><circle cx="596" cy="40" r="3"/>
+                    </g>
+                    <g fill="#8fa39b" font-size="10" font-family="ui-monospace,Menlo,monospace">
+                      <text x="14" y="166">12/14</text><text x="110" y="166">12/15</text><text x="206" y="166">12/16</text>
+                      <text x="302" y="166">12/17</text><text x="398" y="166">12/18</text><text x="494" y="166">12/19</text><text x="584" y="166">今日</text>
+                    </g>
+                  </svg>
+                </div>
+              </div>
+            </div>
+
+            <div class="sec" style="margin-top:0">
+              <div class="sec-h"><h3>科室负载</h3><span class="tip">在检 / 容量</span></div>
+              <div class="sec-b">
+                <div class="load">
+                  <div class="it"><span class="nm">超声</span><span class="tr"><i class="full" style="width:92%"></i></span><span class="num">18/20</span></div>
+                  <div class="it"><span class="nm">放射</span><span class="tr"><i class="warn" style="width:74%"></i></span><span class="num">22/30</span></div>
+                  <div class="it"><span class="nm">检验</span><span class="tr"><i style="width:58%"></i></span><span class="num">29/50</span></div>
+                  <div class="it"><span class="nm">心电</span><span class="tr"><i class="warn" style="width:70%"></i></span><span class="num">14/20</span></div>
+                  <div class="it"><span class="nm">一般检查</span><span class="tr"><i style="width:40%"></i></span><span class="num">12/30</span></div>
+                  <div class="it"><span class="nm">五官</span><span class="tr"><i style="width:30%"></i></span><span class="num">6/20</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid2b">
+            <div class="sec" style="margin-top:0">
+              <div class="sec-h"><h3>异常与风险</h3><span class="tip">需主任 / 总检确认</span><span class="more">全部 ›</span></div>
+              <div class="tbl">
+                <div class="tr th" style="grid-template-columns:1.1fr 1.2fr .8fr .6fr"><span>受检人</span><span>异常项</span><span>分级</span><span>操作</span></div>
+                <div class="tr" style="grid-template-columns:1.1fr 1.2fr .8fr .6fr"><span>王五</span><span>肌钙蛋白 ↑</span><span><i class="tg r">A 级</i></span><span class="lnk">处理</span></div>
+                <div class="tr" style="grid-template-columns:1.1fr 1.2fr .8fr .6fr"><span>刘建国</span><span>空腹血糖 11.2</span><span><i class="tg r">A 级</i></span><span class="lnk">处理</span></div>
+                <div class="tr" style="grid-template-columns:1.1fr 1.2fr .8fr .6fr"><span>陈芳</span><span>甲状腺结节 TI-RADS 4</span><span><i class="tg y">B 级</i></span><span class="lnk">查看</span></div>
+                <div class="tr" style="grid-template-columns:1.1fr 1.2fr .8fr .6fr"><span>—</span><span>2 份报告超 24h 未总审</span><span><i class="tg y">积案</i></span><span class="lnk">催办</span></div>
+              </div>
+            </div>
+
+            <div class="sec" style="margin-top:0">
+              <div class="sec-h"><h3>现场队列</h3><span class="tip">各科室候检人数</span></div>
+              <div class="sec-b">
+                <div class="queue">
+                  <div class="q"><div class="nm">超声</div><div class="n">7<small>人候检</small></div></div>
+                  <div class="q"><div class="nm">放射</div><div class="n">4<small>人候检</small></div></div>
+                  <div class="q"><div class="nm">检验</div><div class="n">2<small>人候检</small></div></div>
+                  <div class="q"><div class="nm">心电</div><div class="n">3<small>人候检</small></div></div>
+                  <div class="q"><div class="nm">五官</div><div class="n">0<small>空闲</small></div></div>
+                  <div class="q"><div class="nm">一般检查</div><div class="n">1<small>人候检</small></div></div>
+                </div>
+                <div style="margin-top:11px;padding:9px 10px;border:1px dashed #d8e9e1;border-radius:6px;background:#fbfdfc;font-size:11.5px;color:#6b8079">
+                  <b style="color:#0a6b54">建议：</b>超声队列已达 7 人，可临时开放 2 号诊室分流；五官空闲可引导导检单。
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= 页面 2：我的工作台 ================= -->
+        <section class="page" id="page-workbench">
+          <div class="hi">
+            <div class="av">a</div>
+            <div>
+              <h2>上午好，admin</h2>
+              <p>2026-12-20 星期日 · 总院区 · 总检医师</p>
+              <div class="tags"><span>总检权限</span><span>报告审核</span><span>阳性处理</span><span>随访派单</span></div>
+            </div>
+            <div class="sp"></div>
+            <div class="mini">
+              <div class="m g"><b>26</b><span>今日已处理</span></div>
+              <div class="m y"><b>12</b><span>待完成</span></div>
+              <div class="m r"><b>3</b><span>已超时</span></div>
+            </div>
+          </div>
+
+          <div class="sec">
+            <div class="sec-h"><h3>我的常用功能</h3><span class="tip">按你的点击次数自动排序，可拖动调整</span><span class="more">管理常用 ›</span></div>
+            <div class="sec-b">
+              <div class="quick">
+                <div class="qi"><span class="pin">⋮⋮</span><span class="ic"><svg class="icon"><use href="#i-chief"/></svg></span><span class="tt"><b>预总检</b><span>点击 22 次</span></span></div>
+                <div class="qi"><span class="pin">⋮⋮</span><span class="ic"><svg class="icon"><use href="#i-res"/></svg></span><span class="tt"><b>科室录结果</b><span>点击 18 次</span></span></div>
+                <div class="qi"><span class="pin">⋮⋮</span><span class="ic"><svg class="icon"><use href="#i-list"/></svg></span><span class="tt"><b>体检列表</b><span>点击 15 次</span></span></div>
+                <div class="qi"><span class="pin">⋮⋮</span><span class="ic"><svg class="icon"><use href="#i-rep"/></svg></span><span class="tt"><b>报告管理</b><span>点击 12 次</span></span></div>
+                <div class="qi"><span class="pin">⋮⋮</span><span class="ic"><svg class="icon"><use href="#i-reg"/></svg></span><span class="tt"><b>现场登记</b><span>点击 9 次</span></span></div>
+                <div class="qi"><span class="pin">⋮⋮</span><span class="ic"><svg class="icon"><use href="#i-kb"/></svg></span><span class="tt"><b>知识库维护</b><span>点击 7 次</span></span></div>
+                <div class="qi"><span class="pin">⋮⋮</span><span class="ic"><svg class="icon"><use href="#i-chart"/></svg></span><span class="tt"><b>统计报表</b><span>点击 5 次</span></span></div>
+                <div class="qi"><span class="pin">⋮⋮</span><span class="ic"><svg class="icon"><use href="#i-pay"/></svg></span><span class="tt"><b>结算与折扣</b><span>点击 3 次</span></span></div>
+              </div>
+              <div style="margin-top:10px;font-size:11px;color:#8fa39b">此区只放<b style="color:#0a6b54">你有权限的界面</b>，无权限模块不出现也不可收藏。</div>
+            </div>
+          </div>
+
+          <div class="grid2">
+            <div class="sec" style="margin-top:0">
+              <div class="sec-h"><h3>我的提醒</h3><span class="tip">4 条未读</span><span class="more">全部已读</span></div>
+              <div class="rem">
+                <div class="ri">
+                  <span class="dotm r"></span>
+                  <div class="rb"><div class="rt"><b>A 级危急：</b>王五 · 肌钙蛋白异常</div><div class="rm">今日 09:32 · 需 30 分钟内电话通知本人</div></div>
+                  <span class="go">去处理</span>
+                </div>
+                <div class="ri">
+                  <span class="dotm y"></span>
+                  <div class="rb"><div class="rt"><b>报告超时：</b>2 份报告超 24 小时未总审</div><div class="rm">昨日 17:40 · 积案将影响出报告时效考核</div></div>
+                  <span class="go">去处理</span>
+                </div>
+                <div class="ri">
+                  <span class="dotm y"></span>
+                  <div class="rb"><div class="rt"><b>随访逾期：</b>王五 · 糖尿病随访工单</div><div class="rm">今日 07:40 · 已逾期 1 天</div></div>
+                  <span class="go">去处理</span>
+                </div>
+                <div class="ri">
+                  <span class="dotm g"></span>
+                  <div class="rb"><div class="rt"><b>系统通知：</b>今日 14:00 超声设备维护</div><div class="rm">今日 08:00 · 影响 12 人预约，需改约</div></div>
+                  <span class="go">查看</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="sec" style="margin-top:0">
+              <div class="sec-h"><h3>我的工作任务</h3><span class="tip">按截止时间排序</span></div>
+              <div class="tabsline">
+                <button class="tb is-on" data-task="todo">待完成<span class="c">12</span></button>
+                <button class="tb" data-task="done">已完成<span class="c">26</span></button>
+              </div>
+
+              <div class="tsk is-on" id="task-todo">
+                <div class="tbl">
+                  <div class="tr th" style="grid-template-columns:1.5fr .9fr .7fr .5fr"><span>任务</span><span>截止</span><span>状态</span><span></span></div>
+                  <div class="tr" style="grid-template-columns:1.5fr .9fr .7fr .5fr"><span>预总检 · 王五</span><span class="mono">10:30</span><span><i class="tg r">超时</i></span><span class="lnk">开单</span></div>
+                  <div class="tr" style="grid-template-columns:1.5fr .9fr .7fr .5fr"><span>总审 · 李静等 6 人</span><span class="mono">11:00</span><span><i class="tg y">进行中</i></span><span class="lnk">开单</span></div>
+                  <div class="tr" style="grid-template-columns:1.5fr .9fr .7fr .5fr"><span>阳性处理 · 刘建国</span><span class="mono">11:30</span><span><i class="tg y">待处理</i></span><span class="lnk">开单</span></div>
+                  <div class="tr" style="grid-template-columns:1.5fr .9fr .7fr .5fr"><span>报告打印 · 赵敏</span><span class="mono">14:00</span><span><i class="tg b">待开始</i></span><span class="lnk">开单</span></div>
+                  <div class="tr" style="grid-template-columns:1.5fr .9fr .7fr .5fr"><span>随访派单 · 慢病 8 人</span><span class="mono">16:00</span><span><i class="tg b">待开始</i></span><span class="lnk">开单</span></div>
+                </div>
+              </div>
+
+              <div class="tsk" id="task-done">
+                <div class="tbl">
+                  <div class="tr th" style="grid-template-columns:1.5fr .9fr .7fr"><span>任务</span><span>完成时间</span><span>结果</span></div>
+                  <div class="tr" style="grid-template-columns:1.5fr .9fr .7fr"><span>预总检 · 陈芳</span><span class="mono">09:12</span><span><i class="tg g">已通过</i></span></div>
+                  <div class="tr" style="grid-template-columns:1.5fr .9fr .7fr"><span>总审 · 张伟</span><span class="mono">08:56</span><span><i class="tg g">已通过</i></span></div>
+                  <div class="tr" style="grid-template-columns:1.5fr .9fr .7fr"><span>阳性处理 · 孙丽</span><span class="mono">08:40</span><span><i class="tg g">已电话告知</i></span></div>
+                  <div class="tr" style="grid-template-columns:1.5fr .9fr .7fr"><span>报告打印 · 团体 12 份</span><span class="mono">08:21</span><span><i class="tg g">已交付</i></span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast">原型仅演示「首页控制台」与「我的工作台」，其余模块保持原系统</div>
+
+<script>
+(function () {
+  var app = document.getElementById('app');
+  var crumb = document.getElementById('crumbNow');
+  var titles = { console: '控制台', workbench: '我的工作台', msg: '我的消息', biz: '业务模块' };
+
+  function go(page) {
+    document.querySelectorAll('.page').forEach(function (p) { p.classList.remove('is-on'); });
+    var el = document.getElementById('page-' + page);
+    if (el) { el.classList.add('is-on'); crumb.textContent = titles[page] || '控制台'; }
+    else { document.getElementById('page-console').classList.add('is-on'); crumb.textContent = '控制台'; }
+  }
+
+  document.querySelectorAll('.row').forEach(function (r) {
+    r.addEventListener('click', function () {
+      document.querySelectorAll('.row').forEach(function (x) { x.classList.remove('is-active'); });
+      r.classList.add('is-active');
+      var page = r.dataset.page;
+      if (page === 'biz' || page === 'msg') {
+        document.getElementById('toast').classList.add('is-on');
+        setTimeout(function () { document.getElementById('toast').classList.remove('is-on'); }, 2200);
+        return;
+      }
+      go(page);
+      if (r.id === 'rowChief') { document.getElementById('subChief').classList.toggle('is-open'); }
+    });
+  });
+
+  document.querySelectorAll('.sub button').forEach(function (b) {
+    b.addEventListener('click', function (e) { e.stopPropagation(); });
+  });
+
+  document.querySelectorAll('.group-head').forEach(function (h) {
+    h.addEventListener('click', function () { h.parentNode.classList.toggle('is-closed'); });
+  });
+
+  // 任务 tabs
+  document.querySelectorAll('.tb').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('.tb').forEach(function (x) { x.classList.remove('is-on'); });
+      b.classList.add('is-on');
+      document.querySelectorAll('.tsk').forEach(function (x) { x.classList.remove('is-on'); });
+      document.getElementById('task-' + b.dataset.task).classList.add('is-on');
+    });
+  });
+
+  function toggle() { app.classList.toggle('is-collapsed'); }
+  document.getElementById('toggleTop').onclick = toggle;
+  document.getElementById('toggleBar').onclick = toggle;
+  document.addEventListener('keydown', function (e) {
+    if ((e.metaKey || e.ctrlKey) && (e.key || '').toLowerCase() === 'b') { e.preventDefault(); toggle(); }
+  });
+
+  // 支持 #workbench 直达我的工作台
+  if ((location.hash || '').replace('#', '') === 'workbench') {
+    document.querySelectorAll('.row').forEach(function (x) { x.classList.remove('is-active'); });
+    var wb = document.querySelector('.row[data-page="workbench"]');
+    wb.classList.add('is-active');
+    go('workbench');
+  }
+})();
+</script>
+</body>
+</html>

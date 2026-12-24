@@ -1,0 +1,1973 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>总检三角色工作台 · 综合设计</title>
+<style>
+:root{
+  --bg:#edf2f4;--panel:#fff;--line:#e4eaee;--line2:#ccd9df;
+  --ink:#0f2733;--sub:#45606c;--mut:#7a909b;
+  --navy:#173d53;--navy2:#0b2231;--navy-l:#e8f1f5;--sel:#e9f2f6;
+  --ok:#0f7a5a;--ok-l:#e7f3ee;--ok-b:#cfe6dc;
+  --warn:#a05f00;--warn-l:#fdf4e4;--warn-b:#efdbb8;
+  --bad:#a9332a;--bad-l:#fbebea;--bad-b:#f3d2cf;
+  --ai:#5546ad;--ai-l:#efedfa;--ai-b:#ddd7f7;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --r:10px;--shadow:0 1px 2px rgba(12,34,48,.04),0 10px 26px -24px rgba(12,34,48,.45);
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"PingFang SC","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:13px;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font-family:inherit}
+.kpi .v,.mono,.pill,.prog .n,table.t td.pid,.hv,.dstat b,.dxlist td:first-child{font-variant-numeric:tabular-nums}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-thumb{background:#c8d5dc;border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:#aebfc9}
+
+/* ---------- 顶栏 ---------- */
+.bar{height:52px;background:var(--navy2);display:flex;align-items:center;gap:10px;padding:0 14px;position:sticky;top:0;z-index:50;box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 3px 12px -8px rgba(4,16,24,.9)}
+.logo{display:flex;align-items:center;gap:9px;padding-right:16px;border-right:1px solid rgba(255,255,255,.08);flex:0 0 auto}
+.logo .mk{width:26px;height:26px;border-radius:7px;background:linear-gradient(155deg,#215f7d,#123c53);display:grid;place-items:center;color:#93d3ea;flex:0 0 26px;box-shadow:0 1px 0 rgba(255,255,255,.12) inset}
+.logo b{display:block;font-size:12.5px;color:#f1f7fa;letter-spacing:.3px;white-space:nowrap;font-weight:600}
+.logo span{display:block;font-size:8px;letter-spacing:1.5px;color:#6e8e9e;margin-top:2px;white-space:nowrap}
+.nav{display:flex;gap:2px;flex:1 1 auto;min-width:0;overflow:hidden}
+.nav button{height:27px;padding:0 10px;border:0;border-radius:6px;background:none;color:#9db7c4;font-size:12px;cursor:pointer;white-space:nowrap;display:flex;align-items:center;gap:5px;flex:0 0 auto;transition:.13s}
+.nav button:hover{background:rgba(255,255,255,.07);color:#e6f2f7}
+.nav button.on{background:rgba(120,196,224,.14);color:#bfeaf9;box-shadow:inset 0 0 0 1px rgba(120,196,224,.24);font-weight:600}
+.nav .n{font-family:var(--mono);font-size:9.5px;padding:1px 4px;border-radius:8px;background:rgba(255,255,255,.1)}
+.nav button.on .n{background:rgba(191,234,249,.16)}
+.grow{flex:1}
+.roles{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+.roles .lbl{font-size:10px;color:#6b8a9a;letter-spacing:.8px;white-space:nowrap}
+.rset{display:flex;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:7px;padding:2px;flex:0 0 auto}
+.rset button{height:23px;padding:0 11px;border:0;border-radius:5px;background:none;color:#a9c3cf;font-size:11px;cursor:pointer;white-space:nowrap;transition:.13s}
+.rset button.on{background:#e9f4f9;color:#0c2331;font-weight:600;box-shadow:0 1px 3px rgba(3,15,22,.35)}
+.me{display:flex;align-items:center;gap:8px;padding-left:13px;border-left:1px solid rgba(255,255,255,.08);flex:0 0 auto;white-space:nowrap;max-width:168px;overflow:hidden}
+.me .av{width:24px;height:24px;border-radius:50%;background:#1c4a60;color:#a3dcef;display:grid;place-items:center;font-size:10.5px;border:1px solid #2c6479;flex:0 0 24px}
+.meT span{display:block;font-size:11.5px;color:#d6e6ee;line-height:1.1}
+.meT em{font-style:normal;display:block;font-size:9.5px;color:#7c9cab;margin-top:2px;letter-spacing:.2px}
+
+/* ---------- 页头 ---------- */
+.head{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:15px 20px 0;box-shadow:var(--shadow)}
+.head .r1{display:flex;align-items:flex-start;gap:18px}
+.head h1{margin:0;font-size:20px;font-weight:600;letter-spacing:-.2px;display:flex;align-items:center;gap:9px}
+.hbadge{font-size:10.5px;font-weight:600;padding:2px 7px;border-radius:4px;background:var(--navy-l);color:var(--navy);letter-spacing:.2px}
+.hbadge.g{background:var(--ok-l);color:var(--ok);border:1px solid var(--ok-b)}
+.hbadge.a{background:var(--warn-l);color:var(--warn);border:1px solid var(--warn-b)}
+.head .dsc{margin-top:6px;font-size:12px;color:var(--mut);line-height:1.7;max-width:740px}
+.head .acts{margin-left:auto;display:flex;gap:7px;align-items:center;flex-wrap:nowrap;justify-content:flex-end;flex:0 0 auto}
+.range{display:flex;align-items:center;gap:5px;height:30px;padding:0 10px;border:1px solid var(--line2);border-radius:16px;background:#fbfdfe}
+.range svg{color:var(--mut);flex:0 0 auto}
+.range input{border:0;outline:none;background:none;font-family:var(--mono);font-size:11.5px;color:var(--ink);width:74px;text-align:center;padding:0}
+.range .to{color:#b9c8cf;font-size:10px}
+.kpis{display:flex;margin:15px 0 0;border-top:1px solid var(--line);flex-wrap:nowrap}
+.kpi{flex:1 1 0;padding:11px 14px 12px;border-right:1px solid var(--line);min-width:0}
+.kpi:first-child{padding-left:0}
+.kpi:last-child{border-right:0}
+.kpi .k{font-size:11px;color:var(--mut);display:flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi .k i{width:5px;height:5px;border-radius:50%;flex:0 0 5px}
+.kpi .v{font-size:22px;font-weight:600;font-family:var(--mono);letter-spacing:-.8px;margin-top:3px;line-height:1.1;white-space:nowrap}
+.kpi .v small{font-size:11px;font-family:inherit;font-weight:400;color:var(--mut);margin-left:3px;letter-spacing:0}
+.kpi .s{font-size:10px;color:var(--mut);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi .t{height:2px;border-radius:1px;background:#e5edf1;margin-top:9px;overflow:hidden}
+.kpi .t i{display:block;height:100%;border-radius:1px}
+.kpi.alert .v{color:var(--bad)}
+.kpi.warn .v{color:var(--warn)}
+
+/* ---------- 控件 ---------- */
+.btn{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 12px;border-radius:6px;border:1px solid var(--line2);background:#fff;color:var(--sub);font-size:12.5px;cursor:pointer;white-space:nowrap;transition:.13s}
+.btn:hover{border-color:#aebfc8;color:var(--ink)}
+.btn.pri{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:500}
+.btn.pri:hover{background:#0f2c3e}
+.btn.ok{background:var(--ok);border-color:var(--ok);color:#fff;font-weight:500}
+.btn.ok:hover{background:#0b6249}
+.btn.dan{background:#fff;border-color:var(--bad-b);color:var(--bad)}
+.btn.dan:hover{background:var(--bad-l)}
+.btn.soft{background:var(--navy-l);border-color:#cfdde5;color:var(--navy)}
+.btn.mini{height:25px;padding:0 9px;font-size:11.5px;border-radius:5px}
+.btn.gh{background:none;border-color:transparent;color:var(--mut);padding:0 7px}
+.btn.gh:hover{color:var(--navy);background:var(--navy-l)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:6px;overflow:hidden;background:#fff}
+.seg button{height:28px;padding:0 11px;border:0;border-left:1px solid var(--line);background:none;font-size:11.5px;color:var(--sub);cursor:pointer;display:flex;align-items:center;gap:5px}
+.seg button:first-child{border-left:0}
+.seg button.on{background:var(--navy-l);color:var(--navy);font-weight:600}
+.seg button .c{font-family:var(--mono);font-size:10px;color:var(--mut)}
+.seg button.on .c{color:var(--navy)}
+.autobar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 13px 0;border-bottom:1px solid var(--line);background:#fbfdfe}
+.autobar .seg button{height:26px;font-size:11px;padding:0 9px}
+.autonote{flex:1 0 100%;display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:0 0 9px;font-size:10.5px;color:var(--mut)}
+.rc{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 8px;border-radius:11px;border:1px solid var(--line2);background:#fff;color:var(--sub);white-space:nowrap}
+.rc::before{content:"✓";font-size:9px;color:var(--ok);font-weight:700}
+.rcres{margin-left:2px;color:var(--mut)}
+.field{display:flex;align-items:center;gap:6px;height:30px;padding:0 9px;border:1px solid var(--line2);border-radius:6px;background:#fff;font-size:12px;color:var(--mut)}
+.field input{border:0;outline:none;background:none;font-size:12px;color:var(--ink);width:150px}
+.tag{display:inline-flex;align-items:center;gap:3px;height:18px;padding:0 5px;border-radius:3px;font-size:10.5px;background:#f0f3f5;color:#6b7f89;border:1px solid #e3eaee;white-space:nowrap}
+.tag.g{background:var(--ok-l);color:var(--ok);border-color:var(--ok-b)}
+.tag.a{background:var(--warn-l);color:var(--warn);border-color:var(--warn-b)}
+.tag.r{background:var(--bad-l);color:var(--bad);border-color:var(--bad-b)}
+.tag.v{background:var(--ai-l);color:var(--ai);border-color:var(--ai-b)}
+.tag.b{background:var(--navy-l);color:var(--navy);border-color:#cfdde5}
+.mono{font-family:var(--mono);font-size:11.5px;color:var(--sub)}
+.note{font-size:11.5px;color:var(--mut);line-height:1.65}
+
+/* ---------- 待写报告卡片按钮 + 人员抽屉（表格 + 可检索列头） ---------- */
+.kpi.act{cursor:pointer;position:relative;border-radius:8px;background:#fbfdfe;box-shadow:inset 0 0 0 1px #dfe9ee;transition:background .13s,box-shadow .13s}
+.kpi.act:hover{background:#f2f9fc;box-shadow:inset 0 0 0 1px #bcd3de,0 2px 10px -6px rgba(12,42,58,.5)}
+.kpi.act:active{background:#e9f4f9}
+.kpi.act .k .kgo{margin-left:auto;font-size:9.5px;letter-spacing:.2px;color:#9db2bd;opacity:1;transition:opacity .13s,color .13s;white-space:nowrap}
+.kpi.act:hover .k .kgo{color:var(--navy)}
+.pdscrim{position:fixed;inset:0;background:rgba(7,21,29,.26);z-index:118}
+.pdrawer{position:fixed;right:0;top:52px;bottom:0;width:min(560px,94vw);background:#fff;z-index:119;display:flex;flex-direction:column;border-left:1px solid var(--line);box-shadow:-30px 0 70px -46px rgba(6,20,28,.7)}
+.pdh{display:flex;align-items:center;gap:9px;padding:11px 15px;background:var(--navy);color:#a9c2ce;font-size:11.5px;flex:0 0 auto}
+.pdh b{color:#fff;font-size:13px;letter-spacing:.3px}
+.pdh .mono{color:#8aa8b6;font-size:11px}
+.pdh .sp2{margin-left:auto;display:flex;align-items:center;gap:8px}
+.pdh .hint{font-size:10.5px;color:#8aa8b6}
+.pdh .btn{background:rgba(255,255,255,.13);border-color:rgba(255,255,255,.2);color:#e9f1f5;height:22px;padding:0 8px}
+.pdh .btn:hover{background:rgba(255,255,255,.26);color:#fff}
+.ptwrap{flex:1;min-height:0;overflow:auto}
+table.pt{width:100%;border-collapse:collapse;table-layout:fixed}
+table.pt thead th{position:sticky;top:0;z-index:2;background:#f5f9fa;border-bottom:1px solid var(--line);padding:0;text-align:left;font-weight:500;font-size:10.5px;color:#7c929d;letter-spacing:.3px;height:38px;white-space:nowrap}
+table.pt thead th .th{padding:0 12px;display:flex;align-items:center;gap:5px;height:38px}
+table.pt thead th.r .th{justify-content:flex-end}
+table.pt thead th.q{border-right:1px solid var(--line)}
+table.pt thead th.q .fld{display:flex;align-items:center;gap:5px;padding:0 10px;height:38px;color:#8ba3af}
+table.pt thead th.q input{flex:1;min-width:0;border:0;outline:0;background:transparent;font-size:11.5px;color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:.2px}
+table.pt thead th.q input::placeholder{color:#a6bbc5;font-size:11px}
+table.pt tbody td{border-bottom:1px solid #f0f4f6;padding:9px 12px;vertical-align:middle;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+table.pt tbody tr{cursor:pointer}
+table.pt tbody tr:hover{background:#f7fbfc}
+table.pt tbody tr.on{background:var(--sel)}
+table.pt tbody tr.on td:first-child{box-shadow:inset 3px 0 0 var(--navy)}
+table.pt tbody tr.off{cursor:default;opacity:.55}
+table.pt tbody tr.off:hover{background:none}
+table.pt td.idc{font-family:var(--mono);font-size:11.5px;color:var(--navy);letter-spacing:.3px}
+table.pt td .nm{font-weight:600;color:var(--ink);font-size:12.5px;display:block;overflow:hidden;text-overflow:ellipsis}
+table.pt td .sm{display:block;font-size:10.5px;color:var(--mut);margin-top:2px;overflow:hidden;text-overflow:ellipsis}
+table.pt td.r{text-align:right}
+table.pt .pos{display:inline-block;min-width:20px;text-align:center;padding:1px 5px;border-radius:4px;font-family:var(--mono);font-size:10.5px;font-weight:600;background:var(--warn-l);color:var(--warn);border:1px solid var(--warn-b)}
+table.pt .aic{display:inline-block;min-width:20px;text-align:center;padding:1px 5px;border-radius:4px;font-family:var(--mono);font-size:10.5px;font-weight:600;background:var(--ai-l);color:var(--ai);border:1px solid var(--ai-b);margin-left:4px}
+table.pt .zero{color:#b6c6cf}
+
+/* 列头可点击检索 */
+table.pt thead th[data-plcol]{cursor:pointer;user-select:none;transition:background .12s,color .12s}
+table.pt thead th[data-plcol]:hover{background:#eaf3f7;color:var(--navy)}
+table.pt thead th[data-plcol]:hover .th i{color:var(--navy)}
+table.pt thead th.on{background:#e6f1f6;color:var(--navy)}
+table.pt thead th.on .th i{color:var(--navy)}
+table.pt thead th .th i{font-style:normal;font-size:9px;color:#aec1cb;margin-left:3px;line-height:1}
+table.pt thead th.q.on .fld{color:var(--navy)}
+.pbarwp{background:#f7fbfc;border-bottom:1px solid var(--line);padding:8px 10px}
+.pbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.pbar .lbl{font-size:10.5px;color:#7c929d;letter-spacing:.3px;margin-right:1px;white-space:nowrap}
+.pbar .fc{display:flex;gap:4px;flex-wrap:wrap}
+.chip{height:23px;padding:0 8px;border-radius:999px;border:1px solid #dbe6ec;background:#fff;font-size:11px;color:var(--sub);cursor:pointer;line-height:21px}
+.chip:hover{border-color:#a7c4d2;color:var(--navy)}
+.chip.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.pbar input.fi{flex:1;min-width:110px;height:25px;border:1px solid #dbe6ec;border-radius:6px;padding:0 8px;font-size:11.5px;color:var(--ink);outline:0;background:#fff}
+.pbar input.fi:focus{border-color:#9dc0d0;box-shadow:0 0 0 2px #eaf3f7}
+.pdf{flex:0 0 auto;border-top:1px solid var(--line);background:#f9fbfc;padding:8px 15px;font-size:10.5px;color:var(--mut);display:flex;align-items:center;gap:8px}
+.pdf .dot{width:5px;height:5px;border-radius:50%;background:var(--ok);flex:0 0 5px}
+.pempty{padding:34px 15px;text-align:center;color:var(--mut);font-size:12px;line-height:1.9}
+.pempty b{display:block;color:var(--sub);font-size:13px;margin-bottom:3px}
+/* ---------- 人员检索抽屉（顶部下拉，选中即缩回） ---------- */
+.sfbtn{display:inline-flex;align-items:center;gap:6px;height:27px;padding:0 9px;border-radius:7px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.07);color:#cbe0ea;font-size:11.5px;cursor:pointer;white-space:nowrap;flex:0 0 auto;transition:.13s}
+.rolelbl{font-size:10px;color:#6b8a9a;letter-spacing:.8px;white-space:nowrap;flex:0 0 auto}
+@media (max-width:1240px){.rolelbl{display:none}}
+.sfbtn:hover{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.28);color:#fff}
+.sfbtn kbd{font-family:var(--mono);font-size:9.5px;line-height:1;padding:3px 4px;border-radius:4px;background:rgba(255,255,255,.13);color:#93b2c1;border:1px solid rgba(255,255,255,.1)}
+.sscrim{position:fixed;inset:0;background:rgba(7,21,29,.30);z-index:118}
+.sdrawer{position:fixed;left:50%;top:52px;width:min(780px,calc(100vw - 28px));z-index:119;background:#fff;border-radius:0 0 12px 12px;box-shadow:0 30px 70px -34px rgba(5,18,26,.62),0 0 0 1px rgba(12,34,48,.07);transform:translateX(-50%);overflow:hidden}
+.sd-h{display:flex;align-items:center;gap:9px;padding:9px 15px;background:#f7fafb;border-bottom:1px solid var(--line)}
+.sd-h b{font-size:12.5px;letter-spacing:.2px;color:var(--ink)}
+.sd-h .n{font-size:10.5px;color:var(--mut);letter-spacing:.3px}
+.sd-h .esc{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--mut)}
+.sd-h .esc kbd{font-family:var(--mono);font-size:9.5px;padding:2px 4px;border:1px solid var(--line2);border-radius:4px;background:#fff;color:var(--sub)}
+.sd-in{display:flex;align-items:center;gap:11px;padding:11px 15px;border-bottom:1px solid var(--line)}
+.sd-in .ic{color:var(--mut);flex:0 0 auto;display:grid;place-items:center}
+.sd-in input{flex:1;min-width:0;border:0;outline:0;background:transparent;font-size:17px;font-weight:500;letter-spacing:.6px;color:var(--ink);font-variant-numeric:tabular-nums}
+.sd-in input::placeholder{font-size:13px;font-weight:400;letter-spacing:0;color:#a6bbc5}
+.sd-in .go{flex:0 0 auto}
+.sd-q{display:flex;align-items:center;gap:6px;padding:7px 15px;border-bottom:1px solid var(--line);background:#fcfdfe;font-size:10.5px;color:var(--mut);flex-wrap:wrap}
+.sd-q .chip{height:20px;padding:0 8px;border-radius:11px;border:1px solid var(--line2);background:#fff;color:var(--sub);font-size:10.5px;font-family:var(--mono);cursor:pointer}
+.sd-q .chip:hover{border-color:#a9bcc7;color:var(--navy);background:var(--navy-l)}
+.sres{max-height:min(54vh,392px);overflow:auto}
+.scard{display:flex;gap:11px;align-items:flex-start;padding:11px 15px;border-bottom:1px solid #f0f4f6;cursor:pointer;position:relative;transition:background .12s}
+.scard:last-child{border-bottom:0}
+.scard:hover{background:#f8fbfc}
+.scard:hover::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:#b6cbd6}
+.scard:active{background:var(--sel)}
+.scard .avatar{width:34px;height:34px;border-radius:8px}
+.scard .si{flex:1;min-width:0}
+.scard .nm{font-size:14px;font-weight:600;color:var(--ink);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.scard .nm .m{font-size:11.5px;font-weight:400;color:var(--mut)}
+.scard .r1{font-size:11.5px;color:var(--sub);margin-top:3px;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.scard .r1 .mono{font-size:11.5px;color:var(--navy);font-weight:600;letter-spacing:.3px}
+.scard .r1 .sep{color:#c6d5dc}
+.scard .r2{font-size:11px;color:var(--mut);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scard .sst{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.scard .smet{font-size:10.5px;color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
+.scard .smet em{font-style:normal;color:var(--warn)}
+.scard .smt2{font-size:10.5px;color:#a6bbc5;white-space:nowrap}
+.sd-empty{padding:30px 15px;text-align:center;color:var(--mut);font-size:12.5px;line-height:1.9}
+.sd-empty b{display:block;color:var(--sub);font-size:13px;margin-bottom:3px}
+.sd-empty .fmt{font-family:var(--mono);font-size:11.5px;color:#93aab5;letter-spacing:.5px}
+.sd-f{display:flex;align-items:center;gap:9px;padding:8px 15px;border-top:1px solid var(--line);background:#f7fafb;font-size:10.5px;color:var(--mut)}
+.sd-f .dot{width:5px;height:5px;border-radius:50%;background:var(--ok);flex:0 0 5px}
+@media (max-width:700px){
+  .scard .smet{display:none}
+  .sdrawer{width:calc(100vw - 12px)}
+  .sd-in input{font-size:15px}
+}
+.sw{position:relative;width:32px;height:18px;border-radius:9px;background:#cbd8de;cursor:pointer;flex:0 0 32px;transition:.15s}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:.15s}
+.sw.on{background:var(--ok)}
+.sw.on::after{transform:translateX(14px)}
+.sev{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:4px;font-size:9.5px;font-weight:700;color:#fff;font-family:var(--mono);flex:0 0 17px}
+.sev.A{background:#a7332a}.sev.B{background:#a86400}.sev.C{background:#2b5fa8}.sev.D{background:#7b8d96}
+.avatar{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;font-size:14px;font-weight:600;background:var(--navy-l);color:var(--navy);border:1px solid #cfdde5;flex:0 0 34px}
+
+/* ---------- 布局 ---------- */
+main{padding:18px 24px 100px;max-width:1560px;margin:0 auto}
+.split{display:grid;gap:14px;align-items:start}
+.split.r{grid-template-columns:minmax(0,1fr) 392px}
+.split.l{grid-template-columns:224px minmax(0,1fr) 336px}
+.split.q{grid-template-columns:224px minmax(0,1fr) 372px}
+
+/* ---------- 卡片 ---------- */
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+.card+.card{margin-top:12px}
+.ch{display:flex;align-items:center;gap:8px;padding:9px 13px;border-bottom:1px solid var(--line);font-size:12px;min-height:40px}
+.ch b{font-weight:600;font-size:12.5px}
+.ch .r{margin-left:auto;display:flex;gap:6px;align-items:center}
+.cb{padding:12px 13px}
+
+/* ---------- 表格 ---------- */
+.tw{overflow:auto}
+table.t{width:100%;border-collapse:separate;border-spacing:0;font-size:12px}
+table.t th{position:sticky;top:0;background:#f7fafb;text-align:left;font-weight:500;color:#7c929d;font-size:10.5px;letter-spacing:.4px;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap;z-index:2}
+table.t td{padding:9px 10px;border-bottom:1px solid #eff3f5;vertical-align:middle}
+table.t tbody tr:last-child td{border-bottom:0}
+table.t tr:hover td{background:#f8fbfc}
+table.t tr.on td{background:var(--sel)}
+table.t tr.on td:first-child{box-shadow:inset 3px 0 0 var(--navy)}
+table.t td.pid{font-family:var(--mono);font-size:11.5px;color:var(--sub)}
+table.qt{min-width:556px}
+table.dxt{table-layout:fixed}
+table.qt th,table.qt td{white-space:nowrap}
+.cbx{width:15px;height:15px;border:1px solid #bccdd6;border-radius:3px;display:grid;place-items:center;font-size:10px;color:#fff;background:#fff;cursor:pointer}
+.cbx.on{background:var(--navy);border-color:var(--navy)}
+.pill{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:19px;padding:0 5px;border-radius:4px;font-size:10.5px;font-family:var(--mono);font-weight:600}
+.pill.z{background:#f0f3f5;color:#8b9aa2;font-weight:400}
+.pill.a{background:var(--warn-l);color:var(--warn);border:1px solid var(--warn-b)}
+.pill.r{background:var(--bad-l);color:var(--bad);border:1px solid var(--bad-b)}
+.pill.v{background:var(--ai-l);color:var(--ai);border:1px solid var(--ai-b)}
+.prog{display:flex;align-items:center;gap:6px;min-width:86px}
+.prog .b{flex:1;height:4px;border-radius:2px;background:#e9eef1;overflow:hidden;min-width:42px}
+.prog .b i{display:block;height:100%;background:var(--ok)}
+.prog .b.part i{background:#c99a3f}
+.prog .n{font-family:var(--mono);font-size:10.5px;color:var(--sub)}
+
+/* ---------- 问题定位器 ---------- */
+.finder{position:sticky;top:68px}
+.fh{padding:12px 13px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:flex-start}
+.fh .nm{font-size:15px;font-weight:600}
+.fh .mt{font-size:11px;color:var(--mut);margin-top:3px;font-family:var(--mono)}
+.ring{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-family:var(--mono);font-size:11px;font-weight:600;color:var(--navy);background:conic-gradient(var(--ok) var(--p,78%),#e9eef1 0);position:relative;flex:0 0 44px}
+.ring::after{content:"";position:absolute;inset:5px;background:#fff;border-radius:50%}
+.ring span{position:relative;z-index:1}
+.fgroup{padding:9px 13px 4px}
+.fgroup .gt{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--mut);margin-bottom:5px;letter-spacing:.2px}
+.fgroup .gt b{color:var(--ink);font-size:12px;font-weight:600}
+.fgroup .gt .c{font-family:var(--mono)}
+.fitem{display:flex;gap:8px;padding:8px 0;border-bottom:1px dashed #eef2f4;font-size:12px;line-height:1.55}
+.fitem:last-child{border-bottom:0}
+.fitem .ix{width:16px;height:16px;border-radius:4px;display:grid;place-items:center;font-size:9px;font-weight:700;color:#fff;flex:0 0 16px;margin-top:1px;background:#a7332a}
+.fitem .ix.a{background:#a86400}.fitem .ix.v{background:#5949b4}
+.fitem .tx{flex:1;min-width:0}
+.fitem .tx b{font-weight:600}
+.fitem .tx .dm{color:var(--mut);font-size:10.5px;margin-top:2px;font-family:var(--mono)}
+.fitem .op{display:flex;gap:3px;align-items:flex-start}
+.okbox{display:flex;align-items:center;gap:8px;margin:10px 13px;padding:9px 10px;border-radius:6px;background:var(--ok-l);border:1px solid var(--ok-b);font-size:11.5px;color:#0b6249}
+.blockbox{display:flex;align-items:center;gap:8px;margin:10px 13px;padding:9px 10px;border-radius:6px;background:var(--bad-l);border:1px solid var(--bad-b);font-size:11.5px;color:#8e2b23}
+
+/* ---------- 队列 ---------- */
+.rail{position:sticky;top:68px;overflow:hidden}
+.rail .rh{display:flex;align-items:center;gap:6px;padding:9px 11px;border-bottom:1px solid var(--line);font-size:11.5px;color:var(--mut)}
+.rail .rh b{color:var(--ink);font-size:12px}
+.rail .rl{max-height:calc(100vh - 250px);overflow:auto}
+.rp{padding:8px 11px;border-bottom:1px solid #eef2f4;cursor:pointer;display:flex;gap:8px;align-items:center;position:relative}
+.rp:hover{background:#fafcfd}
+.rp.on{background:#eaf3f7}
+.rp.on::before{content:"";position:absolute;left:0;top:6px;bottom:6px;width:3px;background:var(--navy);border-radius:0 2px 2px 0}
+.rp .av{width:24px;height:24px;border-radius:6px;display:grid;place-items:center;font-size:11.5px;background:#f2f5f7;border:1px solid #e4ebef;color:#5b7280;flex:0 0 24px}
+.rp.on .av{background:#fff;border-color:#cadbe4;color:var(--navy)}
+.rp .nm{font-size:12.5px;font-weight:600}
+.rp .mt{font-size:10px;color:var(--mut);font-family:var(--mono);margin-top:1px}
+.rp .dg{margin-left:auto;display:flex;gap:3px}
+.d{width:6px;height:6px;border-radius:50%}
+.d.r{background:#c15146}.d.a{background:#c99a3f}.d.v{background:#7a6bd0}.d.g{background:#2c9472}
+
+/* ---------- 文档流 ---------- */
+.docin{max-width:780px}
+.ph{display:flex;gap:12px;align-items:flex-start;padding:13px}
+.ph .nm{font-size:17px;font-weight:600;letter-spacing:.2px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.ph .nm .m{font-size:11.5px;color:var(--sub);font-weight:400}
+.chips{display:flex;gap:5px;margin-top:6px;flex-wrap:wrap}
+.meta{display:grid;grid-template-columns:repeat(4,1fr);gap:5px 12px;margin-top:9px;font-size:11.5px;color:var(--mut)}
+.meta b{display:block;color:var(--ink);font-weight:500;margin-top:1px}
+.edit{border:1px solid var(--line);border-radius:7px;background:#fff}
+.edit:focus-within{border-color:#b7cdd8;box-shadow:0 0 0 3px rgba(22,57,79,.05)}
+.edit textarea{display:block;width:100%;border:0;outline:none;background:none;resize:vertical;padding:11px 12px;font-size:13px;line-height:1.8;color:var(--ink);min-height:76px}
+.edit .ft{display:flex;align-items:center;gap:8px;padding:5px 9px;border-top:1px dashed #edf2f4;font-size:10.5px;color:var(--mut)}
+.edit .ft .r{margin-left:auto;display:flex;gap:5px}
+.acc{max-height:min(340px,42vh);overflow:auto}
+.acc .grp{position:sticky;top:0;z-index:2}
+.acc .grp{padding:7px 13px;background:#f7fafb;border-top:1px solid var(--line);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:7px;font-size:11.5px}
+.acc .grp b{font-weight:600;color:var(--navy)}
+.acc .grp .dm{color:var(--mut);font-family:var(--mono);font-size:10.5px}
+.acc .grp .r{margin-left:auto;display:flex;gap:6px;align-items:center}
+.fr{display:grid;grid-template-columns:20px 1fr auto;gap:0 9px;align-items:center;padding:8px 13px;border-bottom:1px solid #eff3f5;font-size:12.5px;cursor:pointer}
+.fr:hover{background:#fafcfd}
+.fr.on{background:#eaf3f7}
+.fr .lb{color:var(--sub);font-size:11.5px}
+.fr .vl{font-weight:500;margin-top:1px}
+.fr .vl .up{color:#ae342b;font-weight:700}
+.fr .vl .dn{color:#2b5fa8;font-weight:700}
+.fr .vl .rg{color:var(--mut);font-size:10.5px;margin-left:4px;font-weight:400}
+.fr .ops{display:flex;align-items:center;gap:6px}
+.fr .ops .ai{font-size:9.5px;padding:0 4px;height:15px}
+
+/* ---------- 随访计划 ---------- */
+.follow{border:1px solid #cfdde5;background:linear-gradient(180deg,#f7fafc,#fff);border-radius:8px}
+.follow .ch{background:none;border-bottom:1px solid #e3ecf1}
+.follow .row{display:grid;grid-template-columns:96px 1fr;gap:10px;align-items:center;padding:8px 13px;border-bottom:1px dashed #e8eff3;font-size:12px}
+.follow .row:last-child{border-bottom:0}
+.follow .row .k{color:var(--mut);font-size:11.5px}
+.opt{display:flex;gap:6px;flex-wrap:wrap}
+.opt button{height:25px;padding:0 9px;border:1px solid var(--line2);background:#fff;border-radius:5px;font-size:11.5px;color:var(--sub);cursor:pointer}
+.opt button.on{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:500}
+.opt button.ai{background:var(--ai-l);border-color:var(--ai-b);color:var(--ai)}
+.opt button.ai.on{background:var(--ai);color:#fff;border-color:var(--ai)}
+
+/* ---------- 检查器 ---------- */
+.insp{position:sticky;top:68px;overflow:hidden}
+.insp .ih{display:flex;align-items:center;gap:7px;padding:9px 12px;border-bottom:1px solid var(--line);font-size:11.5px;color:var(--mut)}
+.insp .ih b{color:var(--ink);font-size:12px}
+.insp .ib{padding:12px;max-height:calc(100vh - 200px);overflow:auto}
+.rpanel{display:flex;flex-direction:column;max-height:calc(100vh - 84px)}
+.rpanel .ib{padding:12px;overflow:auto;flex:1;min-height:0}
+.insp h4{margin:0 0 7px;font-size:12px;display:flex;align-items:center;gap:6px}
+.insp h4 .r{margin-left:auto;font-weight:400;font-size:10.5px;color:var(--mut)}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;font-size:11.5px;margin-bottom:11px}
+.kv div{color:var(--mut)}
+.kv div b{display:block;color:var(--ink);font-size:13px;font-family:var(--mono);font-weight:600;margin-top:1px}
+.trend{display:flex;align-items:flex-end;gap:7px;height:70px;border-bottom:1px solid var(--line);padding-bottom:0;margin-bottom:5px}
+.trend .b{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px;height:100%}
+.trend .b i{width:100%;max-width:24px;background:linear-gradient(180deg,#4b8dab,#16394f);border-radius:2px 2px 0 0;min-height:5px}
+.trend .b.hi i{background:linear-gradient(180deg,#cf7a6b,#ae342b)}
+.trend .b span{font-size:9.5px;color:var(--mut);font-family:var(--mono)}
+.aiq{border:1px solid var(--ai-b);background:linear-gradient(180deg,#f8f6ff,#fff);border-radius:7px;padding:9px 10px;margin-bottom:10px}
+.aiq .hd{display:flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;color:var(--ai);margin-bottom:4px}
+.aiq .hd .n{font-family:var(--mono);font-weight:400;background:var(--ai-l);padding:0 5px;border-radius:8px}
+.aiq p{margin:0;font-size:11.5px;line-height:1.65;color:#4a4266}
+.mrow{display:flex;gap:6px;padding:7px 0;border-bottom:1px dashed #edf2f4;font-size:11.5px;line-height:1.55}
+.mrow:last-child{border-bottom:0}
+.mrow .r{margin-left:auto;display:flex;gap:3px;align-items:flex-start}
+
+/* ---------- 审核 ---------- */
+.radio{display:flex;gap:8px}
+.radio label{flex:1;display:flex;align-items:center;gap:7px;padding:9px 10px;border:1px solid var(--line2);border-radius:6px;font-size:12px;cursor:pointer;background:#fff}
+.radio label.on{border-color:var(--navy);background:var(--navy-l);font-weight:600;color:var(--navy)}
+.radio label.on.bad{border-color:var(--bad-b);background:var(--bad-l);color:var(--bad)}
+.radio .rb{width:13px;height:13px;border-radius:50%;border:1px solid #b9cad3;display:grid;place-items:center;flex:0 0 13px}
+.radio label.on .rb{border-color:currentColor}
+.radio label.on .rb::after{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.reasons{display:flex;flex-direction:column;gap:5px;margin-top:8px}
+.reason{display:flex;align-items:center;gap:7px;padding:7px 9px;border:1px solid var(--line);border-radius:5px;font-size:11.5px;cursor:pointer;background:#fff}
+.reason:hover{border-color:var(--line2)}
+.reason.on{border-color:var(--bad-b);background:var(--bad-l);color:#8e2b23}
+.reason .c{width:14px;height:14px;border:1px solid #bccdd6;border-radius:3px;display:grid;place-items:center;font-size:9px;color:#fff;flex:0 0 14px;background:#fff}
+.reason.on .c{background:var(--bad);border-color:var(--bad)}
+textarea.ta{width:100%;border:1px solid var(--line2);border-radius:6px;padding:8px 9px;font-size:12px;line-height:1.6;resize:vertical;outline:none;color:var(--ink)}
+textarea.ta:focus{border-color:var(--navy);box-shadow:0 0 0 3px rgba(22,57,79,.05)}
+.chk{display:flex;gap:8px;padding:7px 0;font-size:12px;border-bottom:1px dashed #edf2f4;align-items:flex-start}
+.chk:last-child{border-bottom:0}
+.chk .b{width:15px;height:15px;border-radius:3px;border:1px solid #bccdd6;display:grid;place-items:center;font-size:9.5px;color:#fff;flex:0 0 15px;cursor:pointer;margin-top:1px;background:#fff}
+.chk .b.on{background:var(--ok);border-color:var(--ok)}
+.chk .tx b{display:block;font-weight:500}
+.ver{display:flex;gap:8px;align-items:center;padding:8px 13px;background:#f7fafb;border-bottom:1px solid var(--line);font-size:11px;color:var(--mut)}
+.ver .vp{font-family:var(--mono);color:var(--navy);font-weight:600}
+
+/* ---------- 底部条 ---------- */
+.fbar{position:fixed;right:20px;bottom:16px;display:flex;align-items:center;gap:9px;background:rgba(255,255,255,.97);backdrop-filter:blur(8px);border:1px solid var(--line2);border-radius:12px;padding:8px 10px 8px 14px;box-shadow:0 16px 36px -18px rgba(12,36,48,.5);z-index:60;max-width:calc(100vw - 40px)}
+.fbar .info{font-size:11.5px;color:var(--mut)}
+.fbar .info b{color:var(--ink);font-family:var(--mono)}
+.fbar .sp{width:1px;height:24px;background:var(--line)}
+.toast{position:fixed;left:50%;bottom:84px;transform:translate(-50%,12px);background:#12232c;color:#eef6f9;padding:9px 15px;border-radius:8px;font-size:12.5px;opacity:0;pointer-events:none;transition:.2s;z-index:70}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* ---------- 说明页 ---------- */
+.doc{max-width:1180px}
+.doc h2{font-size:18px;margin:0 0 6px}
+.doc h3{font-size:13.5px;margin:22px 0 9px;display:flex;align-items:center;gap:8px}
+.doc h3 .n{width:19px;height:19px;border-radius:4px;background:var(--navy);color:#fff;font-size:11px;display:grid;place-items:center;font-family:var(--mono)}
+.doc p{margin:0 0 10px;font-size:12.5px;line-height:1.8;color:var(--sub);max-width:900px}
+.mx{width:100%;border-collapse:collapse;font-size:12px;background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.mx th{background:#f6f9fa;text-align:left;font-size:11px;color:var(--mut);font-weight:500;padding:8px 11px;border-bottom:1px solid var(--line)}
+.mx td{padding:9px 11px;border-bottom:1px solid #eef2f4;vertical-align:top;line-height:1.65}
+.mx tr:last-child td{border-bottom:0}
+.mx td b{color:var(--ink)}
+.mx .yes{color:var(--ok);font-weight:600}
+.mx .no{color:#98a8b0}
+.dec{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.dec .c{background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px 13px}
+.dec .c h4{margin:0 0 6px;font-size:12.5px;display:flex;align-items:center;gap:6px}
+.dec .c .q{font-size:10.5px;color:var(--mut);margin-bottom:4px}
+.dec .c p{margin:0;font-size:12px;line-height:1.7;color:var(--sub)}
+.qs{background:#fff;border-left:3px solid var(--warn);border-radius:0 8px 8px 0;padding:10px 14px;margin-top:8px}
+.qs li{font-size:12px;line-height:1.75;color:var(--sub)}
+.qs b{color:var(--ink)}
+.entry{background:#fff;border:1px solid var(--line);border-radius:9px;padding:12px 13px;cursor:pointer;transition:.14s}
+.entry:hover{border-color:#a9c3d1;box-shadow:0 10px 24px -18px rgba(12,36,48,.55)}
+.entry .no{font-family:var(--mono);font-size:10px;color:var(--mut);letter-spacing:1px}
+.entry b{display:block;font-size:13.5px;margin:3px 0 4px}
+.entry p{margin:0;font-size:11.5px;color:var(--sub);line-height:1.6}
+.entry .go{display:flex;align-items:center;gap:5px;margin-top:9px;font-size:11.5px;color:var(--navy);font-weight:600}
+
+/* ---------- 主检：对照工作区 ---------- */
+.split.dc{grid-template-columns:minmax(0,1fr) 468px;align-items:stretch}
+/* 队列抽屉 */
+.qd{position:sticky;top:60px;display:flex;flex-direction:column;padding:0;overflow:hidden;align-self:start;max-height:calc(100vh - 124px);transition:width .18s ease}
+.qd.wide{width:258px}
+.qd.mini{width:46px}
+.qs{display:flex;align-items:center;gap:6px;padding:7px 9px;border-bottom:1px solid var(--line);background:#f7fafb}
+.qs .ic{color:#8fa6b1;flex:0 0 auto;display:grid;place-items:center}
+.qs input{flex:1;min-width:0;border:0;outline:0;background:transparent;font-size:11.5px;color:var(--ink);letter-spacing:.2px;font-variant-numeric:tabular-nums}
+.qs input::placeholder{color:#a6bbc5;font-size:11px;letter-spacing:0}
+.qs .x{border:0;background:none;color:#9db2be;font-size:11px;cursor:pointer;padding:0 1px;line-height:1}
+.qs .x:hover{color:var(--bad)}
+.qg{padding:6px 9px 5px;font-size:9.5px;letter-spacing:.5px;color:#93aab5;background:#fbfdfe;border-bottom:1px solid #f2f6f8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qp .mt .st{color:var(--ok)}
+.qp .mt .st.b{color:var(--navy)}
+.qp .mt .st.r{color:var(--bad)}
+.qp .mt .st.m{color:var(--mut)}
+.qp.off{opacity:.5}
+.qp.off:hover{background:none}
+.qempty{padding:22px 10px;text-align:center;font-size:11px;color:var(--mut);line-height:1.8}
+.qdh{display:flex;align-items:center;gap:6px;padding:9px;background:var(--navy);border-bottom:1px solid var(--navy2);font-size:11.5px;color:#a9c2ce;white-space:nowrap}
+.qdh b{color:#fff;font-size:12px;letter-spacing:.2px;white-space:nowrap}
+.qdh .mono{color:#89a7b5}
+.qdh .btn{margin-left:auto;background:rgba(255,255,255,.13);border-color:rgba(255,255,255,.22);color:#e9f1f5;height:19px;padding:0 6px}
+.qdh .btn:hover{background:rgba(255,255,255,.26);color:#fff}
+.qd.mini .qdh{padding:8px 4px;justify-content:center;flex-wrap:wrap;gap:3px}
+.qd.mini .qdh b{display:none}
+.qdl{overflow:auto;padding:0;flex:1;min-height:0}
+.qdf{border-top:1px solid var(--line);padding:7px 9px;background:#fbfdfe}
+.qdf .note{font-size:10.5px;line-height:1.5;display:block}
+.qp{display:flex;gap:0;align-items:stretch;padding:0;cursor:pointer;position:relative;border-bottom:1px solid #f2f6f8}
+.qp:hover{background:#fafcfd}
+.qp.on{background:#e9f2f7}
+.qp .qbar{width:3px;flex:0 0 3px;background:transparent}
+.qp.on .qbar{background:var(--navy)}
+.qp .qi{padding:7px 8px;min-width:0;flex:1}
+.qp .nm{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:4px}
+.qp .mt{font-size:10px;color:var(--mut);font-family:var(--mono);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qp .qn{font-family:var(--mono);font-size:9.5px;color:var(--warn);background:var(--warn-l);border:1px solid var(--warn-b);border-radius:3px;padding:0 3px;font-weight:600;flex:0 0 auto}
+.qp .dg{display:flex;gap:3px;align-items:center;padding-right:8px}
+.qdm{display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px 3px;overflow:auto}
+.qdm .mono{font-size:10px;color:var(--mut)}
+.qm{width:28px;height:28px;border-radius:7px;display:grid;place-items:center;font-size:11.5px;background:#f2f5f7;border:1px solid #e4ebef;color:#5b7280;cursor:pointer;flex:0 0 28px}
+.qm:hover{border-color:#cadbe4;color:var(--navy)}
+.qm.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.qscrim{display:none}
+.qchip{display:none;background:var(--navy-l);border-color:#cfdde5;color:var(--navy);font-weight:600}
+.patbar{display:flex;align-items:center;gap:11px;padding:10px 13px;cursor:pointer;transition:.14s;position:relative}
+.patbar::before{content:"";position:absolute;left:0;top:9px;bottom:9px;width:3px;border-radius:0 3px 3px 0;background:var(--navy);opacity:.85}
+.patbar:hover{border-color:#a9c3d1;box-shadow:0 10px 22px -20px rgba(12,36,48,.6)}
+.patbar .avatar{width:36px;height:36px;flex:0 0 36px;font-size:15px}
+.patbar .nm{font-size:16px;font-weight:600;letter-spacing:-.2px;display:flex;gap:7px;align-items:baseline;min-width:0}
+.patbar .nm .m{font-size:11.5px;color:var(--sub);font-weight:400;white-space:nowrap}
+.patbar .mt{font-size:10.5px;color:var(--mut);font-family:var(--mono);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.popen{font-size:11px;color:var(--navy);background:var(--navy-l);border:1px solid #cfdde5;border-radius:5px;padding:3px 7px;white-space:nowrap;display:flex;align-items:center;gap:4px}
+.patbar:hover .popen{background:#dce9ef}
+.plist{max-height:none}
+.prow{display:grid;grid-template-columns:18px minmax(0,1fr) minmax(92px,46%) 14px;gap:8px;align-items:center;padding:7px 12px;border-bottom:1px solid #eff3f5;cursor:pointer}
+.prow:hover{background:#fafcfd}
+.prow.open{background:#eaf3f7;border-bottom-color:#dae7ed}
+.pname{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pdept{font-size:10px;color:var(--mut);margin-left:6px}
+.pval{font-family:var(--mono);font-size:12px;text-align:right;line-height:1.5;min-width:0}
+.pval i{font-style:normal;font-weight:700;color:#ae342b;margin-left:2px}
+.pval i.dn{color:#2b5fa8}
+.pval .prg{font-family:inherit;font-size:10px;color:var(--mut);margin-left:4px;white-space:nowrap}
+.chev{color:#a8b8c0;font-size:10px;text-align:center}
+.pexp{background:#f6fafb;border-bottom:1px solid #e2ecf1;padding:10px 12px 10px 38px}
+.ebar{display:flex;gap:10px;flex-wrap:wrap;font-size:10.5px;color:var(--mut);font-family:var(--mono);margin-bottom:8px}
+.etrend{height:48px;margin-bottom:6px}
+.eact{display:flex;gap:6px;flex-wrap:wrap}
+.foldbtn{display:flex;align-items:center;gap:6px;width:100%;padding:8px 12px;border:0;border-bottom:1px solid #eff3f5;background:#fbfdfd;color:var(--sub);font-size:11.5px;cursor:pointer;text-align:left}
+.foldbtn .chev{margin-left:auto}
+.grp{position:sticky;top:52px;z-index:3;padding:7px 12px;background:#f4f8fa;border-top:1px solid var(--line);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:7px;font-size:11.5px}
+.grp b{font-weight:600;color:var(--navy);letter-spacing:.2px}
+.grp .dm{color:var(--mut);font-family:var(--mono);font-size:10.5px}
+.grp .r{margin-left:auto;display:flex;gap:6px;align-items:center}
+.hy{max-height:none}
+.hrow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid #eff3f5}
+.hn{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hv{font-family:var(--mono);font-size:10.5px;color:var(--mut);display:flex;gap:7px}
+.hv b{color:var(--ink);font-size:12px}
+.dxp{position:sticky;top:60px;align-self:start;max-height:calc(100vh - 124px);display:flex;flex-direction:column}
+.dxb{overflow:auto;flex:1;min-height:0}
+.sec{padding:10px 12px;border-bottom:1px solid var(--line)}
+.sl{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--mut);margin-bottom:6px}
+.sl b{font-size:12px;color:var(--ink)}
+.sl .r{margin-left:auto;display:flex;gap:5px;align-items:center}
+.sft{display:flex;align-items:center;gap:8px;margin-top:5px;font-size:10.5px;color:var(--mut)}
+.sft button{margin-left:auto}
+.sec .ta{border-color:#e3eaee;font-size:12.5px;line-height:1.75}
+table.dxlist{table-layout:auto}
+.dxlist td{padding:5px 8px;font-size:12px}
+.dxlist td:first-child{width:17px}
+.dxlist td:last-child{width:46px}
+.dxlist td.dgx{min-width:18px;width:18px;padding:0 3px 0 4px;cursor:grab;user-select:none;vertical-align:middle}
+.dxlist .grip{display:block;width:8px;height:13px;background-image:radial-gradient(circle at 2px 2px,#7e97a5 1.3px,transparent 1.4px);background-size:4px 4.5px;background-repeat:repeat;border-radius:1px}
+.dxlist tr[draggable]:hover .grip{background-image:radial-gradient(circle at 2px 2px,#3d6474 1.3px,transparent 1.4px)}
+.dxlist tr[draggable]:hover td.dgx{color:#8fa4af}
+.dxlist tr.dragging{opacity:.4}
+.dxlist tr.drop-b td{border-top:2px solid var(--navy)}
+.dxlist tr.drop-a td{border-bottom:2px solid var(--navy)}
+.dxlist tr:hover td{background:#fafcfd}
+.fchips{display:flex;gap:5px;flex-wrap:wrap}
+.fx{margin-top:8px;border-top:1px dashed var(--line)}
+.frow{display:grid;grid-template-columns:60px 1fr;gap:8px;align-items:start;padding:7px 0;border-bottom:1px dashed #eef2f4}
+.frow .k{font-size:11px;color:var(--mut);padding-top:5px}
+/* 抽屉 */
+.scrim{position:fixed;top:52px;left:0;right:0;bottom:0;background:rgba(10,26,34,.3);z-index:70}
+.drawer{position:fixed;right:0;top:52px;bottom:0;width:400px;max-width:92vw;background:#fff;z-index:80;display:flex;flex-direction:column;box-shadow:-30px 0 70px -46px rgba(6,20,28,.7)}
+
+.dh{display:flex;align-items:center;gap:8px;padding:11px 14px;border-bottom:1px solid var(--line);font-size:12px;color:var(--mut)}
+.dh b{font-size:13px;color:var(--ink)}
+.db{padding:14px;overflow:auto;flex:1;min-height:0}
+.dtop{display:flex;align-items:center;gap:11px;margin-bottom:12px}
+.dnm{font-size:16px;font-weight:600}
+.dmt{font-size:11.5px;color:var(--mut);margin-top:2px}
+.dsec{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;color:var(--navy);letter-spacing:.3px;margin:14px 0 7px;padding-bottom:5px;border-bottom:1px solid var(--line)}
+.dgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;font-size:11px;color:var(--mut)}
+.dgrid b{display:block;color:var(--ink);font-size:12px;font-weight:500;margin-top:2px}
+.dgrid b.mono{font-family:var(--mono);font-size:11.5px}
+.dstat{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.dstat div{background:#f7fafb;border:1px solid var(--line);border-radius:6px;padding:7px 8px}
+.dstat span{display:block;font-size:10px;color:var(--mut)}
+.dstat b{display:block;font-family:var(--mono);font-size:15px;margin-top:2px}
+.dmini{display:flex;flex-direction:column;gap:4px}
+.dmini div{display:flex;justify-content:space-between;font-size:11.5px;color:var(--sub);padding:4px 0;border-bottom:1px dashed #eef2f4}
+.dmini em{font-style:normal;color:#ae342b;font-weight:600}
+.dai{display:flex;gap:7px;align-items:flex-start;padding:6px 0;border-bottom:1px dashed #eef2f4;font-size:11.5px;line-height:1.55}
+.dai p{margin:0;flex:1;color:var(--sub)}
+.dai>div:last-child{display:flex;gap:2px}
+.df{display:flex;gap:6px;padding:10px 12px;border-top:1px solid var(--line);background:#fbfdfd}
+
+/* 人员档案：固定停靠形态（取消固定即回浮层抽屉） */
+.drawer.dock{width:clamp(300px,25vw,372px);box-shadow:none;border-left:1px solid var(--line);z-index:65}
+.drawer.dock .dh{background:#f6fafb;border-bottom:1px solid var(--line2)}
+.drawer.dock .dh b{color:var(--navy)}
+.dh .dwh{margin-left:auto;display:flex;gap:5px;align-items:center}
+.dwpindot{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--ok);margin-right:4px;vertical-align:1px}
+body.dwpin #main{padding-right:calc(clamp(300px,25vw,372px) + 18px)}
+body.dwpin .fbar{right:calc(clamp(300px,25vw,372px) + 20px)}
+@media (max-width:1240px){
+  body.dwpin #main{padding-right:340px}
+  body.dwpin .fbar{right:342px}
+  body.dwpin .drawer.dock{width:322px}
+  body.dwpin .split.dc,body.dwpin .split.l,body.dwpin .split.q{grid-template-columns:1fr}
+}
+
+@media (max-width:1460px){
+  .split.l{grid-template-columns:176px minmax(0,1fr) 300px}
+  .split.q{grid-template-columns:176px minmax(0,1fr) 330px}
+  .split.dc{grid-template-columns:auto minmax(0,1fr) 430px}
+}
+@media (max-width:1240px){
+  .split.l,.split.q{grid-template-columns:minmax(0,1fr) 308px}
+  .split.l .rail,.split.q .rail{grid-column:1/-1;position:static}
+  .rail .rl{display:flex;gap:8px;max-height:none;overflow-x:auto;overflow-y:hidden;padding:9px}
+  .rp{flex:0 0 208px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#fff}
+  .rp.on{background:#f2f8fb;border-color:#a9c6d4}
+  .rp.on::before{top:auto;bottom:-1px;left:10px;right:10px;width:auto;height:2px;border-radius:2px 2px 0 0}
+  .split.dc{grid-template-columns:minmax(0,1fr) 420px}
+  .qd{position:fixed;left:0;top:52px;bottom:0;height:calc(100vh - 52px);width:252px;max-height:none;z-index:76;transform:translateX(-100%);transition:none}
+  .qd.wide{width:262px;transform:none;box-shadow:24px 0 60px -42px rgba(6,20,28,.75),0 0 0 100vmax rgba(10,26,34,.32)}
+  .qd.mini{width:252px;transform:translateX(-100%)}
+  .qd.mini .qdh b{display:block}
+  .qd .qdh{padding:9px 11px}
+  .qd.wide + .qscrim{display:block;position:fixed;top:52px;left:0;right:0;bottom:0;background:transparent;z-index:75}
+  .qchip{display:inline-flex}
+}
+@media (max-width:1100px){
+  .split.r{grid-template-columns:minmax(0,1fr) 300px}
+  .finder{position:sticky;top:64px}
+  table.qt .hs{display:none}
+  table.t th,table.t td{padding:8px 7px}
+  .split.dc{grid-template-columns:minmax(0,1fr) 340px}
+}
+@media (max-width:880px){
+  .split.r{grid-template-columns:1fr}
+  .finder{position:static}
+  .meta{grid-template-columns:1fr 1fr}
+  .split.l,.split.q{grid-template-columns:1fr}
+  .split.dc{grid-template-columns:1fr}
+  .dxp{position:static;max-height:none}
+  .insp{position:static}
+  .insp .ib{max-height:none}
+  .head .r1{flex-wrap:wrap}
+}
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="logo">
+    <div class="mk"><svg width="15" height="15" viewBox="0 0 24 24"><path d="M6 21V4h11l-2 4 2 4H6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></div>
+    <div><b>同德体检 · 总检</b><span>THREE-ROLE WORKBENCH</span></div>
+  </div>
+  <nav class="nav" id="nav"></nav>
+  <div class="grow"></div>
+  <button class="sfbtn" data-qsearch="1" title="按体检号查人，选中即进入总检">
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10.5" cy="10.5" r="6.2"/><path d="m15.4 15.4 4.2 4.2" stroke-linecap="round"/></svg>
+    <span>人员检索</span><kbd class="kbd">/</kbd>
+  </button>
+  <span class="rolelbl">切换岗位</span>
+  <div class="rset" id="rset">
+      <button data-role="front">前台</button>
+      <button data-role="doctor">主检</button>
+      <button data-role="review">总审</button>
+    </div>
+  <div class="me"><div class="av" id="meAv">林</div><div class="meT"><span id="meName">林悦</span><em>翠苑院区</em></div></div>
+</header>
+
+<main id="main"></main>
+<div class="fbar" id="fbar"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ================= 数据 ================= */
+const PAT = {
+  '900045312':{
+    id:'900045312', name:'冯****诺', sex:'男', age:44, cat:'健康体检', unit:'蚂蚁集团',
+    date:'2026-11-21', time:'07:15', grade:'高管1', phone:'189****3843', marry:'其他',
+    done:'32/32', miss:0, noimg:0, contra:2, over:3, status:'待写报告', doc:'章****星', submit:'—', ver:'v1',
+    findings:[
+      {dept:'胸部CT（常规剂量）',sev:'B',doc:'伍****宏',t:'11-21 11:20',items:[
+        {l:'影像所见',v:'左肺下叶（薄层Im249）见磨玻璃样结节影，约5*3mm，边界清',f:'',r:'',code:'001811'},
+        {l:'诊断结论',v:'左肺下叶磨玻璃小结节，较前（2026.03.14）大致相仿',f:'',r:'',code:'001812'}]},
+      {dept:'甲状腺五项',sev:'B',doc:'柳****佩',t:'11-21 14:11',items:[
+        {l:'TSH',v:'6.57',f:'↑',r:'0.38-5.33 mIU/L',code:'000951'},
+        {l:'游离T4',v:'15.2',f:'',r:'12-22 pmol/L',code:'000952'}]},
+      {dept:'肾功能常规',sev:'C',doc:'谢****德',t:'11-21 10:46',items:[
+        {l:'尿酸',v:'448',f:'↑',r:'200-400 μmol/L',code:'000941'},
+        {l:'肌酐',v:'92',f:'',r:'57-97 μmol/L',code:'000942'}]},
+      {dept:'血脂八项',sev:'C',doc:'柳****佩',t:'11-21 14:11',items:[
+        {l:'载脂蛋白E',v:'69.0',f:'↑',r:'27.0-49.0 mg/L',code:'000931'},
+        {l:'甘油三酯',v:'2.1',f:'↑',r:'<1.7 mmol/L',code:'000932'}]},
+      {dept:'一般检查',sev:'C',doc:'谢****德',t:'11-21 08:27',items:[
+        {l:'体重指数',v:'26.2',f:'',r:'18.5-23.9',code:'000199'},
+        {l:'收缩压',v:'138',f:'',r:'90-139.99',code:'000183'}]},
+      {dept:'内科(男腰围)',sev:'C',doc:'谢****海',t:'11-21 08:00',items:[
+        {l:'男性腰围',v:'95.0',f:'↑',r:'0-89.9',code:'000191'}]},
+      {dept:'外科',sev:'B',doc:'阮****琳',t:'11-21 07:26',items:[
+        {l:'外科病史',v:'甲状腺乳头状Ca手术史',f:'',r:'',code:'001680'}]},
+      {dept:'腹部彩超+甲状腺+心脏',sev:'C',doc:'邱****言',t:'11-21 07:48',items:[
+        {l:'诊断结论',v:'肝内脂质沉积；肝囊肿；胆囊息肉；左肾结石；右肾结晶；主动脉窦部增宽；甲状腺左叶切除术后',f:'',r:'',code:'001811'}]},
+      {dept:'心电图',sev:'',doc:'陶****熙',t:'11-21 08:21',items:[
+        {l:'诊断结论',v:'窦性心律，未见明显ST-T改变',f:'',r:'',code:'001821'}]},
+      {dept:'视力',sev:'D',doc:'谢****德',t:'11-21 08:27',items:[
+        {l:'裸眼视力（左）',v:'4.9',f:'',r:'≥5.0',code:'001710'},
+        {l:'裸眼视力（右）',v:'4.9',f:'',r:'≥5.0',code:'001711'}]},
+      {dept:'口腔科',sev:'D',doc:'郑****德',t:'11-21 08:33',items:[
+        {l:'其他',v:'牙石 35/45缺齿',f:'',r:'',code:'001760'}]}
+    ],
+    dx:['高载脂蛋白E血症','高尿酸血症','中心性肥胖 超体重','主动脉窦部增宽','左肺下叶磨玻璃小结节','甲状腺左叶切除术后','甲状腺右叶胶质结节','肝内脂质沉积','左肾结石 / 右肾结晶','FPSA/TPSA 降低','双结膜炎','屈光不正考虑','牙石 缺齿'],
+    conclusion:'体检发现：血压偏高、中心性肥胖、高尿酸血症、血脂异常、亚临床甲减；胸部 CT 见左肺下叶磨玻璃小结节（5*3mm），较前相仿；甲状腺左叶切除术后，右叶胶质结节。总体以代谢性异常及结节随访为主。',
+    advice:'1. 低脂低嘌呤饮食，规律运动，控制体重，3 个月复查血脂、尿酸、肝肾功能；\n2. 肺结节年度低剂量 CT 随访；\n3. 甲状腺专科随访，复查甲功与甲状腺彩超；\n4. 血压偏高，建议家庭自测血压并心内科就诊。',
+    follow:{need:true,cycle:'6 个月',items:'血脂、尿酸、肝肾功能、甲状腺彩超',way:'短信 + 电话',owner:'健康管理部'},
+    ai:['既往史「无」与耳鼻咽喉科「变应性鼻炎」矛盾','内科「心律整齐」与心电图结论不一致','总蛋白 86.4 未在结论中体现']
+  },
+  '900045619':{
+    id:'900045619', name:'严****坤', sex:'女', age:21, cat:'入职体检', unit:'清橙健康',
+    date:'2026-11-22', time:'07:37', grade:'普通', phone:'172****3329', marry:'未婚',
+    done:'24/24', miss:0, noimg:1, contra:3, over:2, status:'待写报告', doc:'章****星', submit:'—', ver:'v1',
+    findings:[
+      {dept:'眼科（色盲）',sev:'D',doc:'许****欣',t:'11-22 08:02',items:[
+        {l:'色觉',v:'未查',f:'',r:'',code:'001700'},
+        {l:'眼睑',v:'倒睫',f:'',r:'',code:'001701'}]},
+      {dept:'血常规',sev:'C',doc:'段****绍',t:'11-22 09:50',items:[
+        {l:'血红蛋白',v:'155',f:'↑',r:'115-150 g/L',code:'000901'},
+        {l:'红细胞压积',v:'46.1',f:'↑',r:'35-45 %',code:'000902'}]},
+      {dept:'肝功能常规',sev:'C',doc:'谢****德',t:'11-22 10:46',items:[
+        {l:'总蛋白',v:'88.0',f:'↑',r:'65.0-85.0 g/L',code:'000921'}]},
+      {dept:'耳鼻咽喉科',sev:'',doc:'袁****华',t:'11-22 08:30',items:[
+        {l:'病史',v:'变应性鼻炎',f:'',r:'',code:'001720'}]},
+      {dept:'心电图',sev:'C',doc:'王****霞',t:'11-22 08:11',items:[
+        {l:'诊断结论',v:'窦性心律伴窦房结内游走心律，P-R间期轻度缩短',f:'',r:'',code:'001821'}]}
+    ],
+    dx:['倒睫','屈光不正','变应性鼻炎','慢性咽炎','残根 / 阻生牙','心电图异常','血红蛋白偏高','总蛋白轻度升高'],
+    conclusion:'', advice:'',
+    follow:{need:false,cycle:'',items:'',way:'短信',owner:'健康管理部'},
+    ai:['色觉未查，入职体检建议补查','眼球外观「无殊」与眼睑「倒睫」描述矛盾','裸眼视力缺失']
+  },
+  '900045552':{
+    id:'900045552', name:'石****坤', sex:'男', age:37, cat:'健康体检', unit:'浙江省电力设计院',
+    date:'2026-11-20', time:'08:05', grade:'普通', phone:'135****8890', marry:'已婚',
+    done:'26/26', miss:0, noimg:0, contra:0, over:2, status:'待审核', doc:'章****星', submit:'2026-11-22 18:12', ver:'v2',
+    findings:[
+      {dept:'胸部CT',sev:'B',doc:'伍****宏',t:'11-20 11:02',items:[
+        {l:'诊断结论',v:'右肺上叶微小结节，建议年度复查',f:'',r:'',code:'001812'}]},
+      {dept:'肝功能常规',sev:'C',doc:'谢****德',t:'11-20 10:40',items:[
+        {l:'总蛋白',v:'86.4',f:'↑',r:'65.0-85.0 g/L',code:'000921'}]},
+      {dept:'一般检查',sev:'B',doc:'苗****尚',t:'11-20 09:02',items:[
+        {l:'体重指数',v:'27.4',f:'↑',r:'18.5-23.9',code:'000199'}]}
+    ],
+    dx:['超体重','右肺上叶微小结节','总蛋白轻度升高'],
+    conclusion:'体检主要发现超体重、右肺上叶微小结节及蛋白质代谢轻度异常。',
+    advice:'1. 控制体重，增加有氧运动；\n2. 肺结节年度低剂量 CT 复查；\n3. 复查肝功能。',
+    follow:{need:true,cycle:'12 个月',items:'低剂量胸部 CT',way:'短信',owner:'健康管理部'},
+    ai:['右肺结节描述缺少大小，建议补充','总蛋白 86.4 建议复查']
+  },
+  '900045509':{
+    id:'900045509', name:'陶****颖', sex:'女', age:36, cat:'健康体检', unit:'蚂蚁集团',
+    date:'2026-11-21', time:'15:41', grade:'普通', phone:'137****2205', marry:'已婚',
+    done:'25/25', miss:0, noimg:0, contra:0, over:1, status:'待审核', doc:'章****星', submit:'2026-11-23 09:05', ver:'v1',
+    findings:[],
+    dx:['甲状腺右叶结节（C-TIRADS 2类）','乳腺增生','慢性宫颈炎','总胆固醇升高','超体重','屈光不正'],
+    conclusion:'体检主要发现甲状腺右叶结节（C-TIRADS 2类）、乳腺增生、总胆固醇升高及超体重。甲状腺结节形态规则，建议年度随访；血脂异常建议生活方式干预后复查。',
+    advice:'1. 低脂饮食，规律运动，控制体重，3 个月复查血脂；\n2. 甲状腺彩超年度随访，必要时内分泌科就诊；\n3. 乳腺彩超年度复查。',
+    follow:{need:true,cycle:'12 个月',items:'甲状腺彩超',way:'短信 + 微信',owner:'健康管理部'},
+    ai:[]
+  },
+  '900045583':{
+    id:'900045583', name:'韦****依', sex:'男', age:31, cat:'健康体检', unit:'杭州清橙健康管理有限公司',
+    date:'2026-11-22', time:'07:52', grade:'普通', phone:'138****6621', marry:'未婚',
+    done:'21/24', miss:1, noimg:1, contra:1, over:2, status:'已退回', doc:'章****星', submit:'2026-11-22 16:40', ver:'v1',
+    findings:[
+      {dept:'一般检查',sev:'C',doc:'苗****尚',t:'11-22 10:35',items:[
+        {l:'体重指数',v:'26',f:'↑',r:'18.5-23.9',code:'000199'}]},
+      {dept:'血常规',sev:'C',doc:'白****宇',t:'11-22 10:37',items:[
+        {l:'血红蛋白',v:'155',f:'↑',r:'115-150 g/L',code:'000901'}]},
+      {dept:'胸部正位片',sev:'',doc:'曹****洋',t:'11-22 08:34',items:[
+        {l:'诊断结论',v:'两肺纹理清晰，未见实质性病变',f:'',r:'',code:'001802'}]},
+      {dept:'大便常规',sev:'',doc:'—',t:'—',items:[]}
+    ],
+    dx:['高尿酸血症','超体重','屈光不正','变应性鼻炎'],
+    conclusion:'体检发现超体重，血红蛋白偏高。',
+    advice:'1. 控制体重；2. 复查血常规。',
+    follow:{need:false,cycle:'',items:'',way:'短信',owner:'健康管理部'},
+    ai:['既往史与耳鼻咽喉科病史矛盾','缺图 1 项（胸部正位片）未处理']
+  }
+};
+
+/* 前台核对行（含简要问题） */
+const QUEUE = [
+  {id:'900045583',name:'韦****依',sex:'男',age:31,cat:'健康体检',unit:'杭州清橙健康管理有限公司',time:'11-22 10:41',done:21,total:24,miss:1,noimg:1,contra:1,over:1,st:'待核对',pid:'900045583',
+   issues:[
+     {k:'miss',t:'大便常规 未检，无弃检理由',d:'检验科 · 严****羽'},
+     {k:'noimg',t:'胸部正位片 缺图 1 张，报告已出',d:'放射科 · 曹****洋'},
+     {k:'contra',t:'既往史「无」，耳鼻咽喉科病史「变应性鼻炎」',d:'AI 逻辑核查'},
+     {k:'over',t:'血红蛋白 155↑ 未在科室诊断中体现',d:'检验科'}
+   ]},
+  {id:'900045499',name:'梅****远',sex:'男',age:67,cat:'健康体检',unit:'退休人员',time:'11-18 09:11',done:27,total:28,miss:0,noimg:1,contra:1,over:1,st:'待核对',pid:null,
+   issues:[
+     {k:'noimg',t:'颈动脉彩超 缺图 1 张',d:'B超 · 姚****凌'},
+     {k:'contra',t:'血压 168/98 已标重大阳性，但结论区无对应描述',d:'一般检查'},
+     {k:'over',t:'LDL-C 4.12↑ 未列诊断',d:'检验科'}
+   ]},
+  {id:'900045501',name:'盛****珂',sex:'男',age:42,cat:'健康体检',unit:'浙江省电力设计院',time:'11-19 10:20',done:20,total:22,miss:2,noimg:0,contra:1,over:0,st:'待核对',pid:null,
+   issues:[
+     {k:'miss',t:'大便常规、碳13 呼气试验 均未检，无理由',d:'检验科 / 呼气试验'},
+     {k:'contra',t:'检验科 2 项电子签名缺图',d:'检验科'}
+   ]},
+  {id:'900045509',name:'陶****颖',sex:'女',age:36,cat:'健康体检',unit:'蚂蚁集团',time:'11-21 15:41',done:23,total:25,miss:1,noimg:1,contra:0,over:1,st:'待核对',pid:null,
+   issues:[
+     {k:'miss',t:'妇科（未婚）未检，无理由',d:'妇科'},
+     {k:'noimg',t:'乳腺彩超 缺图 2 张',d:'B超'},
+     {k:'over',t:'总胆固醇 6.21↑ 未在科室诊断中体现',d:'检验科'}
+   ]},
+  {id:'900045540',name:'薛****哲',sex:'女',age:28,cat:'入职体检',unit:'清橙健康',time:'11-22 09:30',done:18,total:19,miss:1,noimg:0,contra:0,over:0,st:'待核对',pid:null,
+   issues:[{k:'miss',t:'色觉未查（入职体检必查项）',d:'眼科'}]},
+  {id:'900045587',name:'林****博',sex:'男',age:35,cat:'健康体检',unit:'蚂蚁集团',time:'11-22 11:02',done:24,total:24,miss:0,noimg:0,contra:0,over:0,st:'待核对',auto:true,pid:null,issues:[]},
+  {id:'900045603',name:'柯****怡',sex:'女',age:29,cat:'健康体检',unit:'蚂蚁集团',time:'11-22 08:12',done:23,total:23,miss:0,noimg:0,contra:0,over:0,st:'待核对',auto:true,pid:null,issues:[]},
+  {id:'900045612',name:'邵****诚',sex:'男',age:38,cat:'健康体检',unit:'浙江省电力设计院',time:'11-22 08:36',done:26,total:26,miss:0,noimg:0,contra:0,over:0,st:'待核对',auto:true,pid:null,issues:[]},
+  {id:'900045618',name:'霍****雯',sex:'女',age:46,cat:'健康体检',unit:'退休人员',time:'11-22 09:05',done:28,total:28,miss:0,noimg:0,contra:0,over:0,st:'待核对',auto:true,pid:null,issues:[]},
+  {id:'900045312',name:'冯****诺',sex:'男',age:44,cat:'健康体检',unit:'蚂蚁集团',time:'11-21 07:15',done:32,total:32,miss:0,noimg:0,contra:0,over:0,st:'已放行',pid:'900045312',issues:[]},
+  {id:'900045552',name:'石****坤',sex:'男',age:37,cat:'健康体检',unit:'浙江省电力设计院',time:'11-20 08:05',done:26,total:26,miss:0,noimg:0,contra:0,over:0,st:'已放行',pid:'900045552',issues:[]},
+  {id:'900045619',name:'严****坤',sex:'女',age:21,cat:'入职体检',unit:'清橙健康',time:'11-22 07:37',done:24,total:24,miss:1,noimg:1,contra:2,over:1,st:'已退回',pid:'900045619',
+   issues:[
+     {k:'miss',t:'色觉为入职必查项，未检不得放行',d:'规则校验'},
+     {k:'noimg',t:'眼压、眼底照相 缺图 2 张',d:'眼科'},
+     {k:'contra',t:'色觉「未查」但眼科结论写「正常」',d:'AI 逻辑核查'},
+     {k:'contra',t:'既往史「无」与耳鼻咽喉科「变应性鼻炎」矛盾',d:'AI 逻辑核查'},
+     {k:'over',t:'总蛋白 88.0↑ 未在科室诊断中体现',d:'检验科'}
+   ]},
+  {id:'900045560',name:'王****兰',sex:'女',age:33,cat:'健康体检',unit:'浙江省电力设计院',time:'11-22 10:58',done:26,total:26,miss:0,noimg:0,contra:0,over:0,st:'已放行',auto:true,pid:null,issues:[]}
+];
+
+/* ================= 状态 ================= */
+const state = {role:'front', nav:'待核对', pid:'900045583', sel:null, tab:'pos', picked:new Set(), rev:'pass', reasons:new Set(['遗漏重要阳性']), drawer:false, dwPin:false, exp:null, fxOpen:false, normOpen:false, autoTab:'manual', qOpen: window.innerWidth>1240, q:'', plOpen:false, pq:'', pnm:'', pst:'', ppos:0, pai:0, pall:false, psort:'', psdir:1, pcol:''};
+const ROLES = {
+  front:{name:'林悦', desc:'前台 / 登记岗', nav:['待核对','已放行','退回记录']},
+  doctor:{name:'章****星', desc:'主检医师', nav:['待写报告','随访待安排','已提交']},
+  review:{name:'沈****安', desc:'总审医师', nav:['待审核','已通过','已退回']}
+};
+const $ = s => document.querySelector(s);
+const esc = s => String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let tTimer=null;
+let dragFrom=null;
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tTimer);tTimer=setTimeout(()=>t.classList.remove('on'),2100);}
+
+/* ================= 前台：核对台 ================= */
+function frontRows(){
+  const map = {'待核对':'待核对','已放行':'已放行','退回记录':'已退回'};
+  return QUEUE.filter(r=>r.st===map[state.nav]);
+}
+function frontPage(){
+  const all = frontRows();
+  const autoRows = all.filter(r=>r.auto);
+  const manualRows = all.filter(r=>!r.auto);
+  const isAuto = state.nav==='待核对' && state.autoTab==='auto';
+  const rows = state.nav==='待核对' ? (isAuto?autoRows:manualRows) : all;
+  const cur = rows.find(r=>r.id===state.pid) || rows[0] || QUEUE[0];
+  return ''
+  + head('结果核对台','前台岗只回答两个问题：结果齐不齐、有没有明显的错。四条规则都满足的人由系统自动核对、自动放行，人工只看不满足的那一批。','front',[
+      ['需人工核对','12','9%','#16394f','规则未全过，必须人工看','fman'],['自动核对通过','116','91%','#0f7a5a','四条全过，未进人工队列','fauto'],['缺图 / 缺项','12','9%','#a86400','硬阻断，需科室补齐','fmiss'],['存在矛盾','9','7%','#5949b4','AI 逻辑核查命中','fcon'],['退回科室','3','4%','#ae342b','等科室回传补检','fback']
+    ],true)
+  + '<div class="split r" style="margin-top:14px">'
+    + '<div class="card" style="min-width:0">'
+      + '<div class="ch"><b>'+(state.nav==='待核对'?(isAuto?'自动核对通过':'需人工核对'):state.nav)+'</b>'+(state.nav==='待核对'?'':'<span class="tag">'+rows.length+' 人</span>')
+        + '<div class="r"><div class="field"><svg width="13" height="13" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="1.8"/></svg><input placeholder="体检号 / 姓名 / 单位"></div>'
+        + '<button class="btn mini">核对规则</button><button class="btn mini gh">导出核对单</button></div></div>'
+      + (state.nav==='待核对'
+          ? '<div class="autobar">'
+            + '<div class="seg">'
+              + '<button class="'+(state.autoTab==='manual'?'on':'')+'" data-auto="manual">需人工核对<span class="c">'+manualRows.length+'</span></button>'
+              + '<button class="'+(state.autoTab==='auto'?'on':'')+'" data-auto="auto">自动核对通过<span class="c">'+autoRows.length+'</span></button>'
+            + '</div>'
+            + '<span class="tag g" style="margin-left:auto">自动核对 R3 已开启</span>'
+            + '<div class="autonote">'
+              + '<span class="rc">科室完成 100%</span><span class="rc">影像齐全</span><span class="rc">无逻辑矛盾</span><span class="rc">异常均有诊断</span>'
+              + '<span class="rcres">四条全过 → 自动放行；任一条不过 → 转人工</span>'
+            + '</div>'
+          + '</div>'
+          : '')
+      + '<div class="tw"><table class="t qt"><thead><tr>'
+        + '<th style="width:30px"><span class="cbx" data-act="all"></span></th>'
+        + '<th>体检号</th><th>姓名</th><th>类别 / 单位</th><th style="width:100px">科室完成度</th><th style="width:112px">'+(isAuto?'规则校验':'问题')+'</th><th class="hs" style="width:60px">到检</th><th style="width:90px">操作</th>'
+      + '</tr></thead><tbody>'
+      + rows.map(r=>{
+          const on = r.id===cur.id;
+          const picked = state.picked.has(r.id);
+          const pct = Math.round(r.done/r.total*100);
+          const nm = r.pid ? '<a style="color:var(--navy);font-weight:600;cursor:pointer;text-decoration:none">'+esc(r.name)+'</a>' : '<b style="font-weight:600">'+esc(r.name)+'</b>';
+          const issueCell = r.auto
+            ? '<span class="tag g">4 / 4 通过</span>'
+            : '<div style="display:flex;gap:3px">'
+                + (r.miss?'<span class="pill a">缺'+r.miss+'</span>':'')
+                + (r.noimg?'<span class="pill r">图'+r.noimg+'</span>':'')
+                + (r.contra?'<span class="pill v">矛'+r.contra+'</span>':'')
+                + (r.over?'<span class="pill a">超'+r.over+'</span>':'')
+                + (!r.miss&&!r.noimg&&!r.contra&&!r.over?'<span class="tag g">无问题</span>':'')
+              + '</div>';
+          const opCell = r.auto
+            ? '<button class="btn mini gh" data-act="spotcheck" data-id="'+r.id+'">抽查</button> <button class="btn mini gh" data-act="undoauto" data-id="'+r.id+'">撤销</button>'
+            : (r.st==='待核对'
+                ? '<button class="btn mini '+((r.miss||r.noimg)?'':'ok')+'" data-act="pass1" data-id="'+r.id+'" '+((r.miss||r.noimg)?'disabled':'')+'>放行</button> <button class="btn mini dan" data-act="back1" data-id="'+r.id+'">退回</button>'
+                : '<span class="tag '+(r.st==='已放行'?'g':'r')+'">'+r.st+'</span>');
+          return '<tr class="'+(on?'on':'')+'" data-row="'+r.id+'">'
+            + '<td><span class="cbx '+(picked?'on':'')+'" data-pick="'+r.id+'">'+(picked?'✓':'')+'</span></td>'
+            + '<td class="pid">'+r.id+'</td>'
+            + '<td>'+nm+'<div class="note" style="font-size:10.5px">'+r.sex+' · '+r.age+' 岁</div></td>'
+            + '<td>'+esc(r.cat)+'<div class="note hs" style="font-size:10.5px">'+esc(r.unit)+'</div></td>'
+            + '<td><div class="prog"><div class="b '+(pct<100?'part':'')+'"><i style="width:'+pct+'%"></i></div><span class="n">'+r.done+'/'+r.total+'</span></div></td>'
+            + '<td>'+issueCell+'</td>'
+            + '<td class="mono hs" style="font-size:10.5px;color:var(--mut)">'+r.time+'</td>'
+            + '<td style="white-space:nowrap">'+opCell+'</td>'
+          + '</tr>';
+        }).join('')
+      + '</tbody></table></div>'
+      + '<div class="cb" style="border-top:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:9px 13px">'
+        + (isAuto
+            ? '<span class="note">自动放行后 24 小时内可撤销；撤销即转人工复核，规则与操作都留痕。</span>'
+              + '<button class="btn mini ok" style="margin-left:auto" data-act="autopass">立即放行 '+autoRows.length+' 人</button>'
+            : '<span class="note">缺项、缺图为硬阻断：整行放行按钮不可用，必须逐条处理或退回。</span>')
+        + '<span style="margin-left:auto" class="note">共 '+rows.length+' 条</span></div>'
+    + '</div>'
+    + finderHTML(cur)
+  + '</div>';
+}
+function finderHTML(p){
+  const groups = [
+    {k:'miss',t:'缺项（未检 / 弃检）',cls:'a',icon:'!',hint:'缺理由或必查项，不得放行'},
+    {k:'noimg',t:'缺图',cls:'a',icon:'图',hint:'报告已出但影像未回传'},
+    {k:'contra',t:'明显矛盾',cls:'v',icon:'≠',hint:'AI 逻辑核查发现前后不一致'},
+    {k:'over',t:'超范围未处理',cls:'',icon:'↑',hint:'指标异常，科室未给诊断'}
+  ];
+  const items = p.issues || [];
+  const blocked = items.some(i=>i.k==='miss'||i.k==='noimg');
+  return '<div class="card finder">'
+    + '<div class="fh"><div class="ring" style="--p:'+Math.round(p.done/p.total*100)+'%"><span>'+Math.round(p.done/p.total*100)+'%</span></div>'
+      + '<div style="flex:1;min-width:0"><div class="nm">'+esc(p.name)+'</div>'
+      + '<div class="mt">'+p.id+' · '+p.sex+' · '+p.age+' 岁</div>'
+      + '<div class="chips"><span class="tag">'+esc(p.cat)+'</span><span class="tag">'+esc(p.unit)+'</span><span class="tag '+(p.auto?'g':(p.st==='待核对'?'a':(p.st==='已放行'?'g':'r')))+'">'+(p.auto?'自动放行':p.st)+'</span></div></div>'
+    + '</div>'
+    + (items.length ? groups.map(g=>{
+        const list = items.filter(i=>i.k===g.k);
+        if(!list.length) return '';
+        return '<div class="fgroup"><div class="gt"><b>'+g.t+'</b><span class="c">'+list.length+'</span><span style="margin-left:auto">'+g.hint+'</span></div>'
+          + list.map(i=>'<div class="fitem"><span class="ix '+g.cls+'">'+g.icon+'</span>'
+              + '<div class="tx">'+esc(i.t)+'<div class="dm">'+esc(i.d)+'</div></div>'
+              + '<div class="op"><button class="btn mini gh" data-act="notify">通知科室</button><button class="btn mini gh" data-act="ack">已确认</button></div></div>').join('')
+          + '</div>';
+      }).join('')
+      : '<div class="okbox"><svg width="14" height="14" viewBox="0 0 24 24"><path d="m5 12.5 4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'
+        + '<div><b>四条规则全部通过</b>：科室完成 100%、影像齐全、无逻辑矛盾、异常均有科室诊断。'
+        + '<div style="margin-top:3px;font-size:10.5px;color:#4b7f6d">系统已在 '+p.time+' 自动放行 · 规则版本 R3 · 人工无需介入</div></div></div>')
+    + (p.auto ? '' : (p.st==='待核对'
+        ? (blocked
+            ? '<div class="blockbox">存在硬阻断项，本单不能放行。处理后自动解除。</div>'
+            : '<div class="okbox" style="background:#f7fafc;border-color:#dfe8ed;color:var(--sub)">无硬阻断，可放行至主检。</div>')
+        : ''))
+    + '<div class="cb" style="border-top:1px solid var(--line);display:flex;gap:7px">'
+      + (p.auto
+          ? '<button class="btn" style="flex:1" data-act="report">查看报告</button><button class="btn dan" style="flex:1" data-act="undoauto" data-id="'+p.id+'">撤销 · 转人工</button>'
+          : (p.st==='待核对'
+          ? '<button class="btn" style="flex:1" data-act="back1" data-id="'+p.id+'">退回科室补检</button>'
+            + '<button class="btn ok" style="flex:1" data-act="pass1" data-id="'+p.id+'" '+(blocked?'disabled':'')+'>核对通过 · 放行</button>'
+          : (p.st==='已放行'
+              ? '<button class="btn" style="flex:1" data-act="report">查看报告</button><button class="btn dan" style="flex:1" data-act="undo">撤销放行</button>'
+              : '<button class="btn" style="flex:1" data-act="notify">重新通知科室</button><button class="btn soft" style="flex:1" data-act="check">转人工复核</button>')))
+    + '</div></div>';
+}
+
+/* ================= 主检：工作台 ================= */
+function doctorQueue(){
+  const base = ['900045312','900045619','900045552','900045509','900045583'];
+  return base.map(id=>PAT[id]).filter(p=>{
+    if(state.nav==='待写报告') return p.status==='待写报告';
+    if(state.nav==='随访待安排') return p.follow.need && p.status!=='待审核';
+    return p.status==='待审核'||p.status==='已退回';
+  });
+}
+function doctorPage(){
+  const q = doctorQueue();
+  const p = q.find(x=>x.id===state.pid) || q[0] || PAT['900045312'];
+  return head('总检工作台','上面「待写报告」那张卡片就是入口：点开拉出人员抽屉，列头里输体检号或姓名就地筛人，点一行载入总检、抽屉随即收起。中间看阳性结果、右边写诊断建议，两列并排对照；人员档案另开一个抽屉，需要核对身份与既往史时再拉开。','doctor',[
+      ['待写报告','27','68%','#16394f','今天要写完的份数','rep'],['今日已完成','12','30%','#0f7a5a','含自动核对放行 5 份','done'],['需安排随访','19','48%','#5949b4','按诊断顺序生成','follow'],['AI 待处理','6','15%','#a86400','矛盾 2 · 超范围 4','ai']
+    ],true)
+  + '<div class="split dc" style="margin-top:14px">'
+    + '<div style="min-width:0">'+patBar(p,doctorCount('待写报告'))+tabBar(p)+tabBody(p)+'</div>'
+    + '<div style="min-width:0">'+dxPanel(p)+'</div>'
+  + '</div>'
+  + (state.drawer ? drawerHTML(p, !!state.dwPin) : '');
+}
+
+/* 人员列表抽屉：KPI 卡片通用（列头可点击检索） */
+const PLMODES = {
+  rep:   {t:'待写报告',   sub:'当前医生队列 · 选中即进入总检', prof:'doc',   test:o=>o.p && o.p.status==='待写报告'},
+  done:  {t:'今日已完成', sub:'今天已提交总审的份数',           prof:'doc',   test:o=>o.p && (o.p.status==='待审核'||o.p.status==='已通过')},
+  follow:{t:'需安排随访', sub:'结论里带随访要求的人员',         prof:'doc',   test:o=>o.p && o.p.follow && o.p.follow.need && o.p.status!=='待审核'},
+  ai:    {t:'AI 待处理',  sub:'还有 AI 核查项没处理的人员',     prof:'doc',   test:o=>o.p && o.p.ai && o.p.ai.length > 0},
+  fman:  {t:'需人工核对', sub:'规则未全过，必须人工看的一批',   prof:'front', test:o=>!o.row.auto && /待核对/.test(plStatOf(o))},
+  fauto: {t:'自动核对通过', sub:'四条规则全过，未进人工队列',   prof:'front', test:o=>!!o.row.auto},
+  fmiss: {t:'缺图 / 缺项', sub:'硬阻断：整行放行按钮不可用',      prof:'front', test:o=>plMissOf(o) > 0},
+  fcon:  {t:'存在矛盾',   sub:'AI 逻辑核查或超范围命中',        prof:'front', test:o=>plConOf(o) > 0},
+  fback: {t:'退回科室',   sub:'等科室回传补检 / 已完成补检重交', prof:'front', test:o=>/已退回|退回科室/.test(plStatOf(o))},
+  rev:   {t:'待审核',     sub:'等你判能不能发的份数',            prof:'doc',   test:o=>o.p && o.p.status==='待审核'},
+  rpass: {t:'今日已通过', sub:'今天已放行的报告',                prof:'doc',   test:o=>o.p && o.p.status==='已通过'},
+  rback: {t:'今日退回',   sub:'均附结构化退回理由',              prof:'doc',   test:o=>o.p && o.p.status==='已退回'},
+  rv2:   {t:'二次提交',   sub:'上次退回后重新提交的份数',        prof:'doc',   test:o=>o.p && String(o.p.ver||'v1') !== 'v1'}
+};
+function plMode(){ return PLMODES[state.plKey] || PLMODES.rep; }
+
+function plistPool(){
+  const seen = new Set(), out = [];
+  Object.keys(PAT).forEach(k=>{ const p = PAT[k]; out.push({p, row: QUEUE.find(r=>r.id===p.id) || p}); seen.add(p.id); });
+  QUEUE.forEach(r=>{ if(!seen.has(r.id)) out.push({p:null, row:r}); });
+  return out;
+}
+function plStatOf(o){
+  const r = o.row, p = o.p;
+  if(plMode().prof === 'front' && r && r.st) return r.st;
+  return p ? p.status : (r && r.st ? r.st : '尚未开始总检');
+}
+function plPosOf(o){ return o.p ? o.p.findings.filter(g=>g.sev).length : 0; }
+function plAiOf(o){ return (o.p && o.p.ai) ? o.p.ai.length : 0; }
+function plMissOf(o){ const r = o.row; return (r.miss|0) + (r.noimg|0) + (o.p ? 0 : 0); }
+function plConOf(o){ const r = o.row; return (r.contra|0) + (r.over|0); }
+function plKey(o,k){
+  if(k==='pos') return plPosOf(o);
+  if(k==='ai') return plAiOf(o);
+  if(k==='miss') return plMissOf(o);
+  if(k==='con') return plConOf(o);
+  if(k==='st') return plStatOf(o);
+  if(k==='name') return String(o.row.name);
+  return String(o.row.id);
+}
+function plFiltered(){
+  const base = plistPool().filter(plMode().test);
+  const q = String(state.pq||'').trim().toLowerCase();
+  const nm = String(state.pnm||'').trim().toLowerCase();
+  const st = state.pst || '', pmin = state.ppos|0, amin = state.pai|0;
+  let rows = base.filter(o=>{
+    if(q){
+      const hay = (o.row.id+' '+o.row.name+' '+o.row.unit).toLowerCase();
+      if(!hay.includes(q)) return false;
+    }
+    if(nm && !(String(o.row.name)+' '+String(o.row.unit)).toLowerCase().includes(nm)) return false;
+    if(st){
+      if(st === '尚未开始总检'){ if(o.p) return false; }
+      else if(plStatOf(o) !== st) return false;
+    }
+    if(pmin && plKey(o, plMode().prof==='front'?'miss':'pos') < pmin) return false;
+    if(amin && plKey(o, plMode().prof==='front'?'con':'ai') < amin) return false;
+    return true;
+  });
+  if(state.psort){
+    const k = state.psort, d = state.psdir > 0 ? 1 : -1;
+    rows = rows.slice().sort((a,b)=>{
+      const va = plKey(a,k), vb = plKey(b,k);
+      if(typeof va === 'number' && typeof vb === 'number') return (va-vb)*d;
+      return String(va).localeCompare(String(vb),'zh')*d;
+    });
+  }
+  return rows;
+}
+function plistRows(){ return plFiltered(); }
+
+function plRowHTML(o){
+  const p = o.p, r = o.row, prof = plMode().prof;
+  const st = plStatOf(o);
+  const cls = /退回/.test(st) ? 'r' : (/待审核|已放行|已通过/.test(st) ? 'b' : (/待核对|尚未开始/.test(st) ? '' : 'g'));
+  const c4 = prof === 'front' ? plMissOf(o) : plPosOf(o);
+  const c5 = prof === 'front' ? plConOf(o) : plAiOf(o);
+  const go = prof === 'doc' && p;
+  return '<tr data-pl="'+r.id+'" class="'+(go?'':'off')+(r.id===state.pid?' on':'')+'" title="'+(go?'进入总检 · '+esc(st):(p?'该人员不在可进入总检的状态':'尚未开始总检，先到前台核对'))+'">'
+    + '<td class="idc">'+r.id+'</td>'
+    + '<td><span class="nm">'+esc(r.name)+'</span><span class="sm">'+r.sex+' '+r.age+' 岁 · '+esc(r.unit)+'</span></td>'
+    + '<td><span class="tag '+cls+'">'+esc(st)+'</span></td>'
+    + '<td class="r"><span class="pos'+(c4?'':' zero')+'">'+c4+'</span></td>'
+    + '<td class="r"><span class="aic'+(c5?'':' zero')+'">'+c5+'</span></td>'
+  + '</tr>';
+}
+
+function plBodyHTML(rows){
+  if(!rows.length){
+    return '<tr><td colspan="5"><div class="pempty"><b>这一栏暂时没有人</b>'
+      + '当前筛选条件下查不到记录<br>点列头的「清除」可放宽条件，体检号为 9 位数字</div></td></tr>';
+  }
+  return rows.map(plRowHTML).join('');
+}
+
+function plBarHTML(){
+  const c = state.pcol, prof = plMode().prof;
+  if(!c || c === 'id') return '';
+  const title = {name:'姓名 · 单位', st:'状态', pos: prof==='front'?'缺图 / 缺项':'阳性项', ai: prof==='front'?'矛盾 / 超范围':'AI 核查'}[c] || '';
+  let ctl = '';
+  if(c === 'name'){
+    ctl = '<input id="plFName" class="fi" autocomplete="off" placeholder="姓名或单位关键字" value="'+esc(state.pnm||'')+'">';
+  } else if(c === 'st'){
+    const opts = [['','全部','pall'],['待写报告','待写报告',''],['待审核','待审核',''],['已通过','已通过',''],['已退回','已退回',''],['待核对','待核对',''],['尚未开始总检','尚未开始','']];
+    ctl = '<div class="fc">'+opts.map(o=>{
+      const on = o[2] === 'pall' ? !!state.pall : ((state.pst||'') === o[0] && !state.pall);
+      return '<button class="chip'+(on?' on':'')+'" data-pf="st" data-v="'+o[0]+'" data-pall="'+(o[2]?'1':'')+'">'+o[1]+'</button>';
+    }).join('')+'</div>';
+  } else {
+    const num = c === 'pos' ? (state.ppos|0) : (state.pai|0);
+    const opts = c === 'pos' ? [0,1,5,10] : [0,1,3];
+    ctl = '<div class="fc">'+opts.map(v=>'<button class="chip'+(num===v?' on':'')+'" data-pf="'+c+'" data-v="'+v+'">'+(v?('≥'+v):'全部')+'</button>').join('')+'</div>';
+  }
+  const arrow = state.psort === c ? (state.psdir > 0 ? '↑ 升序' : '↓ 降序') : '⇅ 排序';
+  return '<div class="pbarwp"><div class="pbar"><span class="lbl">' + title + '</span>' + ctl
+    + '<button class="btn mini gh" data-psort="'+c+'" title="按此列排序">'+arrow+'</button>'
+    + '<button class="btn mini gh" data-pclear="'+c+'" title="清除此列条件">清除</button>'
+  + '</div></div>';
+}
+
+function plistHTML(){
+  const m = plMode(), rows = plistRows();
+  const anyF = !!(state.pq || state.pnm || state.pst || state.ppos || state.pai || state.pall || state.psort);
+  const thCls = k => (state.pcol === k || state.psort === k ? ' on' : '');
+  const arw = k => '<i>' + (state.psort === k ? (state.psdir > 0 ? '↑' : '↓') : '▾') + '</i>';
+  const c4 = m.prof === 'front' ? ['缺·图','pos'] : ['阳性','pos'];
+  const c5 = m.prof === 'front' ? ['矛盾','ai'] : ['AI','ai'];
+  return '<div class="pdscrim" data-plist="close"></div>'
+  + '<aside class="pdrawer">'
+    + '<div class="pdh"><b id="plTitle">'+m.t+'</b><span class="mono" id="plCount">'+rows.length+'</span>'
+      + '<span class="sp2"><span class="hint" id="plHint">'+(anyF?'已筛选 · 点列头可再收紧':m.sub)+'</span>'
+      + '<button class="btn mini" data-plist="close">✕ 关闭</button></span></div>'
+    + '<div id="plBar">'+plBarHTML()+'</div>'
+    + '<div class="ptwrap"><table class="pt">'
+      + '<colgroup><col style="width:27%"><col><col style="width:21%"><col style="width:62px"><col style="width:54px"></colgroup>'
+      + '<thead><tr>'
+        + '<th class="q'+(state.pq?' on':'')+'" data-plcol="id" title="点击输入体检号 / 姓名"><span class="fld"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="10.5" cy="10.5" r="6.2"/><path d="m15.4 15.4 4.2 4.2" stroke-linecap="round"/></svg>'
+        + '<input id="plInput" autocomplete="off" spellcheck="false" placeholder="体检号 / 姓名" value="'+esc(state.pq||'')+'"></span></th>'
+        + '<th data-plcol="name" class="'+thCls('name').trim()+'"><span class="th">姓名 · 单位'+arw('name')+'</span></th>'
+        + '<th data-plcol="st" class="'+thCls('st').trim()+'"><span class="th">状态'+arw('st')+'</span></th>'
+        + '<th class="r '+thCls('pos').trim()+'" data-plcol="pos" title="点开筛选 / 排序"><span class="th">'+c4[0]+arw('pos')+'</span></th>'
+        + '<th class="r '+thCls('ai').trim()+'" data-plcol="ai" title="点开筛选 / 排序"><span class="th">'+c5[0]+arw('ai')+'</span></th>'
+      + '</tr></thead>'
+      + '<tbody id="plBody">'+plBodyHTML(rows)+'</tbody>'
+    + '</table></div>'
+    + '<div class="pdf"><span class="dot"></span><span id="plTip">'+(m.prof==='doc'?'点列头筛人 / 排序，点一行载入并收起':'点列头筛人 / 排序；这一批只做核对与退回')+'</span></div>'
+  + '</aside>';
+}
+
+function paintPL(rebuildBar){
+  const rows = plistRows(), m = plMode();
+  const anyF = !!(state.pq || state.pnm || state.pst || state.ppos || state.pai || state.pall || state.psort);
+  const body = $('#plBody');
+  if(body) body.innerHTML = plBodyHTML(rows);
+  const c = $('#plCount'); if(c) c.textContent = rows.length;
+  const h = $('#plHint'); if(h) h.textContent = anyF ? '已筛选 · 点列头可再收紧' : m.sub;
+  if(rebuildBar){ const bar = $('#plBar'); if(bar) bar.innerHTML = plBarHTML(); }
+}
+
+function closePL(){
+  state.plOpen = false;
+  state.pcol = '';
+  render();
+}
+
+function openPL(focus, key, keepRole){
+  const k = key || state.plKey || 'rep';
+  if(!keepRole && state.role !== 'doctor'){
+    state.role = 'doctor';
+    state.nav = '待写报告';
+    const cp = PAT[state.pid];
+    if(!cp || cp.status !== '待写报告') state.pid = '900045312';
+    state.sel = null; state.exp = null; state.drawer = false; state.fxOpen = false; state.normOpen = false;
+  }
+  if(k !== state.plKey){
+    state.plKey = k;
+    state.pq = ''; state.pnm = ''; state.pst = ''; state.ppos = 0; state.pai = 0; state.pall = false;
+    state.psort = ''; state.psdir = 1; state.pcol = '';
+  }
+  state.plOpen = true;
+  render();
+  const i = $('#plInput');
+  if(i && focus) i.focus();
+}
+/* 紧凑患者条：点开抽屉 */
+function patBar(p,n){
+  const dwOpen = state.drawer, dwPin = dwOpen && state.dwPin;
+  return '<div class="card patbar" data-drawer="'+(dwOpen?'0':'1')+'">'
+    + '<button class="btn mini qchip" data-plist="open" data-key="rep" title="打开待写报告人员列表">☰ 待写报告 '+n+'</button>'
+    + '<div class="avatar">'+esc(p.name.slice(0,1))+'</div>'
+    + '<div style="flex:1;min-width:0">'
+      + '<div class="nm">'+esc(p.name)+'<span class="m">'+p.sex+' · '+p.age+' 岁 · '+esc(p.cat)+'</span>'
+        + (p.grade!=='普通'?'<span class="tag a">'+esc(p.grade)+'</span>':'')
+        + (p.ver!=='v1'?'<span class="tag r">'+esc(p.ver)+'</span>':'')+'</div>'
+      + '<div class="mt">'+p.id+' · '+esc(p.unit)+' · '+p.date+' '+p.time+'</div>'
+    + '</div>'
+    + '<span class="tag b">'+esc(p.status)+'</span>'
+    + '<span class="popen">'+(dwPin?'人员档案已固定':'人员档案')+'<span class="chev">›</span></span>'
+  + '</div>';
+}
+
+/* 人员档案抽屉 */
+function drawerHTML(p,dock){
+  const stat = [
+    ['科室结果', p.done, '#16394f'],
+    ['阳性项', p.findings.filter(g=>g.sev).length, '#a86400'],
+    ['诊断', p.dx.length, '#5949b4'],
+    ['随访', p.follow.need?p.follow.cycle:'无', '#0f7a5a']
+  ];
+  return (dock ? '' : '<div class="scrim" data-drawer="0"></div>')
+  + '<aside class="drawer'+(dock?' dock':'')+'">'
+    + '<div class="dh"><b>人员档案</b><span class="mono">'+p.id+'</span>'
+      + '<span class="dwh">'
+      + (dock
+        ? '<button class="btn mini gh" data-drawer="unpin" title="取消固定，回到浮层抽屉"><span class="dwpindot"></span>已固定 · 取消</button>'
+        : '<button class="btn mini gh" data-drawer="pin" title="固定到界面右侧，与人同高并排查看">⌖ 固定到界面</button>')
+      + '<button class="btn mini gh" data-drawer="0" title="关闭">✕</button>'
+      + '</span></div>'
+    + '<div class="db">'
+      + '<div class="dtop"><div class="avatar" style="width:46px;height:46px;font-size:17px;border-radius:11px">'+esc(p.name.slice(0,1))+'</div>'
+        + '<div style="min-width:0"><div class="dnm">'+esc(p.name)+'</div><div class="dmt">'+p.sex+' · '+p.age+' 岁 · '+esc(p.cat)+'</div></div>'
+        + '<span class="tag b" style="margin-left:auto">'+esc(p.ver)+'</span></div>'
+      + '<div class="dsec">基本信息</div>'
+      + '<div class="dgrid">'
+        + '<div>体检号<b class="mono">'+p.id+'</b></div><div>类别<b>'+esc(p.cat)+'</b></div>'
+        + '<div style="grid-column:1/-1">单位<b>'+esc(p.unit)+'</b></div>'
+        + '<div>电话<b class="mono">'+esc(p.phone)+'</b></div><div>婚姻<b>'+esc(p.marry)+'</b></div>'
+        + '<div>体检日期<b class="mono">'+p.date+'</b></div><div>到检时间<b class="mono">'+p.time+'</b></div>'
+        + '<div>主检医生<b>'+esc(p.doc)+'</b></div><div>提交时间<b class="mono">'+esc(p.submit)+'</b></div>'
+      + '</div>'
+      + '<div class="dsec">本次概览</div>'
+      + '<div class="dstat">'+stat.map(s=>'<div><span>'+s[0]+'</span><b style="color:'+s[2]+'">'+s[1]+'</b></div>').join('')+'</div>'
+      + '<div class="dsec">历年摘要<span style="margin-left:auto;font-weight:400">2023 → 本次</span></div>'
+      + '<div class="dmini">'
+        + '<div><span>体重指数</span><b class="mono">24.1 → <em>26.2</em></b></div>'
+        + '<div><span>尿酸</span><b class="mono">392 → <em>448</em></b></div>'
+        + '<div><span>TSH</span><b class="mono">4.2 → <em>6.57</em></b></div>'
+        + '<div><span>肺结节</span><b class="mono">3mm → <em>5*3mm</em></b></div>'
+      + '</div>'
+      + '<div class="dsec">AI 核查<span style="margin-left:auto;font-weight:400">'+p.ai.length+' 条</span></div>'
+      + (p.ai.length? p.ai.map((a,i)=>'<div class="dai"><span class="mono">'+(i+1)+'</span><p>'+esc(a)+'</p>'
+          +'<div><button class="btn mini gh" data-act="adopt">采纳</button><button class="btn mini gh" data-act="ignore">忽略</button></div></div>').join('')
+          : '<div class="note">本份无需要处理的核查项。</div>')
+    + '</div>'
+    + '<div class="df"><button class="btn" style="flex:1" data-act="history">历年对比</button>'
+      + '<button class="btn" style="flex:1" data-act="pacs">PACS 影像</button>'
+      + '<button class="btn pri" style="flex:1" data-act="report">预览报告</button></div>'
+  + '</aside>';
+}
+function tabBar(p){
+  const tabs = [['pos','阳性结果',p.findings.filter(g=>g.sev).length],['all','全部结果',p.findings.reduce((s,g)=>s+g.items.length,0)],['his','历年记录',4]];
+  return '<div class="seg" style="margin:10px 0 0;width:100%">'
+    + tabs.map(t=>'<button class="'+(state.tab===t[0]?'on':'')+'" data-tab="'+t[0]+'" style="flex:1;justify-content:center;height:31px">'+t[1]+'<span class="c">'+t[2]+'</span></button>').join('')
+  + '</div>';
+}
+/* 左列：指标行 + 行内展开依据 */
+function rowHTML(p,g,it,key){
+  const exp = state.exp===key;
+  const raw = String(it.v).trim();
+  const isNum = /^-?\d+(\.\d+)?$/.test(raw);
+  return '<div class="prow '+(exp?'open':'')+'" data-exp="'+key+'">'
+      + '<span class="sev '+(g.sev||'D')+'">'+(g.sev||'·')+'</span>'
+      + '<div class="pname">'+esc(it.l)+'<span class="pdept">'+esc(g.dept)+'</span></div>'
+      + '<div class="pval">'+esc(raw)+(it.f?'<i class="'+(it.f==='↑'?'up':'dn')+'">'+it.f+'</i>':'')
+        + (it.r?'<span class="prg">'+esc(it.r)+'</span>':'')+'</div>'
+      + '<span class="chev">'+(exp?'⌃':'⌄')+'</span>'
+    + '</div>'
+    + (exp ? '<div class="pexp">'+expBody(p,g,it,isNum,raw)+'</div>' : '');
+}
+function expBody(p,g,it,isNum,raw){
+  const bars = [0.74,0.82,0.9,1].map((m,i)=>{
+    const h = Math.max(12,Math.min(100, m*92));
+    return '<div class="b'+((i===3&&(it.f||g.sev))?' hi':'')+'"><i style="height:'+h+'%"></i><span>'+(i===3?'本次':(2023+i))+'</span></div>';
+  }).join('');
+  return '<div class="ebar"><span>编码 '+esc(it.code)+'</span><span>'+esc(g.doc)+'</span><span>'+g.t+'</span>'
+      + '<span>'+(it.r?'参考 '+esc(it.r):'无参考区间')+'</span></div>'
+    + (isNum
+        ? '<div class="trend etrend">'+bars+'</div>'
+          + '<div class="note" style="margin-bottom:8px">'+(it.f?'连续多年高于参考上限，本次仍偏高 → 建议写入结论并明确复查时间。':'历年稳定在区间内，仅作对照。')+'</div>'
+        : '<div class="note" style="margin-bottom:8px;padding:7px 9px;border:1px solid var(--line);border-radius:5px;background:#fff">上次（2025-03-14）：'+esc(raw)
+          + '<br><span style="color:var(--warn)">本次与上次描述基本一致，可写「较前相仿」</span></div>')
+    + '<div class="aiq" style="margin-bottom:8px"><div class="hd">AI 判读 <span class="n">建议</span></div><p>'
+      + ((it.f||g.sev)?'该项异常已连续 2 年，建议列入随访；若与去年相仿，可写「较前相仿」。':'该项正常，不建议单列诊断。')+'</p></div>'
+    + '<div class="eact"><button class="btn mini pri" data-act="usedx">写入诊断</button>'
+      + '<button class="btn mini" data-act="addfu">加入随访</button>'
+      + '<button class="btn mini gh" data-act="ignore">本条不显示</button></div>';
+}
+function tabBody(p){
+  if(state.tab==='his') return hisList(p);
+  const groups = state.tab==='pos' ? p.findings.filter(g=>g.sev) : p.findings;
+  const norm = state.tab==='all' ? groups.filter(g=>!g.sev) : [];
+  const abn = state.tab==='all' ? groups.filter(g=>g.sev) : groups;
+  return '<div class="card" style="margin-top:10px">'
+    + '<div class="ch" style="padding:8px 12px"><b>'+(state.tab==='pos'?'阳性结果':'全部结果')+'</b>'
+      + '<span class="tag">'+abn.length+' 个科室</span>'
+      + '<div class="r"><span class="note">点一行展开依据</span></div></div>'
+    + '<div class="plist">'
+      + abn.map(g=>{
+          const gidx = p.findings.indexOf(g);
+          return '<div class="grp"><b>'+esc(g.dept)+'</b><span class="dm">'+esc(g.doc)+' '+g.t+'</span>'
+            + '<span class="r">'+(g.sev?'<span class="sev '+g.sev+'">'+g.sev+'</span>':'<span class="tag g">正常</span>')+'<span class="note">'+g.items.length+' 项</span></span></div>'
+            + g.items.map((it,ii)=>rowHTML(p,g,it,gidx+'-'+ii)).join('');
+        }).join('')
+      + (norm.length
+          ? '<button class="foldbtn" data-act="toggleNorm">'+(state.normOpen?'收起':'展开')+'其余 '+norm.length+' 个科室结果正常<span class="chev">'+(state.normOpen?'⌃':'⌄')+'</span></button>'
+            + (state.normOpen ? norm.map(g=>{
+                const gidx = p.findings.indexOf(g);
+                return '<div class="grp"><b>'+esc(g.dept)+'</b><span class="dm">'+esc(g.doc)+' '+g.t+'</span>'
+                  + '<span class="r"><span class="tag g">正常</span></span></div>'
+                  + g.items.map((it,ii)=>rowHTML(p,g,it,gidx+'-'+ii)).join('');
+              }).join('') : '')
+          : '')
+    + '</div>'
+    + '<div class="cb" style="border-top:1px solid var(--line);padding:8px 12px;display:flex;align-items:center;gap:8px">'
+      + '<span class="note">判定后直接写入右侧诊断，两边不用来回滚。</span>'
+      + '<span class="note" style="margin-left:auto">'+abn.length+' 科室 / '+abn.reduce((s,g)=>s+g.items.length,0)+' 项</span></div>'
+  + '</div>';
+}
+/* 历年：窄栏列表式 */
+function hisList(p){
+  const rows = [
+    ['体重指数','24.1','25.0','25.8','26.2','↑','持续上行'],
+    ['男性腰围','88','90','93','95','↑','持续上行'],
+    ['尿酸','392','408','425','448','↑','持续上行'],
+    ['载脂蛋白E','41','46','52','69','↑','持续上行'],
+    ['TSH','4.2','4.8','5.1','6.57','↑','持续上行'],
+    ['左肺下叶结节','—','3mm','4mm','5*3mm','→','较前相仿']
+  ];
+  return '<div class="card" style="margin-top:10px">'
+    + '<div class="ch" style="padding:8px 12px"><b>历年记录</b><span class="tag">2023 — 2026</span>'
+      + '<div class="r"><span class="note">持续上行才值得写进随访</span></div></div>'
+    + '<div class="hy">'+rows.map(r=>'<div class="hrow"><div class="hn">'+esc(r[0])+'</div>'
+        + '<div class="hv"><span>'+r[1]+'</span><span>'+r[2]+'</span><span>'+r[3]+'</span><b>'+r[4]+' '+r[5]+'</b></div>'
+        + '<span class="tag '+(r[6]==='较前相仿'?'a':'r')+'">'+r[6]+'</span></div>').join('')
+    + '</div>'
+    + '<div class="cb" style="border-top:1px solid var(--line);padding:8px 12px"><span class="note">左列年份依次为 2023 / 2024 / 2025 / 本次</span></div>'
+  + '</div>';
+}
+/* 右列：诊断建议 */
+function dxPanel(p){
+  const f = p.follow;
+  return '<div class="card dxp">'
+    + '<div class="ch" style="padding:8px 12px"><b>诊断建议</b><span class="tag">'+p.dx.length+' 条</span>'
+      + '<div class="r"><button class="btn mini soft" data-act="aisort">AI 排序</button></div></div>'
+    + '<div class="dxb">'
+      + '<div class="sec"><div class="sl"><b>体检结论</b><span class="r"><span class="mono">'+(p.conclusion?p.conclusion.length:0)+' 字</span></span></div>'
+        + '<textarea class="ta" rows="6" style="border-color:#e3eaee" placeholder="覆盖主要阳性与总体判断，80–200 字">'+esc(p.conclusion||'')+'</textarea>'
+        + '<div class="sft"><span>建议先写阳性主次，再给总体判断</span><button class="btn mini soft" data-act="aiwrite">AI 重写</button></div></div>'
+      + '<div class="sec"><div class="sl"><b>总检建议</b></div>'
+        + '<textarea class="ta" rows="5" style="border-color:#e3eaee" placeholder="按诊断顺序给建议，随访项自动并入第 1 条">'+esc(p.advice||'')+'</textarea>'
+        + '<div class="sft"><span>按诊断排序生成</span><button class="btn mini soft" data-act="aiwrite">AI 重写</button></div></div>'
+      + '<div class="sec" style="padding-bottom:6px"><div class="sl"><b>诊断</b><span class="tag">'+p.dx.length+'</span>'
+        + '<span class="note" style="font-size:10px;margin-left:2px">拖动 ⋮ 排序 · 顺序即建议顺序</span>'
+        + '<span class="r"><button class="btn mini" data-act="adddx">+ 添加</button></span></div></div>'
+      + '<table class="t dxt dxlist"><tbody>'
+        + p.dx.map((d,i)=>'<tr data-dx="'+i+'" draggable="true"><td class="dgx" title="按住拖动可排序"><span class="grip"></span></td>'
+            + '<td class="mono" style="color:var(--mut);text-align:center">'+(i+1)+'</td>'
+            + '<td>'+esc(d)+' '+(i===4||i===5?'<span class="tag v" style="margin-left:2px">AI</span>':'')+'</td>'
+            + '<td style="text-align:right;white-space:nowrap"><button class="btn mini gh" data-act="up" data-i="'+i+'" title="上移一位">↑</button><button class="btn mini gh" data-act="down" data-i="'+i+'" title="下移一位">↓</button></td></tr>').join('')
+      + '</tbody></table>'
+      + '<div class="sec" style="border-bottom:0"><div class="sl"><b>随访计划</b><span class="tag '+(f.need?'v':'')+'">'+(f.need?f.cycle:'暂不随访')+'</span>'
+        + '<span class="r"><button class="btn mini gh" data-act="toggleFx">'+(state.fxOpen?'收起':'展开编辑')+'</button></span></div>'
+        + (f.need
+            ? '<div class="fchips"><span class="tag v">需要随访</span><span class="tag">'+esc(f.items||'未选项目')+'</span><span class="tag">'+esc(f.way)+'</span><span class="tag">'+esc(f.owner)+'</span></div>'
+            : '<div class="fchips"><span class="tag">已标记为无需随访</span></div>')
+        + (state.fxOpen ? followEditor(p) : '')
+      + '</div>'
+    + '</div>'
+  + '</div>';
+}
+function followEditor(p){
+  const f = p.follow;
+  return '<div class="fx">'
+    + '<div class="frow"><span class="k">是否随访</span><div class="opt"><button class="'+(f.need?'on':'')+'" data-fneed="1">需要</button><button class="'+(f.need?'':'on')+'" data-fneed="0">无需</button>'
+      + '<button class="ai" data-act="aisug">AI：'+(f.need?'6 个月':'不随访')+'</button></div></div>'
+    + '<div class="frow"><span class="k">周期</span><div class="opt">'+['3 个月','6 个月','12 个月','自定义'].map(c=>'<button class="'+(f.cycle===c?'on':'')+'" data-fcyc="'+c+'">'+c+'</button>').join('')+'</div></div>'
+    + '<div class="frow"><span class="k">项目</span><div><div class="opt">'+['血脂','尿酸','肝肾功能','甲状腺彩超','低剂量胸部 CT','血压监测'].map(c=>'<button class="'+(f.items.indexOf(c)>=0?'on':'')+'" data-fitem="'+c+'">'+c+'</button>').join('')+'</div></div></div>'
+    + '<div class="frow"><span class="k">方式</span><div class="opt">'+['短信','电话','微信','不提醒'].map(c=>'<button class="'+(f.way.indexOf(c)>=0?'on':'')+'" data-fway="'+c+'">'+c+'</button>').join('')+'</div></div>'
+    + '<div class="frow"><span class="k">责任人</span><div class="opt"><button class="on">'+esc(f.owner)+'</button><button>指定医生</button></div></div>'
+    + '<div class="frow"><span class="k">患者告知</span><div class="opt"><button class="on">已口头告知</button><button>待告知</button></div></div>'
+  + '</div>';
+}
+
+/* ================= 总审：审稿台 ================= */
+function reviewQueue(){
+  const base = ['900045552','900045509','900045312','900045583'];
+  return base.map(id=>PAT[id]).filter(p=>{
+    if(state.nav==='待审核') return p.status==='待审核';
+    if(state.nav==='已通过') return p.id==='900045552';
+    return p.status==='已退回';
+  });
+}
+function reviewPage(){
+  const q = reviewQueue();
+  const p = q.find(x=>x.id===state.pid) || q[0] || PAT['900045312'];
+  const isBack = state.rev==='back';
+  return head('总审工作台','总审只做一件事：判断 A 医生的结论能不能发。看报告全文、看差异、看依据，通过或退回，退回必须给结构化理由，理由会原样回到 A 医生的待办里。','review',[
+      ['待审核','35','68%','#16394f','等待你判的份数','rev'],['今日已通过','28','54%','#0f7a5a','平均 3.2 分','rpass'],['今日退回','4','8%','#ae342b','均附结构化理由','rback'],['二次提交','6','12%','#5949b4','上次退回后重交','rv2'],['平均审核','3.2 分','—','#7d919b','目标 ≤4 分钟/份']
+    ],true)
+  + '<div class="split q" style="margin-top:14px">'
+    + '<aside class="card rail"><div class="rh"><b>'+state.nav+'</b><span class="mono">'+q.length+'</span></div><div class="rl">'
+      + q.map(x=>'<div class="rp '+(x.id===p.id?'on':'')+'" data-rpid="'+x.id+'"><div class="av">'+esc(x.name.slice(0,1))+'</div>'
+          + '<div style="min-width:0"><div class="nm">'+esc(x.name)+' <span class="tag" style="font-size:9.5px">'+esc(x.ver)+'</span></div><div class="mt">'+x.id+' · '+esc(x.submit)+'</div></div>'
+          + '<div class="dg">'+(x.ver!=='v1'?'<span class="d r"></span>':'<span class="d g"></span>')+'</div></div>').join('')
+      + '</div></aside>'
+    + '<div class="docin">'+reportHTML(p)+'</div>'
+    + '<aside class="card rpanel" style="position:sticky;top:68px">'+reviewPanel(p)+'</aside>'
+  + '</div>';
+}
+function reportHTML(p){
+  const first = p.ver!=='v1';
+  return '<div class="card">'
+    + '<div class="ver"><span class="vp">'+esc(p.ver)+'</span><span>提交人 '+esc(p.doc)+'</span><span>'+esc(p.submit)+'</span>'
+      + '<span style="margin-left:auto">'+(first?'<span class="tag a">二次提交 · 首次退回：结论遗漏右肾结晶</span>':'<span class="tag">首次提交</span>')+'</span></div>'
+    + '<div class="ph"><div class="avatar">'+esc(p.name.slice(0,1))+'</div>'
+      + '<div style="flex:1;min-width:0"><div class="nm">'+esc(p.name)+'<span class="m">'+p.sex+' · '+p.age+' 岁 · '+esc(p.cat)+'</span></div>'
+        + '<div class="chips"><span class="tag">'+p.id+'</span><span class="tag">'+esc(p.unit)+'</span><span class="tag b">'+(p.status==='待写报告'?'待审核':p.status)+'</span></div>'
+        + '<div class="meta"><div>体检日期<b>'+p.date+'</b></div><div>科室结果<b>'+p.done+'</b></div><div>诊断<b>'+p.dx.length+' 条</b></div><div>随访<b>'+(p.follow.need?esc(p.follow.cycle):'不随访')+'</b></div></div></div>'
+      + '<button class="btn mini" data-act="report">预览报告</button>'
+    + '</div>'
+    + '<div class="cb" style="border-top:1px solid var(--line)">'
+      + '<div class="note" style="margin-bottom:5px">体检结论</div>'
+      + '<div style="font-size:13px;line-height:1.85">'+esc(p.conclusion||'（空）')+'</div>'
+      + '<div class="note" style="margin:12px 0 5px">总检建议</div>'
+      + '<div style="font-size:12.5px;line-height:1.8;white-space:pre-line">'+esc(p.advice||'（空）')+'</div>'
+      + (p.follow.need
+          ? '<div class="note" style="margin:12px 0 5px">随访计划</div><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="tag v">'+esc(p.follow.cycle)+'</span><span class="tag">'+esc(p.follow.items)+'</span><span class="tag">'+esc(p.follow.way)+'</span><span class="tag">'+esc(p.follow.owner)+'</span></div>'
+          : '<div class="note" style="margin:12px 0 5px">随访计划</div><div><span class="tag">标记为无需随访</span></div>')
+      + '<div class="note" style="margin:12px 0 5px">诊断</div>'
+      + '<table class="t dxt"><thead><tr><th style="width:28px">#</th><th>诊断</th><th style="width:56px">来源</th><th style="width:66px">上报</th></tr></thead><tbody>'
+        + p.dx.map((d,i)=>'<tr><td class="mono" style="color:var(--mut)">'+(i+1)+'</td><td>'+esc(d)+'</td><td>'+(i===4?'<span class="tag v">AI</span>':'<span class="tag">医生</span>')+'</td><td>'+(i<10?'<span class="tag g">已上报</span>':'<span class="tag">未上报</span>')+'</td></tr>').join('')
+      + '</tbody></table>'
+    + '</div></div>';
+}
+const AUDIT = {
+  '900045312':{
+    chk:[
+      ['结论覆盖主要阳性',1,'11 个科室中 10 项已体现，未提「右肾结晶」'],
+      ['诊断与指标一致',1,'尿酸、载脂蛋白E、TSH 均有对应'],
+      ['随访计划可执行',1,'6 个月复查，项目与异常项对应'],
+      ['AI 提示已处理',0,'剩 1 条：龋齿与残根矛盾']],
+    diffs:[
+      ['a','补充','TSH 偏高，医生写「亚临床甲减」未附数值'],
+      ['r','遗漏','右肾结晶，建议「多饮水、泌尿外科随访」未写入'],
+      ['g','一致','肺结节描述「较前相仿」与 2025 年记录一致']],
+    ai:'建议补入「右肾结晶」及随访，其余可放行。随访周期 6 个月与异常项匹配。'
+  },
+  '900045552':{
+    chk:[
+      ['结论覆盖主要阳性',1,'3 条诊断均有对应结果，无遗漏'],
+      ['诊断与指标一致',1,'BMI 27.4、总蛋白 86.4、右肺结节均已在列'],
+      ['随访计划可执行',1,'12 个月低剂量 CT，与结节风险匹配'],
+      ['AI 提示已处理',0,'剩 1 条：右肺结节描述缺大小']],
+    diffs:[
+      ['a','补充','总蛋白 86.4↑，结论可更明确写出复查建议'],
+      ['g','一致','右肺微小结节与 2025 年记录一致'],
+      ['a','补充','首次退回的「右肾结晶遗漏」已补入建议']],
+    ai:'二次提交已补入右肾结晶内容，本轮仅剩结节大小描述待完善，不阻断放行。'
+  },
+  '900045509':{
+    chk:[
+      ['结论覆盖主要阳性',1,'4 项主要阳性均已写入'],
+      ['诊断与指标一致',0,'「慢性宫颈炎」无对应检查依据'],
+      ['随访计划可执行',1,'甲状腺 12 个月复查合理'],
+      ['患者告知',0,'未填写随访告知方式']],
+    diffs:[
+      ['r','依据不足','「慢性宫颈炎」缺妇科检查描述支撑'],
+      ['a','补充','乳腺增生建议补充 BI-RADS 分类'],
+      ['g','一致','血脂异常与 2025 年记录一致']],
+    ai:'建议删除或补充「慢性宫颈炎」依据，并补 BI-RADS 分类后可放行。'
+  }
+};
+function reviewPanel(p){
+  const A = AUDIT[p.id] || AUDIT['900045312'];
+  const reasons = ['结论与结果不符','遗漏重要阳性','随访建议不当','诊断不规范','结论表述不清'];
+  const isBack = state.rev==='back';
+  return '<div class="ih" style="display:flex;align-items:center;gap:7px;padding:9px 12px;border-bottom:1px solid var(--line);font-size:11.5px;color:var(--mut)"><b style="color:var(--ink);font-size:12px">审核面板</b><span class="mono" style="margin-left:auto">'+esc(p.ver)+'</span></div>'
+    + '<div class="ib">'
+      + '<div style="display:flex;gap:7px;margin:0 0 14px">'
+        + (isBack
+            ? '<button class="btn" style="flex:1;height:32px" data-act="rcancel">取消</button><button class="btn dan" style="flex:1.5;height:32px;font-weight:600" data-act="rconfirm">确认退回</button>'
+            : '<button class="btn" style="flex:1;height:32px" data-act="rback">退回修改</button><button class="btn ok" style="flex:1;height:32px" data-act="rpass">审核通过</button>')
+      + '</div>'
+      + (isBack?'<div class="blockbox" style="margin:0 0 12px">已切换为退回：请选择理由并填写说明，提交后回到主检待办。</div>':'')
+      + '<h4>核查清单<span class="r">'+A.chk.length+' 项</span></h4>'
+      + '<div style="margin-bottom:12px">'
+        + A.chk.map(c=>'<div class="chk"><span class="b '+(c[1]?'on':'')+'" data-chk="1">'+(c[1]?'✓':'')+'</span><span class="tx"><b>'+c[0]+'</b><span class="note">'+c[2]+'</span></span></div>').join('')
+      + '</div>'
+      + '<h4>差异<span class="r">'+A.diffs.length+' 处</span></h4>'
+      + A.diffs.map(d=>'<div class="mrow"><span class="tag '+d[0]+'">'+d[1]+'</span><span style="flex:1">'+d[2]+'</span></div>').join('')
+      + '<div class="aiq" style="margin-top:10px"><div class="hd">AI 总审意见 <span class="n">1</span></div><p>'+A.ai+'</p>'
+        + '<div style="display:flex;gap:6px;margin-top:7px"><button class="btn mini soft" data-act="adopt" style="flex:1">查看修改点</button></div></div>'
+      + '<h4 style="margin-top:14px">退回理由<span class="r">'+(isBack?'必选':'选择退回后启用')+'</span></h4>'
+      + '<div class="reasons">'+reasons.map((r,i)=>'<div class="reason '+(state.reasons.has(r)?'on':'')+'" data-reason="'+r+'"><span class="c">'+(state.reasons.has(r)?'✓':'')+'</span>'+r+'</div>').join('')+'</div>'
+      + '<div style="margin-top:9px"><div class="note" style="margin-bottom:4px">补充说明（退回时必填）</div>'
+        + '<textarea class="ta" rows="3" placeholder="例：结论未提右肾结晶，请补入并增加泌尿外科随访建议。">'+(isBack?'结论未提右肾结晶（彩超已提示），请补入结论与建议，并增加泌尿外科随访。':'')+'</textarea></div>'
+      + '<div class="note" style="margin-top:8px">退回后：报告回到 A 医生待办，理由与勾选项一并展示；再次提交时本面板显示上一轮退回记录。</div>'
+    + '</div>';
+}
+
+/* ================= 说明页 ================= */
+function notePage(){
+  return '<div class="doc">'
+  + '<h2>三角色分工与界面设计依据</h2>'
+  + '<p>这一版不再做「一套页面三种按钮」，而是按岗位职责拆成三个工作台。判断标准很简单：<b>每个人打开系统时，屏幕上只出现他这个岗位要做的判断。</b>前台不写结论，医生不做审核，总审不改报告。</p>'
+  + '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:11px;margin:16px 0 4px">'
+    + '<div class="entry" data-role-link="front"><div class="no">STEP 1</div><b>结果核对台 · 前台</b><p>四条规则全过的人由系统自动核对、自动放行；人工只看不满足的那一批，放行或退回科室，不写结论。</p><div class="go">进入界面 →</div></div>'
+    + '<div class="entry" data-role-link="doctor"><div class="no">STEP 2</div><b>总检工作台 · 主检</b><p>待写报告队列做成抽屉，选中即收起；左列阳性结果、右列诊断建议并排对照。</p><div class="go">进入界面 →</div></div>'
+    + '<div class="entry" data-role-link="review"><div class="no">STEP 3</div><b>总审工作台 · 总审</b><p>对照差异与核查清单，通过或结构化退回，不能直接改报告。</p><div class="go">进入界面 →</div></div>'
+  + '</div>'
+  + '<p class="note" style="margin-top:8px">这三个界面就是顶栏右上角「切换岗位」的三个选项，任何页面都能直接切过去；也可以在任意页面右上角切换。</p>'
+
+  + '<h3><span class="n">1</span>职责边界</h3>'
+  + '<table class="mx"><thead><tr><th style="width:96px">角色</th><th style="width:150px">回答的问题</th><th>输入</th><th>输出</th><th style="width:150px">不该出现</th></tr></thead><tbody>'
+    + '<tr><td><b>前台 / 登记岗</b><br><span class="note">预备总检</span></td><td>结果齐不齐？有没有明显错？</td><td>科室完成情况、缺图、未检/弃检、AI 矛盾核查、超范围未处理</td><td>放行 / 退回科室（附具体条目）</td><td class="no">结论、诊断、建议、随访</td></tr>'
+    + '<tr><td><b>主检医师</b><br><span class="note">总检处理 / 诊台</span></td><td>这些结果说明什么？要不要随访？</td><td>全部结果、阳性结果、历年记录、AI 判读</td><td>体检结论、诊断、建议、<b>随访计划</b></td><td class="no">审核意见、退回理由</td></tr>'
+    + '<tr><td><b>总审医师</b><br><span class="note">总检审核</span></td><td>这份结论能不能发？</td><td>A 医生的报告全文、与系统建议的差异、上一轮退回记录</td><td>通过 / 退回（结构化理由 + 说明）</td><td class="no">直接改结论正文（只能退回让 A 改）</td></tr>'
+  + '</tbody></table>'
+
+  + '<h3><span class="n">2</span>权限矩阵</h3>'
+  + '<table class="mx"><thead><tr><th style="width:220px">能力</th><th>前台</th><th>主检</th><th>总审</th><th>说明</th></tr></thead><tbody>'
+    + '<tr><td>查看科室结果</td><td class="yes">✓</td><td class="yes">✓</td><td class="yes">✓</td><td>前台只为核对，不展示诊断编辑入口</td></tr>'
+    + '<tr><td>标记未检 / 弃检</td><td class="yes">✓</td><td class="no">—</td><td class="no">—</td><td>前台确认后主检才看得到完整结果</td></tr>'
+    + '<tr><td>写结论 / 诊断 / 建议</td><td class="no">—</td><td class="yes">✓</td><td class="no">—</td><td>总审改报告会破坏责任链，只能退回</td></tr>'
+    + '<tr><td>安排随访</td><td class="no">—</td><td class="yes">✓</td><td class="yes">审核</td><td>随访是结论的一部分，随报告一起审</td></tr>'
+    + '<tr><td>通过 / 退回</td><td class="yes">放行</td><td class="no">—</td><td class="yes">✓</td><td>前台的「放行」是流程放行，不是审核通过</td></tr>'
+    + '<tr><td>修改他人已提交内容</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td>一律走退回，保留版本与理由</td></tr>'
+  + '</tbody></table>'
+
+  + '<h3><span class="n">3</span>五个关键设计决定，一个取舍</h3>'
+  + '<div class="dec">'
+    + '<div class="c"><div class="q">决定一</div><h4>前台用表格，主检用「对照双栏」，人员档案收进抽屉</h4><p>前台的活是「扫」：一行一体检，红黄紫三色数字一眼看出谁有问题，所以用密度最高的表格。主检的活是「看一条、判一条、写一条」：左边一列只放指标（阳性优先，一行一指标，右侧直接标数值与箭头，点开才展开历年、参考区间与 AI 判读），右边一列固定诊断建议，两列同高对齐，不必在长文档里上下找。人员信息不是判断依据，收进右侧抽屉——要核对身份、既往史、历年摘要时拉开，看完关掉，主检区始终留给结果和结论。待写报告队列也做成抽屉，但与档案抽屉刻意做成两副面孔：队列是左边深色标题的窄列表（导航性质，选中即收起），档案是右边白底的分节宽抽屉（阅读性质，核对完再关），避免两个抽屉弹出来认错。</p><p>诊断顺序就是建议顺序，主检可以按住行首「⋮」直接拖动，也可以用 ↑↓ 微调；拖动后编号与建议里「按诊断排序生成」的次序同步变化。</p></div>'
+    + '<div class="c"><div class="q">决定二</div><h4>缺项、缺图是硬阻断</h4><p>未检无理由、缺图未回传，整行「放行」按钮直接置灰，并在右侧写明阻断原因。软提示（AI 矛盾、超范围）不阻断，只提醒，避免前台因为一条提示卡住整批。</p></div>'
+    + '<div class="c"><div class="q">决定三</div><h4>随访升为一等公民</h4><p>原来随访藏在建议文本里，无法统计也无法追踪。现在它是独立模块：是否随访、周期、项目、方式、责任人、患者告知。选了随访，建议第 1 条自动并入复查项，报告首页也带随访提示。</p></div>'
+    + '<div class="c"><div class="q">决定四</div><h4>历年记录给「趋势」而不是「清单」</h4><p>医生判断要不要随访，靠的是「连续三年上行」而不是「去年也有」。历年视图按指标并排四年数值 + 趋势标签，AI 只解释趋势，不替医生下结论。</p></div>'
+    + '<div class="c"><div class="q">决定五</div><h4>退回必须结构化</h4><p>自由文本退回，A 医生只能猜哪里不对。改成五类必选理由 + 补充说明 + 指定修改项，退回后原样进入 A 医生待办；二次提交时总审能看到上一轮退回记录，形成闭环。</p></div>'
+    + '<div class="c"><div class="q">决定六</div><h4>待写报告和体检号检索合成一栏</h4><p>主检医生的起点往往不是「今天的队列」，而是手上这张单、这个体检号（条码扫一下就有）。所以左侧一栏同时干两件事：默认列今天的待写报告，输入号码、姓名或单位就在原地换成检索结果，跨状态也能找到人（待审、已退回都标出来）。选中谁就把谁载进主检，这一栏立刻收起——列表是导航，不是常驻面板。顶栏「人员检索」和 <span style="font-family:var(--mono);font-size:11px;padding:0 4px;border:1px solid var(--line2);border-radius:3px;background:#fff">/</span> 键只是把这栏拉开的快捷方式，不再另起一个浮层，避免同一个动作出现两套界面。</p></div>'
+    + '<div class="c"><div class="q">取舍</div><h4>总审不能直接改</h4><p>有的医院允许总审直接修结论。这里选择不允许：一旦总审改字，报告的责任人变成两个人，出问题无法追溯。代价是退回多一次流转，换的是责任清晰。</p></div>'
+  + '</div>'
+
+  + '<h3><span class="n">4</span>需要你们确认的四件事</h3>'
+  + '<div class="qs"><ol>'
+    + '<li><b>自动核对的规则边界。</b>原型按「科室完成 100%、影像齐全、无逻辑矛盾、异常均有科室诊断」四条全过才自动放行，撤销窗口 24 小时。若贵院要求全部人工过一遍，这批人应改成「自动核对建议 · 待人工确认」，成本差别很大。</li>'
+    + '<li><b>硬阻断的边界。</b>目前「未检无理由」和「缺图」是硬阻断。如果贵院允许缺图先放行、事后补，这条要放宽，否则前台会被卡住。</li>'
+    + '<li><b>随访由谁安排。</b>原型默认主检医生定周期与项目，健康管理部执行。若随访归健康管理部独立排期，随访模块应从报告里剥离，改成独立工单。</li>'
+    + '<li><b>总审能否直接改。</b>原型按「只能退回」设计。若实际需要总审直接修改，要加留痕（改了什么、谁改的、几点改的），成本会增加。</li>'
+  + '</ol></div>'
+  + '<p class="note" style="margin-top:14px">原型数据取自真实系统 2026-01-01 至 2026-12-20 的查询结果，姓名已脱敏；结论、建议、随访内容为示例，仅用于验证排版与流程。</p>'
+  + '</div>';
+}
+
+/* ================= 人员检索 ================= */
+const RECENT = ['900045312','900045619','900045552'];
+
+function sList(q){
+  const s = String(q||'').trim().toLowerCase();
+  if(!s) return RECENT.map(id=>QUEUE.find(r=>r.id===id)).filter(Boolean);
+  const hit = [];
+  QUEUE.forEach(r=>{
+    const id = r.id.toLowerCase(), nm = String(r.name||'').toLowerCase(), un = String(r.unit||'').toLowerCase();
+    let sc = -1;
+    if(id === s) sc = 100;
+    else if(id.startsWith(s)) sc = 82;
+    else if(id.includes(s)) sc = 62;
+    else if(nm.includes(s)) sc = 52;
+    else if(un.includes(s)) sc = 30;
+    if(sc >= 0) hit.push({r, sc});
+  });
+  return hit.sort((a,b)=>b.sc-a.sc).slice(0,6).map(x=>x.r);
+}
+
+function enterPerson(id){
+  const row = QUEUE.find(x=>x.id===id);
+  const p = PAT[id];
+  if(!p){
+    toast((row ? row.name+' · ' : '')+id+' 尚未开始总检，科室完成 '+(row ? row.done+'/'+row.total : '—'));
+    return;
+  }
+  state.role = 'doctor';
+  state.nav = (p.status === '待写报告') ? '待写报告' : '已提交';
+  state.pid = id; state.sel = null; state.exp = null; state.tab = 'pos';
+  state.drawer = !!state.dwPin; state.fxOpen = false; state.normOpen = false; state.qOpen = false; state.q = ''; state.plOpen = false; state.pq = '';
+  render();
+  toast('已载入 '+p.name+' · '+id+(p.status === '待审核' ? '（已提交，主检只读）' : '，进入总检'));
+}
+
+/* ================= 通用页头 ================= */
+function head(title,desc,role,kpis,showNav){
+  const r = ROLES[role];
+  return '<section class="head">'
+    + '<div class="r1">'
+      + '<div style="min-width:0"><h1>'+title
+        + '<span class="hbadge '+(role==='front'?'':(role==='doctor'?'g':'a'))+'">'+r.desc+'</span></h1>'
+        + '<div class="dsc">'+desc+'</div></div>'
+      + '<div class="acts">'
+        + '<div class="range"><svg width="12" height="12" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3.5 10h17M8 3.5v3M16 3.5v3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>'
+        + '<input value="2026-01-01"><span class="to">→</span><input value="2026-12-20"></div>'
+        + '<button class="btn mini">筛选</button><button class="btn mini gh">刷新</button></div>'
+    + '</div>'
+    + '<div class="kpis">'+kpis.map(k=>'<div class="kpi '+(k[3]==='#a9332a'||k[3]==='#ae342b'?'alert':((k[3]==='#a05f00'||k[3]==='#a86400')?'warn':''))+(k[5]?' act':'')+'"'+(k[5]?' data-plist="open" data-key="'+k[5]+'" title="点开人员列表" role="button" tabindex="0"':'')+'>'
+        + '<div class="k"><i style="background:'+k[3]+'"></i>'+k[0]+(k[5]?'<span class="kgo">展开列表 ›</span>':'')+'</div>'
+        + '<div class="v">'+k[1]+'</div>'
+        + '<div class="s">'+(k[4]||'&nbsp;')+'</div>'
+        + '<div class="t"><i style="width:'+k[2]+';background:'+k[3]+'"></i></div></div>').join('')+'</div>'
+  + '</section>';
+}
+
+/* ================= 渲染 ================= */
+function doctorCount(n){
+  const all = Object.keys(PAT).map(k=>PAT[k]);
+  if(n==='待写报告') return all.filter(p=>p.status==='待写报告').length;
+  if(n==='随访待安排') return all.filter(p=>p.follow && p.follow.need && p.status!=='待审核').length;
+  return all.filter(p=>p.status==='待审核'||p.status==='已退回').length;
+}
+function renderNav(){
+  if(state.role==='note'){
+    $('#nav').innerHTML = '<button class="on" data-nav="__note">设计说明</button>';
+    return;
+  }
+  const r = ROLES[state.role] || ROLES.front;
+  const items = r.nav;
+  $('#nav').innerHTML = items.map(n=>{
+    const cnt = state.role==='front' ? QUEUE.filter(x=>x.st===(n==='退回记录'?'已退回':n)).length
+      : (state.role==='doctor' ? doctorCount(n) : (n==='待审核'?35:n==='已通过'?28:4));
+    return '<button class="'+(state.nav===n?'on':'')+'" data-nav="'+n+'">'+n+'<span class="n">'+cnt+'</span></button>';
+  }).join('')
+  + '<button data-nav="__note" style="margin-left:8px;border:1px solid rgba(255,255,255,.14);color:#9db7c4">设计说明</button>';
+}
+function render(){
+  document.body.classList.toggle('dwpin', !!(state.role==='doctor' && state.drawer && state.dwPin));
+  document.querySelectorAll('#rset button').forEach(b=>b.classList.toggle('on', b.dataset.role===state.role));
+  const r = ROLES[state.role];
+  $('#meName').textContent = r ? r.name : '林悦';
+  $('#meAv').textContent = (r?r.name:'林').slice(0,1);
+  renderNav();
+  const m = $('#main');
+  if(state.role==='front') m.innerHTML = frontPage();
+  else if(state.role==='doctor') m.innerHTML = doctorPage();
+  else if(state.role==='review') m.innerHTML = reviewPage();
+  else m.innerHTML = notePage() + '<div style="height:40px"></div>';
+  if(state.plOpen && state.role!=='note') m.insertAdjacentHTML('beforeend', plistHTML());
+  if(state.role==='note'){ $('#fbar').innerHTML = ''; $('#fbar').style.display='none'; }
+  else if(state.role==='review'){ $('#fbar').innerHTML = ''; $('#fbar').style.display='none'; }
+  else { $('#fbar').style.display='flex'; }
+  if(state.role==='front') $('#fbar').innerHTML = '<span class="info">已选 <b>'+state.picked.size+'</b> 人</span><span class="sp"></span>'
+    + '<button class="btn mini" data-act="check" '+(!state.picked.size?'disabled':'')+'>批量结果核对</button>'
+    + '<button class="btn mini dan" data-act="batchback" '+(!state.picked.size?'disabled':'')+'>批量退回科室</button>'
+    + '<button class="btn mini ok" data-act="batchpass" '+(!state.picked.size?'disabled':'')+'>批量放行 →</button>';
+  if(state.role==='doctor'){
+    const dp = PAT[state.pid] || PAT['900045312'];
+    const ro = dp.status === '待审核';
+    $('#fbar').innerHTML = (ro
+        ? '<span class="info">只读查看 <b>'+esc(dp.name)+'</b> · '+dp.id+' · 已提交总审，主检不可修改</span><span class="sp"></span>'
+          + '<button class="btn mini" data-act="report">预览报告</button>'
+          + '<button class="btn mini" data-act="history">退回记录</button>'
+        : '<span class="info">正在写 <b>'+esc(dp.name)+'</b> · '+dp.id+' · 草稿已自动保存</span><span class="sp"></span>'
+          + '<button class="btn mini" data-act="report">预览报告</button>'
+          + '<button class="btn mini" data-act="save">保存草稿</button>'
+          + '<button class="btn mini pri" data-act="submit">提交总审</button>');
+  }
+  if(state.role==='review'){
+    const rp = PAT[state.pid] || PAT['900045312'];
+    $('#fbar').innerHTML = '<span class="info">当前 <b>'+esc(rp.name)+'</b> · '+esc(rp.ver)+' · 提交人 '+esc(rp.doc)+' '+esc(rp.submit)+'</span><span class="sp"></span>'
+      + '<span class="note">'+(state.rev==='back'?'退回需选理由并填写说明':'通过后进入报告生成')+'</span>'
+      + '<button class="btn mini dan" data-act="rback">退回修改</button>'
+      + '<button class="btn mini ok" data-act="rpass">审核通过</button>';
+  }
+  window.scrollTo({top:0});
+}
+
+/* ================= 事件 ================= */
+document.addEventListener('click', e=>{
+  const plBtn = e.target.closest('[data-plist]');
+  if(plBtn){
+    if(plBtn.dataset.plist === 'open') openPL(true, plBtn.dataset.key, !!plBtn.dataset.key);
+    else closePL();
+    return;
+  }
+  const plRow = e.target.closest('[data-pl]');
+  if(plRow){
+    if(state.role === 'doctor') enterPerson(plRow.dataset.pl);
+    else toast(plRow.dataset.pl+' 的明细请到「'+(state.role==='front'?'结果核对':'总审')+'」队列里打开');
+    return;
+  }
+
+  const dw = e.target.closest('[data-drawer]');
+  if(dw){
+    const v = dw.dataset.drawer;
+    if(v === 'pin'){ state.drawer = true; state.dwPin = true; }
+    else if(v === 'unpin'){ state.drawer = true; state.dwPin = false; }
+    else state.drawer = v === '1';
+    render(); return;
+  }
+
+  const qsBtn = e.target.closest('[data-qsearch]');
+  if(qsBtn){ openPL(true,'rep'); return; }
+
+  const rb = e.target.closest('#rset button');
+  if(rb){
+    state.role = rb.dataset.role;
+    state.nav = ROLES[state.role].nav[0];
+    state.sel = null; state.exp = null; state.drawer = false; state.dwPin = false; state.fxOpen = false; state.normOpen = false; state.qOpen = window.innerWidth>1240; state.plOpen = false; state.pcol = '';
+    state.pid = state.role==='front'?'900045583':(state.role==='doctor'?'900045312':'900045552');
+    render(); return;
+  }
+  const nb = e.target.closest('[data-nav]');
+  if(nb){
+    const v = nb.dataset.nav;
+    if(v==='__note'){ state.role='note'; render(); }
+    else { state.nav = v; state.sel=null; render(); }
+    return;
+  }
+  const tab = e.target.closest('[data-tab]');
+  if(tab){ state.tab = tab.dataset.tab; state.sel=null; state.exp=null; state.normOpen=false; render(); return; }
+  const autob = e.target.closest('[data-auto]');
+  if(autob){ state.autoTab = autob.dataset.auto; state.sel=null; state.pid=null; render(); return; }
+
+  const rl = e.target.closest('[data-role-link]');
+  if(rl){
+    const role = rl.dataset.roleLink;
+    state.role = role;
+    state.nav = ROLES[role].nav[0];
+    state.sel = null; state.exp = null; state.drawer = false; state.dwPin = false; state.fxOpen = false; state.normOpen = false; state.qOpen = window.innerWidth>1240; state.plOpen = false; state.pcol = '';
+    state.pid = role==='front' ? '900045583' : (role==='doctor' ? '900045312' : '900045552');
+    render(); return;
+  }
+
+  const row = e.target.closest('[data-row]');
+  if(row && !e.target.closest('[data-pick]') && !e.target.closest('button')){
+    state.pid = row.dataset.row; state.sel=null; render(); return;
+  }
+  const pick = e.target.closest('[data-pick]');
+  if(pick){
+    const id = pick.dataset.pick;
+    if(state.picked.has(id)) state.picked.delete(id); else state.picked.add(id);
+    render(); return;
+  }
+  if(e.target.closest('[data-act="all"]')){
+    const rows = frontRows();
+    if(state.picked.size === rows.length) state.picked.clear(); else rows.forEach(r=>state.picked.add(r.id));
+    render(); return;
+  }
+
+  const rp = e.target.closest('[data-pid]');
+  if(rp){ state.pid = rp.dataset.pid; state.sel=null; state.exp=null; state.drawer=false; state.fxOpen=false; state.qOpen=false; render(); return; }
+  const rrp = e.target.closest('[data-rpid]');
+  if(rrp){ state.pid = rrp.dataset.rpid; render(); return; }
+
+  const fr = e.target.closest('[data-f]');
+  if(fr){
+    const k = fr.dataset.f;
+    state.sel = (state.sel===k) ? null : k;
+    render(); return;
+  }
+  const sw = e.target.closest('.sw');
+  if(sw){ sw.classList.toggle('on'); e.stopPropagation(); return; }
+
+  const revb = e.target.closest('[data-rev]');
+  if(revb){ state.rev = revb.dataset.rev; render(); return; }
+  const rsn = e.target.closest('[data-reason]');
+  if(rsn){
+    const v = rsn.dataset.reason;
+    if(state.reasons.has(v)) state.reasons.delete(v); else state.reasons.add(v);
+    render(); return;
+  }
+  const ck = e.target.closest('[data-chk]');
+  if(ck){ ck.classList.toggle('on'); return; }
+  const fneed = e.target.closest('[data-fneed]');
+  if(fneed){ const p = PAT[state.pid]; if(p) p.follow.need = fneed.dataset.fneed==='1'; render(); return; }
+  const fit = e.target.closest('[data-fitem]');
+  if(fit){
+    const p = PAT[state.pid]; if(p){
+      const c = fit.dataset.fitem;
+      const arr = p.follow.items ? p.follow.items.split('、') : [];
+      const i = arr.indexOf(c);
+      if(i>=0) arr.splice(i,1); else arr.push(c);
+      p.follow.items = arr.join('、');
+      render();
+    }
+    return;
+  }
+  const fwy = e.target.closest('[data-fway]');
+  if(fwy){ const p = PAT[state.pid]; if(p){ p.follow.way = fwy.dataset.fway; render(); } return; }
+  const fcyc = e.target.closest('[data-fcyc]');
+  if(fcyc){ const p = PAT[state.pid]; if(p) p.follow.cycle = fcyc.dataset.fcyc; render(); return; }
+
+  const act = e.target.closest('[data-act]');
+  if(act){
+    const a = act.dataset.act;
+    const map = {
+      pass1:'已核对通过，1 人流转至主检', back1:'已退回科室，问题清单随单下发',
+      notify:'已通知科室补图 / 补检', ack:'已确认该条，不再提示',
+      batchpass:'已放行 '+state.picked.size+' 人（含硬阻断者已剔除）', batchback:'已退回 '+state.picked.size+' 人',
+      check:'已发起结果核对', save:'草稿已保存', submit:'已提交总审，1 人进入审核队列',
+      undo:'已撤销放行，退回待核对',
+      report:'报告预览已打开', history:'历年对比已打开', pacs:'PACS 影像已打开',
+      aisort:'AI 已按严重程度重排', adddx:'打开诊断库', up:'已上移', down:'已下移',
+      aiwrite:'AI 已重写，请核对', usedx:'已写入诊断', ignore:'已忽略并留痕', adopt:'已采纳',
+      aisug:'已套用 AI 建议的随访周期', addfu:'已加入随访清单',
+      rpass:'审核通过，报告进入生成队列', rback:'请选择退回理由并填写说明', rconfirm:'已退回：理由与修改项已推送至主检待办',
+    };
+    if(map[a]) toast(map[a]);
+    if(a==='toggleFx'){ state.fxOpen = !state.fxOpen; render(); return; }
+    if(a==='toggleNorm'){ state.normOpen = !state.normOpen; render(); return; }
+    if(a==='up'||a==='down'){
+      const dp = PAT[state.pid];
+      const i = +act.dataset.i;
+      if(dp && !isNaN(i)){
+        const j = a==='up' ? i-1 : i+1;
+        if(j>=0 && j<dp.dx.length){
+          const arr = dp.dx.slice();
+          const t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+          dp.dx = arr;
+        }
+      }
+      const y1 = window.scrollY; render(); window.scrollTo({top:y1}); return;
+    }
+    if(a==='undoauto'){
+      const id = act.dataset.id;
+      const row = QUEUE.find(x=>x.id===id);
+      if(row){ row.auto = false; row.st = '待核对'; row.contra = (row.contra||0)+1; row.issues = [{k:'contra',t:'人工撤销自动放行，转人工复核',d:'前台 · 林悦'}]; state.autoTab='manual'; state.pid=id; state.sel=null; }
+      toast('已撤销自动放行，转人工复核并留痕');
+      render(); return;
+    }
+    if(a==='autopass'){
+      const list = frontRows().filter(x=>x.auto);
+      toast('已放行 '+list.length+' 人，全部进入主检待写报告');
+      return;
+    }
+    if(a==='spotcheck'){ toast('已抽查：核对记录与影像已打开'); return; }
+    if(a==='rback'){ state.rev='back'; render(); }
+    if(a==='rcancel'){ state.rev='pass'; render(); }
+    if(a==='rconfirm'||a==='rpass'){ state.rev='pass'; render(); }
+    return;
+  }
+
+
+  const ex = e.target.closest('[data-exp]');
+  if(ex){
+    const k = ex.dataset.exp;
+    state.exp = (state.exp===k) ? null : k;
+    render(); return;
+  }
+});
+
+/* 人员抽屉列头：点列头开筛选条，胶囊筛人，按钮排序 */
+document.addEventListener('click', e=>{
+  if(!state.plOpen) return;
+  const th = e.target.closest('[data-plcol]');
+  if(th){
+    if(e.target.closest('#plInput')){
+      if(state.pcol){ state.pcol=''; render(); }
+      return;
+    }
+    const k = th.dataset.plcol;
+    if(k === 'id'){
+      state.pcol = '';
+      render();
+      setTimeout(()=>{ const i = $('#plInput'); if(i) i.focus(); }, 0);
+      return;
+    }
+    state.pcol = (state.pcol === k) ? '' : k;
+    render();
+    if(k === 'name') setTimeout(()=>{ const i = $('#plFName'); if(i) i.focus(); }, 0);
+    return;
+  }
+  const chip = e.target.closest('[data-pf]');
+  if(chip){
+    const f = chip.dataset.pf, v = chip.dataset.v;
+    if(f === 'st'){
+      if(chip.dataset.pall){ state.pst=''; state.pall=true; }
+      else { state.pst=v; state.pall=false; }
+    } else if(f === 'pos') state.ppos = parseInt(v,10)||0;
+    else if(f === 'ai') state.pai = parseInt(v,10)||0;
+    render(); return;
+  }
+  const srt = e.target.closest('[data-psort]');
+  if(srt){
+    const k = srt.dataset.psort;
+    if(state.psort === k) state.psdir = -state.psdir;
+    else { state.psort = k; state.psdir = 1; }
+    render(); return;
+  }
+  const cl = e.target.closest('[data-pclear]');
+  if(cl){
+    const k = cl.dataset.pclear;
+    if(k === 'name') state.pnm = '';
+    if(k === 'st'){ state.pst=''; state.pall=false; }
+    if(k === 'pos') state.ppos = 0;
+    if(k === 'ai') state.pai = 0;
+    if(state.psort === k){ state.psort=''; state.psdir=1; }
+    render(); return;
+  }
+});
+
+/* 人员抽屉：列头输入即筛人，回车进第一个，Esc 收起 */
+document.addEventListener('input', e=>{
+  if(e.target && e.target.id === 'plInput'){ state.pq = e.target.value; paintPL(false); }
+  else if(e.target && e.target.id === 'plFName'){ state.pnm = e.target.value; paintPL(false); }
+});
+document.addEventListener('keydown', e=>{
+  const tag = document.activeElement ? document.activeElement.tagName : '';
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(tag);
+  if(e.key === '/' && !typing && !state.plOpen && !state.qOpen){ e.preventDefault(); openPL(true,'rep'); return; }
+  if(!state.plOpen) return;
+  if(e.key === 'Escape'){ e.preventDefault(); closePL(); return; }
+  if(e.key === 'Enter' && e.target && e.target.id === 'plInput'){
+    const q = String(state.pq||'').trim();
+    if(!q) return;
+    const rows = plistRows();
+    const ok = rows.find(x=>x.p);
+    if(ok) enterPerson(ok.row.id);
+    else if(rows.length) toast('这一批里还没有可进入总检的人员，先到前台完成核对');
+    else toast('没有匹配的人员，请核对体检号');
+  }
+});
+
+/* 诊断拖动排序 */
+function clearDrop(){ document.querySelectorAll('.dxlist tr').forEach(x=>x.classList.remove('dragging','drop-a','drop-b')); }
+document.addEventListener('dragstart', e=>{
+  const tr = e.target.closest && e.target.closest('tr[data-dx]');
+  if(!tr) return;
+  dragFrom = +tr.dataset.dx;
+  tr.classList.add('dragging');
+  if(e.dataTransfer){ e.dataTransfer.effectAllowed='move'; try{ e.dataTransfer.setData('text/plain', String(dragFrom)); }catch(_){} }
+});
+document.addEventListener('dragover', e=>{
+  if(dragFrom==null) return;
+  const tr = e.target.closest && e.target.closest('tr[data-dx]');
+  if(!tr) return;
+  e.preventDefault();
+  if(e.dataTransfer) e.dataTransfer.dropEffect='move';
+  const r = tr.getBoundingClientRect();
+  const after = e.clientY > r.top + r.height/2;
+  document.querySelectorAll('.dxlist tr[data-dx]').forEach(x=>x.classList.remove('drop-a','drop-b'));
+  tr.classList.add(after?'drop-a':'drop-b');
+});
+document.addEventListener('drop', e=>{
+  if(dragFrom==null) return;
+  const tr = e.target.closest && e.target.closest('tr[data-dx]');
+  if(!tr){ dragFrom=null; clearDrop(); return; }
+  e.preventDefault();
+  const dp = PAT[state.pid];
+  const over = +tr.dataset.dx;
+  const r = tr.getBoundingClientRect();
+  let to = e.clientY > r.top + r.height/2 ? over+1 : over;
+  if(to > dragFrom) to--;
+  if(dp && to!==dragFrom && to>=0 && to<dp.dx.length){
+    const arr = dp.dx.slice();
+    const moved = arr.splice(dragFrom,1)[0];
+    arr.splice(to,0,moved);
+    dp.dx = arr;
+    toast('诊断顺序已调整：第 '+(dragFrom+1)+' 条 → 第 '+(to+1)+' 条');
+  }
+  dragFrom = null;
+  clearDrop();
+  const y2 = window.scrollY; render(); window.scrollTo({top:y2});
+});
+document.addEventListener('dragend', ()=>{ dragFrom=null; clearDrop(); });
+
+render();
+</script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

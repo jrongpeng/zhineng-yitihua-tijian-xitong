@@ -1,0 +1,28 @@
+import fs from 'fs';
+const PORT = 9333;
+const login = await (await fetch('http://127.0.0.1:8079/admin/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'admin', password: '123456' }) })).json();
+const token = login?.data?.accessToken, refresh = login?.data?.refreshToken || '', user = JSON.stringify(login?.data?.userInfo || {});
+const tabs = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
+const tab = tabs.find((t) => t.type === 'page' && t.url.includes('5173'));
+const ws = new WebSocket(tab.webSocketDebuggerUrl);
+let seq = 0; const pending = new Map();
+function send(m, p = {}) { return new Promise((res, rej) => { const id = ++seq; pending.set(id, { res, rej }); ws.send(JSON.stringify({ id, method: m, params: p })); }); }
+ws.onmessage = (ev) => { const m = JSON.parse(ev.data); if (m.id && pending.has(m.id)) { const p = pending.get(m.id); pending.delete(m.id); m.error ? p.rej(new Error(JSON.stringify(m.error))) : p.res(m.result); } };
+await new Promise((r) => (ws.onopen = r));
+await send('Page.enable'); await send('Runtime.enable');
+await send('Emulation.setDeviceMetricsOverride', { width: 1560, height: 1000, deviceScaleFactor: 1, mobile: false });
+const ev = (e) => send('Runtime.evaluate', { expression: e, returnByValue: true, awaitPromise: true }).then((r) => r.result.value ?? r.result.description);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+await send('Page.navigate', { url: 'http://127.0.0.1:5173/login' }); await sleep(1800);
+await ev(`localStorage.setItem('hms_token','${token}');localStorage.setItem('hms_refresh_token','${refresh}');localStorage.setItem('hms_user',${JSON.stringify(user)});'OK'`);
+await send('Page.navigate', { url: 'http://127.0.0.1:5173/system' }); await sleep(7000);
+await ev(`(function(){var t=Array.from(document.querySelectorAll('.el-tabs__item')).find(x=>x.innerText.includes('V2.0 参数中心'));if(t)t.click();return !!t})()`);
+await sleep(2500);
+console.log('ROWS:', await ev(`document.querySelectorAll('.el-table__body tr.el-table__row').length`));
+console.log('EN_ROW:', await ev(`(function(){var tr=Array.from(document.querySelectorAll('.el-table__body tr')).find(r=>r.innerText.includes('print.center.nameEn'));return tr?tr.innerText.replace(/\\s+/g,' '):'NONE'})()`));
+await ev(`(function(){var tr=Array.from(document.querySelectorAll('.el-table__body tr')).find(r=>r.innerText.includes('print.center.nameEn'));if(tr){tr.scrollIntoView({block:'center'});}}true`).catch(()=>{});
+await ev(`(function(){var tr=Array.from(document.querySelectorAll('.el-table__body tr')).find(r=>r.innerText.includes('print.center.nameEn'));if(tr)tr.scrollIntoView({block:'center'});return true})()`);
+await sleep(900);
+const { data } = await send('Page.captureScreenshot', { format: 'png' });
+fs.writeFileSync('D:/DownLoad/hms-parent/_verify/param-center-en.png', Buffer.from(data, 'base64'));
+process.exit(0);

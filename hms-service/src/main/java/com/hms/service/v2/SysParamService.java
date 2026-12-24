@@ -1,0 +1,287 @@
+package com.hms.service.v2;
+
+import org.springframework.stereotype.Service;
+
+import java.math.BigDecimal;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * V2.0 系统参数中心。
+ *
+ * <p>按机构维度存放参数键值、类型、默认值、是否可覆盖、分组与说明；提供本地缓存，
+ * 参数变更后主动失效并重新加载，保证「修改后缓存刷新」。七个内置参数（含导检单打印方式
+ * print.guide.engine）与 sql/v2-upgrade.sql 中的初始数据一一对应。</p>
+ *
+ * <p>本期持久化由 v2-upgrade.sql 的 sys_param 表承载；服务层用「默认定义 + 机构覆盖 +
+ * 本地缓存快照」实现，避免每个请求都查库，同时保留落到数据库的接口语义。</p>
+ *
+ * @author hms
+ */
+@Service
+public class SysParamService {
+
+    public static final String KEY_REGISTER_REQUIRED = "register.required.fields";
+    public static final String KEY_TABLE_FILTER_REMEMBER = "table.filter.remember";
+    public static final String KEY_MENU_COLLAPSE_PERSIST = "menu.collapse.persist";
+    public static final String KEY_REPORT_PDF_MODE = "report.pdf.mode";
+    public static final String KEY_PRINT_MODE = "print.mode";
+    public static final String KEY_DISCOUNT_PERSONAL_MAX = "discount.personal.max";
+
+    /** 导检单打印方式：JIMU 积木报表 / ITEXT iText PDF 模板 / HTML 前端本地模板。 */
+    public static final String KEY_GUIDE_PRINT_ENGINE = "print.guide.engine";
+
+    /** 导检单打印方式内置枚举与默认值。 */
+    public static final List<String> GUIDE_PRINT_ENGINES = List.of("JIMU", "ITEXT", "HTML");
+    public static final String DEFAULT_GUIDE_PRINT_ENGINE = "JIMU";
+
+    /** 导检单版式：五套固定版式 + 单据设计页的自定义设计稿。 */
+    public static final String KEY_GUIDE_LAYOUT = "print.guide.layout";
+    public static final List<String> GUIDE_LAYOUTS = List.of("STD", "ZONE", "TIMELINE", "COMPACT", "CARD", "CUSTOM");
+    public static final String DEFAULT_GUIDE_LAYOUT = "STD";
+
+    /** 体检中心抬头信息：三类单据（导检单 / 行程单 / 核对单）统一读取。 */
+    public static final String KEY_CENTER_NAME = "print.center.name";    public static final String KEY_CENTER_NAME_EN = "print.center.nameEn";
+    public static final String KEY_CENTER_ADDR = "print.center.addr";
+    public static final String KEY_CENTER_TEL = "print.center.tel";
+
+    /**
+     * 个人报告页脚标语（医院名称统一读体检中心名称 print.center.name，这里只留标语一个开关）。
+     */
+    public static final String KEY_REPORT_SLOGAN = "print.report.slogan";
+    public static final String DEFAULT_REPORT_SLOGAN = "美好人生 健康相伴";
+
+    /** 导检单「重要提示」：留空时各版式按内置默认文案输出。 */    public static final String KEY_GUIDE_TIP = "print.guide.tip";
+    public static final String DEFAULT_GUIDE_TIP =
+            "空腹项目（抽血、腹部彩超）请于 10:00 前完成，检查前禁食 8~12 小时；腹部彩超需憋尿，检查前 30 分钟饮水约 500ml；全部完成后将本单交回导检台。";
+
+    /** 导检单页脚「扫码查报告」二维码图片：data URL(base64) / 图片文件路径 / http 地址；留空则按体检号自动生成。 */
+    public static final String KEY_GUIDE_QRCODE = "print.guide.qrcode";
+    public static final String DEFAULT_GUIDE_QRCODE = "";
+
+    /** 出纸目的地：打印机名称（留空 = 虚拟打印机，把 PDF 落到 print.pdf.dir；DEFAULT = 系统默认打印机）。 */
+    public static final String KEY_PRINT_PRINTER = "print.printer.name";
+    /** 虚拟打印机落地目录：未配置打印机时，后端生成的 PDF 存到该目录。 */
+    public static final String KEY_PRINT_PDF_DIR = "print.pdf.dir";
+    public static final String DEFAULT_PRINT_PDF_DIR = "D:/hms-print";
+
+    /** 关闭顶部标签页时是否弹窗确认（默认 false：直接关闭，不打断操作）。 */
+    public static final String KEY_TAB_CLOSE_CONFIRM = "tab.close.confirm";
+    public static final String DEFAULT_TAB_CLOSE_CONFIRM = "false";
+
+    /**
+     * 结算与收费是否合并：BOTH 结算+收费（同一界面收款，结算表与收费表同时写）；
+     * SEPARATE 结算收费分开（登记收费界面只做结算与开票，收费由收费台单独完成）。
+     */
+    public static final String KEY_SETTLE_CHARGE_MODE = "settle.charge.mode";
+    public static final List<String> SETTLE_CHARGE_MODES = List.of("BOTH", "SEPARATE");
+    public static final String DEFAULT_SETTLE_CHARGE_MODE = "BOTH";
+
+    /** 默认机构 ID：与 V2Controller.DEFAULT_INST、sys_param.institution_id 默认值保持一致。 */
+    public static final long DEFAULT_INSTITUTION_ID = 1000000000000000001L;
+
+    /** 参数定义：名称、类型、默认值、分组、说明、是否可覆盖、合法枚举值。 */
+    public record ParamDef(String name, String type, String defaultValue,
+                           String group, String remark, boolean overridable, List<String> allowed) {
+    }
+
+    private static final Map<String, ParamDef> DEFS = new LinkedHashMap<>();
+
+    static {
+        DEFS.put(KEY_REGISTER_REQUIRED, new ParamDef("现场登记必填字段集合", "json",
+                "name,idCard,phone,gender,birthday", "register",
+                "逗号分隔的字段编码（人员登记表单 31 项，见 /admin/v2/visit/required-fields），登记页动态渲染星号与校验规则", true, null));
+        DEFS.put(KEY_TABLE_FILTER_REMEMBER, new ParamDef("列表筛选条件是否记忆", "bool",
+                "true", "table", "开启时刷新与重新进入页面保留列头筛选条件", true, List.of("true", "false")));
+        DEFS.put(KEY_MENU_COLLAPSE_PERSIST, new ParamDef("菜单折叠记忆策略", "enum",
+                "local", "menu", "local 浏览器本地 / account 账号存储", true, List.of("local", "account")));
+        DEFS.put(KEY_REPORT_PDF_MODE, new ParamDef("报告下载模式", "enum",
+                "online", "report", "online 实时生成 / pre 预生成", true, List.of("online", "pre")));
+        DEFS.put(KEY_PRINT_MODE, new ParamDef("自助机打印模式", "enum",
+                "local", "kiosk", "local 前端打印 / server 后端下发", true, List.of("local", "server")));
+        DEFS.put(KEY_DISCOUNT_PERSONAL_MAX, new ParamDef("个人最大折扣率默认值(%)", "number",
+                "85.00", "settle", "实际折扣超过该值时生成折扣审批单", true, null));
+        DEFS.put(KEY_GUIDE_PRINT_ENGINE, new ParamDef("导检单打印方式", "enum",
+                DEFAULT_GUIDE_PRINT_ENGINE, "print",
+                "JIMU 积木报表 / ITEXT 后端 iText PDF 模板 / HTML 前端本地模板；登记管理、现场登记的导检单打印与预览均按该参数选择出单通道",
+                true, GUIDE_PRINT_ENGINES));
+        DEFS.put(KEY_GUIDE_LAYOUT, new ParamDef("导检单版式", "enum",
+                DEFAULT_GUIDE_LAYOUT, "print",
+                "STD 标准表格 / ZONE 分区勾选 / TIMELINE 时段行程 / COMPACT 双栏紧凑 / CARD 卡片清单 / CUSTOM 单据设计页自定义稿；iText 与 HTML 两个通道均按该版式出单",
+                true, GUIDE_LAYOUTS));
+        DEFS.put(KEY_CENTER_NAME, new ParamDef("体检中心名称", "string",
+                "阳光健康体检中心", "print",
+                "导检单、行程单、核对单抬头与页脚统一读取该名称，修改后立即生效", true, null));
+        DEFS.put(KEY_CENTER_NAME_EN, new ParamDef("体检中心英文名", "string",
+                "", "print",
+                "打印在中文名称下方的英文副标题，留空则不打印该行；导检单、行程单、核对单与积木报表模板共用", true, null));
+        DEFS.put(KEY_CENTER_ADDR, new ParamDef("体检中心地址", "string",
+                "XX 市 XX 区 XX 路 88 号", "print",
+                "导检单页脚「地址」栏", true, null));
+        DEFS.put(KEY_CENTER_TEL, new ParamDef("体检中心咨询电话", "string",
+                "400-800-1200", "print",
+                "导检单、行程单、核对单页脚「咨询电话」栏统一读取该号码，修改后立即生效", true, null));
+        DEFS.put(KEY_GUIDE_TIP, new ParamDef("导检单重要提示", "string",
+                DEFAULT_GUIDE_TIP, "print",
+                "导检单项目区上方的「重要提示」整段文案，五套版式共用；留空则按版式内置默认提示输出", true, null));
+        DEFS.put(KEY_GUIDE_QRCODE, new ParamDef("导检单报告二维码图片", "string",
+                DEFAULT_GUIDE_QRCODE, "print",
+                "导检单页脚「扫码查报告」二维码：在参数中心上传图片即保存为 base64 data URL（也可填图片文件路径或 http 地址）；留空则按体检号自动生成二维码", true, null));
+        DEFS.put(KEY_REPORT_SLOGAN, new ParamDef("个人报告页脚标语", "string",
+                DEFAULT_REPORT_SLOGAN, "print",
+                "「个人报告-榆中版」版式页脚青色条左侧标语，默认「美好人生 健康相伴」", true, null));
+        DEFS.put(KEY_PRINT_PRINTER, new ParamDef("出纸打印机名称", "string",
+                "", "print",
+                "填写本机打印机名称即真实送该打印机出纸（DEFAULT=系统默认打印机）；留空走虚拟打印机，后端把 PDF 存到「虚拟打印目录」并返回文件路径",
+                true, null));
+        DEFS.put(KEY_PRINT_PDF_DIR, new ParamDef("虚拟打印目录（PDF 落地）", "string",
+                DEFAULT_PRINT_PDF_DIR, "print",
+                "未配置打印机时，导检单/条码单/检查单/申请单的 PDF 按「单据-体检号-时间.pdf」存到该目录，前端提示里显示完整路径",
+                true, null));
+        DEFS.put(KEY_TAB_CLOSE_CONFIRM, new ParamDef("关闭标签页是否提示", "bool",
+                DEFAULT_TAB_CLOSE_CONFIRM, "ui",
+                "false 点关闭按钮直接关掉标签（默认）；true 每次关闭前弹窗确认。未保存数据提醒不受该参数影响，始终提示",
+                true, List.of("true", "false")));
+        DEFS.put(KEY_SETTLE_CHARGE_MODE, new ParamDef("结算与收费模式", "enum",
+                DEFAULT_SETTLE_CHARGE_MODE, "settle",
+                "BOTH 结算+收费：登记收费界面显示收费方式，点「收费」同时写结算表(exam_settlement)与收费表(pe_payment)；"
+                        + "SEPARATE 结算收费分开：该界面只显示结算信息与开票信息，收费由收费台单独完成",
+                true, SETTLE_CHARGE_MODES));
+    }
+
+    /** 是否为已知参数键（持久化装载时用于过滤脏键）。 */
+    public boolean knows(String key) {
+        return DEFS.containsKey(key);
+    }
+
+    /** 机构维度覆盖值：institutionId -&gt; (key -&gt; value)。 */
+    private final ConcurrentHashMap<Long, ConcurrentHashMap<String, String>> overrides = new ConcurrentHashMap<>();
+    /** 本地缓存快照：institutionId -&gt; (key -&gt; value)，save 后失效。 */
+    private final ConcurrentHashMap<Long, ConcurrentHashMap<String, String>> cache = new ConcurrentHashMap<>();
+
+    /**
+     * 读取参数值（优先机构覆盖，其次全局覆盖，最后内置默认值）。
+     *
+     * @param institutionId 机构ID，0 表示全局
+     * @param key           参数键
+     * @return 参数值；未知键返回 null
+     */
+    public String get(Long institutionId, String key) {
+        ParamDef def = DEFS.get(key);
+        if (def == null) return null;
+        ConcurrentHashMap<String, String> snapshot = cache.computeIfAbsent(
+                norm(institutionId), id -> load(id));
+        return snapshot.getOrDefault(key, def.defaultValue());
+    }
+
+    /**
+     * 读取布尔参数。
+     */
+    public boolean getBool(Long institutionId, String key) {
+        return "true".equalsIgnoreCase(get(institutionId, key));
+    }
+
+    /**
+     * 读取数字参数。
+     */
+    public BigDecimal getDecimal(Long institutionId, String key) {
+        String v = get(institutionId, key);
+        try {
+            return v == null ? BigDecimal.ZERO : new BigDecimal(v);
+        } catch (NumberFormatException e) {
+            return new BigDecimal(DEFS.get(key).defaultValue());
+        }
+    }
+
+    /**
+     * 列出租机构可见的全部参数（含值与元信息）。
+     */
+    public List<Map<String, Object>> list(Long institutionId) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        DEFS.forEach((key, def) -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("paramKey", key);
+            m.put("paramName", def.name());
+            m.put("paramType", def.type());
+            m.put("paramValue", get(institutionId, key));
+            m.put("defaultValue", def.defaultValue());
+            m.put("overridable", def.overridable());
+            m.put("groupCode", def.group());
+            m.put("remark", def.remark());
+            out.add(m);
+        });
+        return out;
+    }
+
+    /**
+     * 修改参数并刷新本地缓存。
+     *
+     * @return true 成功；false 表示参数不存在、不可覆盖或值非法
+     */
+    public boolean save(Long institutionId, String key, String value) {
+        ParamDef def = DEFS.get(key);
+        if (def == null || !def.overridable() || value == null) return false;
+        if (!valid(def, value)) return false;
+        overrides.computeIfAbsent(norm(institutionId), id -> new ConcurrentHashMap<>()).put(key, value);
+        refresh(institutionId);
+        return true;
+    }
+
+    /**
+     * 主动刷新缓存（参数变更后调用；也可由后台「刷新参数」按钮触发）。
+     */
+    public void refresh(Long institutionId) {
+        long id = norm(institutionId);
+        cache.remove(id);
+        cache.computeIfAbsent(id, this::load);
+    }
+
+    /**
+     * 刷新全部机构缓存。
+     */
+    public void refreshAll() {
+        cache.clear();
+    }
+
+    /**
+     * 现场登记必填字段集合，读取 register.required.fields。
+     */
+    public List<String> requiredFields(Long institutionId) {
+        return V2RuleService.parseRequired(get(institutionId, KEY_REGISTER_REQUIRED));
+    }
+
+    private ConcurrentHashMap<String, String> load(long institutionId) {
+        ConcurrentHashMap<String, String> m = new ConcurrentHashMap<>();
+        DEFS.forEach((k, def) -> m.put(k, def.defaultValue()));
+        // 全局覆盖（institutionId=0）先铺底，机构覆盖再叠加
+        if (institutionId != 0) {
+            applyOverrides(m, overrides.get(0L));
+        }
+        applyOverrides(m, overrides.get(institutionId));
+        return m;
+    }
+
+    private void applyOverrides(Map<String, String> target, Map<String, String> src) {
+        if (src != null) src.forEach((k, v) -> {
+            if (DEFS.containsKey(k)) target.put(k, v);
+        });
+    }
+
+    private boolean valid(ParamDef def, String value) {
+        if (def.allowed() != null && !def.allowed().contains(value)) return false;
+        if ("bool".equals(def.type)) return "true".equalsIgnoreCase(value) || "false".equalsIgnoreCase(value);
+        if ("number".equals(def.type)) {
+            try {
+                BigDecimal v = new BigDecimal(value);
+                return v.compareTo(BigDecimal.ZERO) >= 0 && v.compareTo(new BigDecimal("100")) <= 0;
+            } catch (NumberFormatException e) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private long norm(Long id) {
+        return id == null ? 0L : id;
+    }
+}

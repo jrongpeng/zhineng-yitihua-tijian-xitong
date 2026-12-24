@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>消息管理</title>
+<link rel="stylesheet" href="/css/app.css">
+<link rel="stylesheet" href="/css/field.css">
+</head>
+<body>
+<div class="page">
+  <div class="page-header">
+    <div class="page-title">消息管理</div>
+    <div class="page-desc">消息发送失败时手动重试，支持热更新重试间隔配置</div>
+  </div>
+
+  <div class="card" style="max-width:760px">
+    <div class="card-body">
+      <div style="font-size:15px;font-weight:700;margin-bottom:16px">手动重发</div>
+      <div style="display:flex;gap:10px;margin-bottom:14px">
+        <span class="ff" style="flex:1">
+          <input type="number" id="messageId" placeholder=" " style="width:100%;height:34px;padding:0 10px;border:1px solid var(--border);border-radius:6px">
+          <span class="ff-lb">消息ID</span>
+        </span>
+        <button class="btn btn-primary" onclick="retryOne()">重发单条</button>
+      </div>
+      <div style="display:flex;gap:10px">
+        <span class="ff" style="flex:1">
+          <input type="text" id="batchIds" placeholder=" " style="width:100%;height:34px;padding:0 10px;border:1px solid var(--border);border-radius:6px">
+          <span class="ff-lb">批量ID，逗号分隔，如 1,2,3</span>
+        </span>
+        <button class="btn" onclick="retryBatch()">批量重发</button>
+      </div>
+      <div style="margin-top:12px;font-size:12px;color:var(--muted)">
+        <span class="ff ff-sm" style="display:inline-block;width:180px;vertical-align:middle">
+          <input type="text" id="operatorId" value="1000000000000000100" placeholder=" " style="width:100%;height:28px;padding:0 8px;border:1px solid var(--border);border-radius:4px">
+          <span class="ff-lb">操作人ID</span>
+        </span>
+        （单次批量上限 200 条）
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="max-width:760px;margin-top:16px">
+    <div class="card-body">
+      <div style="font-size:15px;font-weight:700;margin-bottom:16px">重试间隔配置</div>
+      <div style="display:flex;gap:10px">
+        <span class="ff" style="flex:1">
+          <input type="text" id="intervals" value="1m,5m,15m,30m,60m" placeholder=" " style="width:100%;height:34px;padding:0 10px;border:1px solid var(--border);border-radius:6px">
+          <span class="ff-lb">重试间隔配置</span>
+        </span>
+        <button class="btn" onclick="updateConfig()">热更新</button>
+      </div>
+      <div style="margin-top:12px;font-size:12px;color:var(--muted);line-height:1.8">
+        格式：逗号分隔的时间间隔，支持 s（秒）/m（分）/h（小时）。<br>
+        默认 5 次重试：1m, 5m, 15m, 30m, 60m。配置立即生效，无需重启。
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="max-width:760px;margin-top:16px">
+    <div class="card-body">
+      <div style="font-size:15px;font-weight:700;margin-bottom:10px">系统说明</div>
+      <div style="font-size:12px;color:var(--muted);line-height:2">
+        消息渠道：站内 / 短信 / 小程序<br>
+        最大重试次数：5 次（达到上限后状态标记为「已达最大重试」）<br>
+        RabbitMQ 未启动时消息消费者不可用，重发操作可能失败
+      </div>
+    </div>
+  </div>
+</div>
+<script src="/js/common.js"></script>
+<script>
+var operatorId = function () { return document.getElementById('operatorId').value.trim() || '1'; };
+
+function retryOne() {
+  var id = document.getElementById('messageId').value.trim();
+  if (!id) { Common.toast('请输入消息ID', true); return; }
+  Common.post('/admin/message/retry/' + id + '?operatorId=' + operatorId())
+    .then(function () { Common.toast('重发成功'); })
+    .catch(function (e) { Common.toast(e.message || '重发失败', true); });
+}
+
+function retryBatch() {
+  var raw = document.getElementById('batchIds').value.trim();
+  if (!raw) { Common.toast('请输入批量ID', true); return; }
+  var ids = raw.split(/[,，\s]+/).filter(Boolean).map(Number);
+  Common.post('/admin/message/retry/batch?operatorId=' + operatorId(), ids)
+    .then(function (count) { Common.toast('成功重发 ' + count + ' 条'); })
+    .catch(function (e) { Common.toast(e.message || '批量重发失败', true); });
+}
+
+function updateConfig() {
+  var intervals = document.getElementById('intervals').value.trim();
+  if (!intervals) { Common.toast('请输入间隔配置', true); return; }
+  Common.post('/admin/message/retry-config?intervals=' + encodeURIComponent(intervals))
+    .then(function () { Common.toast('配置已热更新'); })
+    .catch(function (e) { Common.toast(e.message || '更新失败', true); });
+}
+</script>
+</body>
+</html>

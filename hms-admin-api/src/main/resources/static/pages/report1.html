@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>发放报告1</title>
+<link rel="stylesheet" href="/css/app.css">
+<link rel="stylesheet" href="/css/field.css">
+<style>
+:root{
+  --bg:#f5f7f9;--card:#fff;--line:#eceff3;--line2:#dce3ea;
+  --text:#1d2833;--sub:#546572;--mut:#8d9ca8;
+  --pri:#2f6fed;--pri-l:#eaf1fd;--pri-d:#2358b8;
+  --amber:#cf8a1e;--amber-l:#fbf1e0;--red:#c94b45;--red-l:#fceceb;
+  --green:#1e9c6d;--green-l:#e4f4ee;--teal:#0f8a84;--teal-l:#e3f3f2;
+  --violet:#6f57c4;--violet-l:#efecf9;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+body{background:var(--bg);color:var(--text);font-size:13px}
+*{box-sizing:border-box}
+.page{padding:18px 22px 30px}
+.ph{display:flex;align-items:baseline;gap:12px;margin-bottom:16px}
+.ph h1{margin:0;font-size:18px}
+.ph .sub{color:var(--mut);font-size:12px}
+
+.stats{display:flex;gap:26px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 20px;margin-bottom:16px;flex-wrap:wrap}
+.stat .k{font-size:11.5px;color:var(--mut)}
+.stat .v{font-size:20px;font-weight:700;font-family:var(--mono);margin-top:2px}
+.stat .v small{font-size:11px;font-weight:400;color:var(--mut);margin-left:2px}
+
+.btn{display:inline-flex;align-items:center;gap:5px;height:31px;padding:0 11px;border-radius:8px;border:1px solid var(--line2);background:#fff;color:var(--sub);font-size:12.5px;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:#bcccd8;color:var(--text)}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:#fff;font-weight:600}
+.btn.soft{background:var(--pri-l);border-color:#d3e1fb;color:var(--pri-d)}
+.btn.warn{background:var(--amber-l);border-color:#f0d9b4;color:#9c6415}
+.btn.dan{background:var(--red-l);border-color:#f4cbc9;color:#a33833}
+.btn.mini{height:25px;padding:0 8px;font-size:11.5px;border-radius:7px}
+.btn.ghost{border-color:transparent;background:none}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.tag{display:inline-flex;align-items:center;gap:4px;height:18px;padding:0 7px;border-radius:6px;font-size:11px;background:#f1f5f8;color:var(--sub);border:1px solid var(--line);white-space:nowrap}
+.tag.green{background:var(--green-l);color:#177a58;border-color:#c6e7d8}
+.tag.amber{background:var(--amber-l);color:#95631a;border-color:#f0d9b4}
+.tag.red{background:var(--red-l);color:#a33833;border-color:#f4cbc9}
+.tag.teal{background:var(--teal-l);color:#0c6e69;border-color:#bde3e1}
+.tag.violet{background:var(--violet-l);color:#58419f;border-color:#ddd3f4}
+.tag.gray{background:#eef1f4;color:#5a6672;border-color:#dde3e9}
+.mono{font-family:var(--mono);font-size:11.5px}
+
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.ptabs{display:flex;gap:18px;padding:0 18px;border-bottom:1px solid var(--line)}
+.ptabs button{border:0;background:none;padding:13px 2px;font-size:13px;color:var(--sub);cursor:pointer;position:relative}
+.ptabs button.on{color:var(--pri-d);font-weight:600}
+.ptabs button.on::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--pri)}
+.ptabs button .n{font-size:10.5px;color:var(--mut);margin-left:3px}
+
+.filter{border-bottom:1px solid var(--line)}
+.filter .fhead{display:flex;align-items:center;gap:9px;padding:12px 18px;cursor:pointer;user-select:none}
+.filter .fhead .ic{width:18px;height:18px;border-radius:6px;background:var(--pri-l);color:var(--pri-d);display:grid;place-items:center;font-size:12px}
+.filter .fhead .ft{font-weight:600;font-size:13px}
+.filter .fhead .cnt{font-size:11px;color:var(--mut);font-family:var(--mono)}
+.filter .fhead .arrow{margin-left:auto;color:var(--mut);font-size:12px;transition:transform .18s}
+.filter.open .fhead .arrow{transform:rotate(180deg)}
+.filter .fbody{display:none;padding:0 18px 16px}
+.filter.open .fbody{display:block}
+.filter .fr{display:grid;grid-template-columns:repeat(4,1fr);gap:13px 16px}
+.frow{display:flex;flex-direction:column;gap:5px}
+.frow label{font-size:11.5px;color:var(--sub);display:flex;align-items:center;gap:6px}
+.inp,.select{height:31px;border:1px solid var(--line2);border-radius:8px;padding:0 10px;background:#fff;font-size:12.5px;color:var(--text);width:100%;outline:none}
+.inp:focus,.select:focus{border-color:var(--pri);box-shadow:0 0 0 3px rgba(47,111,237,.13)}
+.select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%238d9ca8' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center}
+.range{display:flex;align-items:center;gap:6px}
+.range .inp{flex:1;min-width:0}
+.range .sep{color:var(--mut);font-size:11px}
+.rs{display:flex;gap:5px;flex-wrap:wrap}
+.rs .r{height:26px;padding:0 10px;border:1px solid var(--line2);border-radius:7px;background:#fff;font-size:11.5px;color:var(--sub);cursor:pointer}
+.rs .r.on{background:var(--pri-l);border-color:var(--pri);color:var(--pri-d);font-weight:600}
+.filter .fb{display:flex;align-items:center;gap:10px;margin-top:14px}
+.filter .fb .sp{flex:1}
+.summary{display:none;align-items:center;gap:8px;flex-wrap:wrap;font-size:11.5px;color:var(--sub)}
+.filter:not(.open) .summary{display:flex}
+.summary .chip{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border-radius:6px;background:#f1f5f8;border:1px solid var(--line);color:var(--sub)}
+.summary .chip b{color:var(--pri-d)}
+
+.active-filters{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:11px 18px;border-bottom:1px solid var(--line)}
+.active-filters .fl{font-size:11.5px;color:var(--mut)}
+.chip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 8px;border-radius:7px;background:var(--pri-l);border:1px solid #d3e1fb;color:var(--pri-d);font-size:11.5px}
+.chip b{font-weight:600}
+.chip x{cursor:pointer;font-style:normal;opacity:.7}
+.chip x:hover{opacity:1}
+.active-filters .clear{margin-left:auto}
+
+.opbar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:12px 18px;border-bottom:1px solid var(--line)}
+.opbar .quick{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--sub)}
+
+.tbl-wrap{overflow:auto;max-height:calc(100vh - 380px)}
+table.tbl{width:100%;border-collapse:collapse;font-size:12.5px;white-space:nowrap}
+.tbl thead th{background:#f8fafc;color:var(--sub);font-weight:600;text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);font-size:11.5px}
+.tbl tbody td{padding:11px 12px;border-bottom:1px solid #f2f5f8}
+.tbl tbody tr:hover{background:#f8fbff}
+.tbl tbody tr.sel{background:var(--pri-l)}
+.tbl .c{text-align:center}
+.tbl .nm{font-weight:600}
+.tbl .nm .sub{display:block;font-size:10.5px;color:var(--mut);font-weight:400}
+.tbl .op{display:flex;gap:5px;justify-content:center}
+.id-cell{display:flex;align-items:center;gap:9px}
+.id-cell .av{width:29px;height:29px;border-radius:8px;background:var(--pri-l);color:var(--pri-d);display:grid;place-items:center;font-weight:600;font-size:12px;flex:0 0 29px}
+.empty{padding:44px 0;text-align:center;color:var(--mut);font-size:12px}
+
+.pager{display:flex;align-items:center;gap:12px;padding:12px 18px;font-size:12px;color:var(--sub);flex-wrap:wrap}
+.pager .pg{display:flex;gap:5px}
+.pager .pg button{min-width:27px;height:27px;border:1px solid var(--line2);background:#fff;border-radius:7px;font-size:11.5px;color:var(--sub);cursor:pointer}
+.pager .pg button.on{background:var(--pri);border-color:var(--pri);color:#fff}
+.pager .sel{margin-left:auto;display:flex;align-items:center;gap:8px}
+.pager .sel .select{height:27px;width:104px}
+
+.detail{display:grid;grid-template-columns:1.3fr 1fr;gap:16px;margin-top:16px}
+.dcard{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.dcard .dh{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.dcard .dh .t{font-weight:600;font-size:13px}
+.dcard .tbl-wrap{max-height:230px}
+.scan-panel{padding:36px 18px;text-align:center;color:var(--mut)}
+.scan-panel .box{max-width:420px;margin:0 auto}
+.scan-panel input{margin-top:12px}
+@media (max-width:1100px){.filter .fr{grid-template-columns:repeat(2,1fr)}.detail{grid-template-columns:1fr}.stats{gap:16px}}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="ph">
+    <h1>发放报告1</h1>
+    <span class="sub">报告预览、发放、领取入柜、PDF 下载与封存审核</span>
+  </div>
+
+  <section class="stats">
+    <div class="stat"><div class="k">待发放</div><div class="v" id="stPending">0<small>份</small></div></div>
+    <div class="stat"><div class="k">已发放</div><div class="v" id="stGranted">0<small>份</small></div></div>
+    <div class="stat"><div class="k">已入柜</div><div class="v" id="stCabinet">0<small>份</small></div></div>
+    <div class="stat"><div class="k">待审核</div><div class="v" id="stAudit">0<small>份</small></div></div>
+    <div class="stat"><div class="k">累计打印</div><div class="v" id="stPrint">0<small>次</small></div></div>
+  </section>
+
+  <div class="panel">
+    <div class="ptabs" id="ptabs">
+      <button class="on" data-tab="dispatch">发放报告<span class="n" id="tabCount"></span></button>
+      <button data-tab="scanPrint">批量扫描打印</button>
+      <button data-tab="scanCabinet">批量扫描入柜</button>
+      <button data-tab="scanClaim">批量扫描领取</button>
+    </div>
+
+    <div id="tabDispatch">
+      <!-- 检索条件：折叠 / 展开 -->
+      <div class="filter" id="filter">
+        <div class="fhead" id="filterHead">
+          <span class="ic">🔍</span>
+          <span class="ft">检索条件</span>
+          <span class="cnt" id="condCount">0 项已填</span>
+          <div class="summary" id="summary"></div>
+          <span class="arrow">▾</span>
+        </div>
+        <div class="fbody">
+          <div class="fr">
+            <div class="frow">
+              <label>体检号</label>
+              <div class="range"><span class="ff ff-sm" style="flex:1;min-width:0"><input class="inp" id="f-tjno" placeholder=" "><span class="ff-lb">起始</span></span><span class="sep">—</span><span class="ff ff-sm" style="flex:1;min-width:0"><input class="inp" id="f-tjno2" placeholder=" "><span class="ff-lb">结束</span></span></div>
+            </div>
+            <div class="frow">
+              <span class="ff ff-sm"><input class="inp" id="f-his" placeholder=" ">
+                <span class="ff-lb">HIS 建档卡号</span></span>
+            </div>
+            <div class="frow">
+              <label>日期类型</label>
+              <select class="select" id="f-dateType"><option>体检日期</option><option>总检日期</option><option>审核日期</option></select>
+            </div>
+            <div class="frow">
+              <label>检索日期</label>
+              <div class="range"><input class="inp" type="date" id="f-d1"><span class="sep">至</span><input class="inp" type="date" id="f-d2"></div>
+            </div>
+            <div class="frow">
+              <label>体检类型</label>
+              <select class="select" id="f-type">
+                <option value="">全部</option><option>常规体检</option><option>职业健康检查</option><option>健康证</option>
+              </select>
+            </div>
+            <div class="frow">
+              <label>体检状态</label>
+              <select class="select" id="f-status">
+                <option value="">全部</option>
+                <option value="1">待发放</option><option value="2">已发放</option><option value="3">已领取</option>
+                <option value="4">已入柜</option><option value="5">待审核</option><option value="6">已封存</option><option value="7">已作废</option>
+              </select>
+            </div>
+            <div class="frow">
+              <label>证件类型</label>
+              <div class="rs" id="f-idtype"><button class="r on" data-v="身份证">身份证</button><button class="r" data-v="市民卡">市民卡</button><button class="r" data-v="医保卡">医保卡</button></div>
+            </div>
+            <div class="frow">
+              <span class="ff ff-sm"><input class="inp" id="f-idno" placeholder=" ">
+                <span class="ff-lb">证件号码</span></span>
+            </div>
+            <div class="frow">
+              <span class="ff ff-sm"><input class="inp" id="f-name" placeholder=" ">
+                <span class="ff-lb">姓名</span></span>
+            </div>
+            <div class="frow">
+              <span class="ff ff-sm"><input class="inp" id="f-phone" placeholder=" ">
+                <span class="ff-lb">联系号码</span></span>
+            </div>
+          </div>
+          <div class="fb">
+            <div class="sp"></div>
+            <button class="btn" id="resetBtn">重置</button>
+            <button class="btn pri" id="searchBtn">查询</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="active-filters">
+        <span class="fl">已选条件：</span>
+        <span id="filterChips"><span style="color:var(--mut);font-size:11.5px">无</span></span>
+        <button class="btn mini ghost clear" id="clearFilters">清空全部</button>
+      </div>
+
+      <div class="opbar">
+        <button class="btn pri" id="btnPreview">预览</button>
+        <button class="btn soft" id="btnGrant">批量发放</button>
+        <button class="btn soft" id="btnPdf">下载 PDF</button>
+        <button class="btn" id="btnClaim">批量领取</button>
+        <button class="btn dan" id="btnClaimCancel">取消领取</button>
+        <button class="btn" id="btnCabinetIn">存入报告柜</button>
+        <button class="btn" id="btnCabinetOut">出柜</button>
+        <button class="btn dan" id="btnGrantCancel">取消发放</button>
+        <button class="btn" id="btnExport">导出</button>
+        <button class="btn" id="btnSign">签字</button>
+        <button class="btn" id="btn360">360 视图</button>
+        <button class="btn warn" id="btnSeal">封存</button>
+        <button class="btn warn" id="btnAudit">审核</button>
+        <button class="btn dan" id="btnVoid">作废</button>
+        <label class="quick"><input type="checkbox" id="quickQuery"> 快速查询</label>
+      </div>
+
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead>
+            <tr>
+              <th class="c" style="width:34px"><input type="checkbox" id="checkAll"></th>
+              <th>体检号</th><th>姓名</th><th>性别</th><th>联系电话</th><th>单位名称</th>
+              <th>报告状态</th><th>体检日期</th><th>领取方式</th><th>柜位</th><th class="c">打印</th><th class="c">操作</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+        <div class="empty" id="emptyTip">加载中...</div>
+      </div>
+
+      <div class="pager">
+        <span>已选 <b id="selCount">0</b> 条 · 共 <b id="totalCount">0</b> 条</span>
+        <div class="pg">
+          <button id="prevBtn">‹</button><button class="on" id="pageNum">1</button><button id="nextBtn">›</button>
+        </div>
+        <div class="sel">
+          <select class="select" id="pageSize"><option>20 条/页</option><option selected>50 条/页</option><option>100 条/页</option></select>
+        </div>
+      </div>
+    </div>
+
+    <div id="tabScan" class="scan-panel" style="display:none">
+      <div class="box">
+        <div style="font-size:15px;font-weight:600" id="scanTitle">批量扫描打印</div>
+        <div style="margin-top:6px">扫描体检号 / HIS 卡号 / 证件号码后定位受检人，再到发放报告页签勾选办理。</div>
+        <span class="ff ff-sm" style="max-width:320px"><input class="inp" id="scanInput" placeholder=" ">
+          <span class="ff-lb">扫描或输入体检号 / 卡号 / 证件号</span></span>
+        <div id="scanResult" style="margin-top:14px"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="detail">
+    <section class="dcard">
+      <div class="dh"><span class="t">项目明细</span></div>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>项目编码</th><th>组合项目名称</th><th>状态</th><th>科室</th><th>金额</th></tr></thead>
+          <tbody id="comboBody"><tr><td colspan="5" class="empty">点击行查看项目明细</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+    <section class="dcard">
+      <div class="dh"><span class="t">操作日志</span></div>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>类别</th><th>操作内容</th><th>操作人</th><th>操作时间</th></tr></thead>
+          <tbody id="logBody"><tr><td colspan="4" class="empty">暂无日志</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script src="/js/common.js"></script>
+<script>
+var state = { current: 1, size: 50, total: 0, records: [], selected: {}, activeTab: 'dispatch', detailNo: '' };
+
+var STATUS_TAG = { '1':'amber','2':'green','3':'teal','4':'violet','5':'red','6':'gray','7':'red' };
+
+function qs(id){ return document.getElementById(id); }
+function val(id){ var e=qs(id); return e?e.value.trim():''; }
+
+var idTypeVal = '';
+function dateTypeKey(){
+  var t=val('f-dateType');
+  if(t.indexOf('总检')>=0) return 'chief';
+  if(t.indexOf('审核')>=0) return 'audit';
+  return 'exam';
+}
+function buildQuery(extra){
+  var p = new URLSearchParams();
+  p.set('current', state.current);
+  p.set('size', state.size);
+  var map = { name:'f-name', phone:'f-phone', tjno:'f-tjno', tjnoTo:'f-tjno2', idno:'f-idno', his:'f-his',
+              unit:'f-unit', sex:'f-sex', type:'f-type', method:'f-method', status:'f-status' };
+  Object.keys(map).forEach(function(k){ var v=val(map[k]); if(v) p.set(k,v); });
+  var from=val('f-tjno'); if(from) p.set('tjnoFrom', from);
+  p.set('dateType', dateTypeKey());
+  if(idTypeVal) p.set('idType', idTypeVal);
+  var d1=val('f-d1'), d2=val('f-d2');
+  if(d1) p.set('dateFrom', d1); if(d2) p.set('dateTo', d2);
+  if(extra) Object.keys(extra).forEach(function(k){ p.set(k, extra[k]); });
+  return p.toString();
+}
+
+function loadList(){
+  qs('emptyTip').style.display='block';
+  qs('emptyTip').textContent='加载中...';
+  Common.get('/admin/v2/report1/page?' + buildQuery())
+    .then(function(data){
+      state.records = (data && data.records) || [];
+      state.total = (data && data.total) || 0;
+      var st = (data && data.stats) || {};
+      qs('stPending').innerHTML = (st.pending||0) + '<small>份</small>';
+      qs('stGranted').innerHTML = (st.granted||0) + '<small>份</small>';
+      qs('stCabinet').innerHTML = (st.cabinet||0) + '<small>份</small>';
+      qs('stAudit').innerHTML = (st.audit||0) + '<small>份</small>';
+      qs('stPrint').innerHTML = (st.printTotal||0) + '<small>次</small>';
+      qs('tabCount').textContent = state.total;
+      renderTable(); renderChips();
+    })
+    .catch(function(e){
+      qs('tbody').innerHTML='';
+      qs('emptyTip').style.display='block';
+      qs('emptyTip').textContent = e.message || '加载失败';
+    });
+}
+
+function renderTable(){
+  var tb = qs('tbody');
+  if(!state.records.length){
+    tb.innerHTML='';
+    qs('emptyTip').style.display='block';
+    qs('emptyTip').textContent='当前筛选条件下暂无数据';
+  } else {
+    qs('emptyTip').style.display='none';
+  }
+  tb.innerHTML = state.records.map(function(r){
+    var tag = STATUS_TAG[r.status] || 'gray';
+    var checked = state.selected[r.no] ? 'checked' : '';
+    var sel = state.selected[r.no] ? 'sel' : '';
+    var initial = Common.escapeHtml((r.name||' ').charAt(0));
+    return '<tr class="'+sel+'" data-no="'+Common.escapeHtml(r.no)+'">'
+      + '<td class="c"><input type="checkbox" class="rowchk" '+checked+'></td>'
+      + '<td class="mono">'+Common.escapeHtml(r.no)+'</td>'
+      + '<td><div class="id-cell"><span class="av">'+initial+'</span><span class="nm">'+Common.escapeHtml(r.name)+'<span class="sub">'+Common.escapeHtml(r.sub||'-')+'</span></span></div></td>'
+      + '<td>'+Common.escapeHtml(r.sex)+'</td>'
+      + '<td class="mono">'+Common.escapeHtml(r.phone)+'</td>'
+      + '<td>'+Common.escapeHtml(r.unit||'-')+'</td>'
+      + '<td><span class="tag '+tag+'">'+Common.escapeHtml(r.statusText)+'</span></td>'
+      + '<td class="mono">'+Common.escapeHtml(r.examDate||'-')+'</td>'
+      + '<td>'+Common.escapeHtml(r.method||'-')+'</td>'
+      + '<td>'+Common.escapeHtml(r.cabinetNo||'—')+'</td>'
+      + '<td class="c">'+(r.printCount||0)+'</td>'
+      + '<td class="op">'
+      + '<button class="btn mini ghost" data-act="preview">预览</button>'
+      + '<button class="btn mini ghost" data-act="pdf">PDF</button>'
+      + '<button class="btn mini ghost" data-act="print">打印</button>'
+      + '</td></tr>';
+  }).join('');
+  qs('totalCount').textContent = state.total;
+  qs('pageNum').textContent = state.current;
+  qs('prevBtn').disabled = state.current <= 1;
+  qs('nextBtn').disabled = state.current * state.size >= state.total;
+  renderSelCount();
+  bindRowEvents();
+}
+
+function renderSelCount(){
+  var n = Object.keys(state.selected).length;
+  qs('selCount').textContent = n;
+}
+
+function bindRowEvents(){
+  qs('tbody').querySelectorAll('tr').forEach(function(tr){
+    var no = tr.dataset.no;
+    tr.querySelector('.rowchk').addEventListener('change', function(){
+      if(this.checked) state.selected[no]=true; else delete state.selected[no];
+      tr.classList.toggle('sel', this.checked); renderSelCount();
+    });
+    tr.addEventListener('click', function(e){
+      if(e.target.closest('.rowchk') || e.target.closest('button')) return;
+      loadDetail(no);
+    });
+    tr.querySelectorAll('button[data-act]').forEach(function(b){
+      b.addEventListener('click', function(){
+        var act = b.dataset.act;
+        if(act==='preview') loadDetail(no);
+        else if(act==='pdf') downloadPdf(no);
+        else if(act==='print') batchPost('/print', {nos:[no]}, '打印');
+      });
+    });
+  });
+}
+
+// ===== 检索条件摘要 =====
+var COND_DEFS = [
+  {key:'name', label:'姓名', id:'f-name'},
+  {key:'phone', label:'联系号码', id:'f-phone'},
+  {key:'tjno', label:'体检号', id:'f-tjno'},
+  {key:'idno', label:'证件号码', id:'f-idno'},
+  {key:'his', label:'HIS 卡号', id:'f-his'},
+  {key:'type', label:'体检类型', id:'f-type'},
+  {key:'status', label:'报告状态', id:'f-status'}
+];
+function activeConds(){ return COND_DEFS.filter(function(c){ return val(c.id)!==''; }); }
+function renderChips(){
+  var conds = activeConds();
+  qs('condCount').textContent = conds.length + ' 项已填';
+  var box = qs('filterChips'), sum = qs('summary');
+  if(!conds.length){
+    box.innerHTML='<span style="color:var(--mut);font-size:11.5px">无</span>';
+    sum.innerHTML=''; return;
+  }
+  box.innerHTML = conds.map(function(c){
+    return '<span class="chip">'+c.label+'：<b>'+Common.escapeHtml(val(c.id))+'</b><x data-id="'+c.id+'">✕</x></span>';
+  }).join('');
+  sum.innerHTML = conds.map(function(c){
+    return '<span class="chip">'+c.label+' <b>'+Common.escapeHtml(val(c.id))+'</b></span>';
+  }).join('');
+  box.querySelectorAll('x').forEach(function(x){
+    x.addEventListener('click', function(){ var e=qs(x.dataset.id); if(e) e.value=''; loadList(); });
+  });
+}
+
+// ===== 折叠 / 展开 =====
+qs('filterHead').addEventListener('click', function(){ qs('filter').classList.toggle('open'); });
+qs('searchBtn').addEventListener('click', function(){ state.current=1; loadList(); });
+qs('resetBtn').addEventListener('click', resetFilters);
+qs('clearFilters').addEventListener('click', resetFilters);
+function resetFilters(){
+  ['f-tjno','f-tjno2','f-his','f-idno','f-name','f-phone','f-d1','f-d2'].forEach(function(id){ var e=qs(id); if(e) e.value=''; });
+  ['f-type','f-status','f-dateType'].forEach(function(id){ var e=qs(id); if(e) e.value=''; });
+  state.current=1; loadList();
+}
+
+// 证件类型 chips
+qs('f-idtype').querySelectorAll('.r').forEach(function(b){
+  b.addEventListener('click', function(){
+    var on=b.classList.contains('on');
+    qs('f-idtype').querySelectorAll('.r').forEach(function(x){x.classList.remove('on');});
+    if(on){ idTypeVal=''; } else { b.classList.add('on'); idTypeVal=b.dataset.v; }
+  });
+});
+
+// ===== 标签页 =====
+var SCAN_MODES = { scanPrint:'print', scanCabinet:'cabinet', scanClaim:'claim' };
+qs('ptabs').querySelectorAll('button').forEach(function(b){
+  b.addEventListener('click', function(){
+    qs('ptabs').querySelectorAll('button').forEach(function(x){x.classList.remove('on');});
+    b.classList.add('on');
+    state.activeTab = b.dataset.tab;
+    var isDispatch = state.activeTab==='dispatch';
+    qs('tabDispatch').style.display = isDispatch ? '' : 'none';
+    qs('tabScan').style.display = isDispatch ? 'none' : 'block';
+    var titles = {scanPrint:'批量扫描打印', scanCabinet:'批量扫描入柜', scanClaim:'批量扫描领取'};
+    qs('scanTitle').textContent = titles[state.activeTab] || '批量扫描';
+    qs('scanResult').innerHTML='';
+    qs('scanInput').value='';
+  });
+});
+
+// ===== 扫描定位（打印 / 入柜 / 领取通用）=====
+function runScan(){
+  var v=val('scanInput');
+  if(!v){ Common.toast('请先扫描或输入体检号 / 卡号', true); return; }
+  var mode=SCAN_MODES[state.activeTab]||'print';
+  Common.get('/admin/v2/report1/scan?no=' + encodeURIComponent(v) + '&mode=' + encodeURIComponent(mode))
+    .then(function(d){
+      var list=(d&&d.records)||[];
+      if(!list.length){ qs('scanResult').innerHTML='<div style="color:var(--mut);margin-top:10px">未匹配到受检人</div>'; return; }
+      qs('scanResult').innerHTML = '<table class="tbl" style="margin-top:6px"><thead><tr>'
+        +'<th>体检号</th><th>姓名</th><th>性别</th><th>电话</th><th>单位</th><th>状态</th></tr></thead><tbody>'
+        + list.map(function(r){
+          return '<tr><td class="mono">'+Common.escapeHtml(r.no)+'</td><td>'+Common.escapeHtml(r.name)
+            +'</td><td>'+Common.escapeHtml(r.sex||'-')+'</td><td class="mono">'+Common.escapeHtml(r.phone||'-')
+            +'</td><td>'+Common.escapeHtml(r.unit||'-')+'</td><td><span class="tag '+(r.statusTag||'gray')+'">'
+            +Common.escapeHtml(r.statusText||'-')+'</span></td></tr>';
+        }).join('') + '</tbody></table>';
+    })
+    .catch(function(e){ Common.toast(e.message, true); });
+}
+qs('scanInput').addEventListener('keydown', function(e){ if(e.key==='Enter') runScan(); });
+
+// ===== 分页 =====
+qs('prevBtn').addEventListener('click', function(){ if(state.current>1){ state.current--; loadList(); } });
+qs('nextBtn').addEventListener('click', function(){ if(state.current*state.size<state.total){ state.current++; loadList(); } });
+qs('pageSize').addEventListener('change', function(){
+  state.size = parseInt(this.value) || 50; state.current=1; loadList();
+});
+qs('checkAll').addEventListener('change', function(){
+  var checked = this.checked;
+  state.records.forEach(function(r){
+    if(checked) state.selected[r.no]=true; else delete state.selected[r.no];
+  });
+  renderTable();
+});
+
+// ===== 批量操作 =====
+function selectedNos(){ return Object.keys(state.selected); }
+function requireSelection(){
+  var nos = selectedNos();
+  if(!nos.length){ Common.toast('请先勾选需要操作的报告', true); return null; }
+  return nos;
+}
+
+function batchPost(url, body, label){
+  Common.post(url, body)
+    .then(function(res){
+      var ok = res ? (res.granted||res.claimed||res.cabinetIn||res.cabinetOut||res.cancelled||res.sealed||res.audited||res.signed||res.printed||res.voided||0) : 0;
+      var skip = res ? (res.skipped||0) : 0;
+      Common.toast(label + '完成：成功 ' + ok + ' 条' + (skip?('，跳过 '+skip+' 条'):''));
+      state.selected = {};
+      loadList();
+    })
+    .catch(function(e){ Common.toast(e.message || label + '失败', true); });
+}
+
+qs('btnGrant').addEventListener('click', function(){ var n=requireSelection(); if(n) batchPost('/admin/v2/report1/grant', {nos:n}, '发放'); });
+qs('btnClaim').addEventListener('click', function(){
+  var n=requireSelection(); if(!n) return;
+  var method = prompt('领取方式（自取 / 邮寄 / 单位代领）', '自取');
+  if(method===null) return;
+  batchPost('/admin/v2/report1/claim', {nos:n, method:method.trim()}, '领取');
+});
+qs('btnClaimCancel').addEventListener('click', function(){ var n=requireSelection(); if(n) batchPost('/admin/v2/report1/claim/cancel', {nos:n}, '取消领取'); });
+qs('btnCabinetIn').addEventListener('click', function(){
+  var n=requireSelection(); if(!n) return;
+  var cab = prompt('柜位编号（如 A-03-12）', '');
+  batchPost('/admin/v2/report1/cabinet/in', {nos:n, cabinetNo:cab==null?'':cab.trim()}, '入柜');
+});
+qs('btnCabinetOut').addEventListener('click', function(){ var n=requireSelection(); if(n) batchPost('/admin/v2/report1/cabinet/out', {nos:n}, '出柜'); });
+qs('btnGrantCancel').addEventListener('click', function(){ var n=requireSelection(); if(n) batchPost('/admin/v2/report1/grant/cancel', {nos:n}, '取消发放'); });
+qs('btnSign').addEventListener('click', function(){ var n=requireSelection(); if(n) batchPost('/admin/v2/report1/sign', {nos:n}, '签字'); });
+qs('btnSeal').addEventListener('click', function(){ var n=requireSelection(); if(n) batchPost('/admin/v2/report1/seal', {nos:n}, '封存'); });
+qs('btnAudit').addEventListener('click', function(){ var n=requireSelection(); if(n) batchPost('/admin/v2/report1/audit', {nos:n}, '审核'); });
+qs('btnVoid').addEventListener('click', function(){
+  var n=requireSelection(); if(!n) return;
+  var reason=prompt('作废原因（可选）', '');
+  batchPost('/admin/v2/report1/void', {nos:n, reason:reason==null?'':reason.trim()}, '作废');
+});
+qs('btnPreview').addEventListener('click', function(){
+  var n=selectedNos();
+  if(n.length===1) loadDetail(n[0]);
+  else if(n.length>1) Common.toast('预览请只勾选一条报告');
+  else Common.toast('请先勾选需要预览的报告', true);
+});
+qs('btnPdf').addEventListener('click', function(){
+  var n=selectedNos();
+  if(!n.length){ Common.toast('请先勾选需要下载 PDF 的报告', true); return; }
+  n.forEach(downloadPdf);
+});
+qs('btn360').addEventListener('click', function(){
+  var n=selectedNos();
+  if(n.length!==1){ Common.toast('360 视图请只勾选一条报告', n.length>1); return; }
+  Common.get('/admin/v2/report1/body3d?no=' + encodeURIComponent(n[0]))
+    .then(function(d){ Common.toast((d.name||'')+'：'+(d.modelNote||'360 素材占位')); })
+    .catch(function(e){ Common.toast(e.message, true); });
+});
+
+// ===== 明细 / 日志 =====
+function loadDetail(no){
+  state.detailNo = no;
+  Common.get('/admin/v2/report1/detail?no=' + encodeURIComponent(no))
+    .then(function(d){
+      var combos = d.combos || [];
+      qs('comboBody').innerHTML = combos.length ? combos.map(function(c){
+        return '<tr><td class="mono">'+Common.escapeHtml(c.code||'-')+'</td><td>'+Common.escapeHtml(c.name||'-')
+          +'</td><td><span class="tag '+(c.stTag||'amber')+'">'+Common.escapeHtml(c.st||'-')+'</span></td>'
+          +'<td>'+Common.escapeHtml(c.dept||'-')+'</td><td>'+Common.escapeHtml(c.finalPrice||'0')+'</td></tr>';
+      }).join('') : '<tr><td colspan="5" class="empty">暂无项目明细</td></tr>';
+      var logs = d.logs || [];
+      qs('logBody').innerHTML = logs.length ? logs.map(function(l){
+        return '<tr><td>'+Common.escapeHtml(l.category||'个人')+'</td><td>'+Common.escapeHtml(l.detail||l.action||'-')
+          +'</td><td>'+Common.escapeHtml(l.operator||'-')+'</td><td class="mono">'+Common.escapeHtml(l.createTime||'-')+'</td></tr>';
+      }).join('') : '<tr><td colspan="4" class="empty">暂无日志</td></tr>';
+    })
+    .catch(function(e){ Common.toast(e.message, true); });
+}
+
+// ===== 下载（带鉴权） =====
+function authFetch(url, opts){
+  opts = opts || {};
+  var headers = opts.headers || {};
+  headers['Authorization'] = 'Bearer ' + Common.getToken();
+  return fetch(url, Object.assign({}, opts, {headers: headers}));
+}
+
+function downloadPdf(no){
+  authFetch('/admin/v2/report1/pdf?no=' + encodeURIComponent(no))
+    .then(function(resp){
+      if(!resp.ok) throw new Error('PDF 生成失败');
+      return resp.blob().then(function(blob){ return {blob:blob, resp:resp}; });
+    })
+    .then(function(r){
+      var cd = r.resp.headers.get('Content-Disposition') || '';
+      var m = /filename="?([^";]+)"?/.exec(cd);
+      var name = m ? decodeURIComponent(m[1]) : ('体检报告_'+no+'.pdf');
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(r.blob); a.download = name;
+      document.body.appendChild(a); a.click();
+      setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+      Common.toast('PDF 已下载：' + name);
+    })
+    .catch(function(e){ Common.toast(e.message, true); });
+}
+
+qs('btnExport').addEventListener('click', function(){
+  var url = '/admin/v2/report1/export.csv?' + buildQuery();
+  authFetch(url).then(function(resp){
+    if(!resp.ok) throw new Error('导出失败');
+    return resp.blob();
+  }).then(function(blob){
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'report-dispatch.csv';
+    document.body.appendChild(a); a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    Common.toast('台账 CSV 已导出');
+  }).catch(function(e){ Common.toast(e.message, true); });
+});
+
+// 快速查询：勾选后输入即触发
+qs('quickQuery').addEventListener('change', function(){
+  if(this.checked){
+    ['f-name','f-phone','f-tjno','f-idno','f-his'].forEach(function(id){
+      var e=qs(id); e.addEventListener('input', function(){ clearTimeout(e._t); e._t=setTimeout(loadList, 350); });
+    });
+  }
+});
+
+loadList();
+</script>
+</body>
+</html>

@@ -1,0 +1,963 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>总检工作台 v2 · 文档流 + 检查器</title>
+<style>
+:root{
+  --ink:#0f231e;--ink2:#17362e;--bg:#f5f8f7;--card:#fff;--line:#e2ebe7;--line2:#cfdfd8;
+  --text:#1c2f29;--sub:#4b605a;--mut:#849790;
+  --g:#0f8b74;--g2:#0b6b59;--g-l:#e8f5f1;--g-glow:rgba(15,139,116,.18);
+  --amber:#b9770f;--amber-l:#fdf4e6;--red:#c0413b;--red-l:#fdeceb;
+  --violet:#6a58cf;--violet-l:#efecfc;--blue:#2563b8;--blue-l:#eaf1fb;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --r:10px;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"PingFang SC","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:13px;-webkit-font-smoothing:antialiased}
+button{font-family:inherit}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-thumb{background:#d7e3dd;border-radius:4px}
+::-webkit-scrollbar-thumb:hover{background:#c3d4cc}
+
+/* ===== 顶栏 ===== */
+.top{height:54px;background:linear-gradient(180deg,#122a24,#0e211c);display:flex;align-items:center;gap:14px;padding:0 16px;color:#dfeee8;position:sticky;top:0;z-index:40}
+.brand{display:flex;align-items:center;gap:9px;padding-right:14px;border-right:1px solid rgba(255,255,255,.09)}
+.brand .mark{width:28px;height:28px;border-radius:7px;background:linear-gradient(160deg,#18a487,#0b6b59);display:grid;place-items:center;box-shadow:0 4px 12px -4px rgba(24,164,135,.8)}
+.brand .mark svg{width:15px;height:15px}
+.brand .tx b{display:block;font-size:13px;letter-spacing:.3px;color:#f2fbf7}
+.brand .tx span{font-size:9.5px;letter-spacing:1.4px;color:#7fa398}
+.navx{display:flex;gap:2px}
+.navx button{height:30px;padding:0 12px;border:0;border-radius:7px;background:none;color:#a9c6bb;font-size:12.5px;cursor:pointer;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.navx button:hover{background:rgba(255,255,255,.07);color:#eaf6f1}
+.navx button.on{background:rgba(24,164,135,.18);color:#7ee3c4;box-shadow:inset 0 0 0 1px rgba(126,227,196,.22);font-weight:600}
+.navx .n{font-family:var(--mono);font-size:10.5px;padding:1px 5px;border-radius:8px;background:rgba(255,255,255,.12)}
+.navx button.on .n{background:rgba(126,227,196,.2)}
+.tsp{flex:1}
+.tpill{display:flex;align-items:center;gap:8px;height:28px;padding:0 10px;border-radius:14px;background:rgba(255,255,255,.06);font-size:11.5px;color:#b6cfc6}
+.tpill b{font-family:var(--mono);color:#8ce6c9}
+.tbtn{width:28px;height:28px;border-radius:7px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:#b6cfc6;display:grid;place-items:center;cursor:pointer;position:relative}
+.tbtn:hover{color:#8ce6c9;border-color:rgba(126,227,196,.4)}
+.tbtn .dot{position:absolute;top:-3px;right:-3px;min-width:13px;height:13px;border-radius:7px;background:#e0603f;color:#fff;font-size:9px;display:grid;place-items:center;padding:0 3px}
+.me{display:flex;align-items:center;gap:7px;padding-left:12px;border-left:1px solid rgba(255,255,255,.09);font-size:12px;color:#dfeee8}
+.me .av{width:26px;height:26px;border-radius:50%;background:#183f35;border:1px solid #2f6a58;display:grid;place-items:center;font-size:11px;color:#8ce6c9}
+
+/* ===== 页头 ===== */
+.ph{background:#fff;border-bottom:1px solid var(--line);padding:14px 20px 0}
+.ph .l1{display:flex;align-items:flex-start;gap:14px}
+.ph h1{margin:0;font-size:17px;letter-spacing:.2px}
+.ph .sub{color:var(--mut);font-size:11.5px;margin-top:4px;line-height:1.6}
+.ph .acts{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.metrics{display:flex;gap:22px;margin:12px 0 0}
+.metric .k{font-size:11px;color:var(--mut)}
+.metric .v{font-size:19px;font-weight:600;font-family:var(--mono);letter-spacing:-.4px;margin-top:1px}
+.metric .v small{font-size:11px;font-weight:400;color:var(--mut);font-family:inherit;margin-left:3px}
+.metric .bar{width:78px;height:4px;border-radius:2px;background:#edf3f0;margin-top:5px;overflow:hidden;display:flex}
+.metric .bar i{height:100%}
+.tabs{display:flex;gap:18px;margin-top:12px}
+.tabs button{border:0;background:none;padding:0 0 9px;font-size:12.5px;color:var(--mut);cursor:pointer;position:relative}
+.tabs button.on{color:var(--g2);font-weight:600}
+.tabs button.on::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--g);border-radius:2px}
+
+/* ===== 通用控件 ===== */
+.btn{display:inline-flex;align-items:center;gap:5px;height:31px;padding:0 12px;border-radius:7px;border:1px solid var(--line2);background:#fff;color:var(--sub);font-size:12.5px;cursor:pointer;white-space:nowrap;transition:.14s}
+.btn:hover{border-color:#b9cfc6;color:var(--text)}
+.btn.pri{background:var(--g);border-color:var(--g);color:#fff;font-weight:600;box-shadow:0 4px 12px -6px var(--g-glow)}
+.btn.pri:hover{background:var(--g2)}
+.btn.soft{background:var(--g-l);border-color:#cbe7de;color:var(--g2)}
+.btn.warn{background:var(--amber-l);border-color:#f0dcb9;color:#8a5b0c}
+.btn.dan{background:var(--red-l);border-color:#f6d3d1;color:#a3332e}
+.btn.mini{height:25px;padding:0 8px;font-size:11.5px;border-radius:5px}
+.btn.ghost{border-color:transparent;background:none}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:7px;overflow:hidden;background:#fff}
+.seg button{height:29px;padding:0 10px;border:0;background:none;font-size:11.5px;color:var(--sub);cursor:pointer}
+.seg button.on{background:var(--g-l);color:var(--g2);font-weight:600}
+.sw{position:relative;width:30px;height:17px;border-radius:9px;background:#cfdcd6;cursor:pointer;flex:0 0 30px;transition:.16s}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.18);transition:.16s}
+.sw.on{background:var(--g)}
+.sw.on::after{transform:translateX(13px)}
+.tag{display:inline-flex;align-items:center;gap:3px;height:18px;padding:0 5px;border-radius:4px;font-size:10.5px;background:#f0f5f2;color:#6b817a;border:1px solid #e4eee9;white-space:nowrap}
+.tag.red{background:var(--red-l);color:#a3332e;border-color:#f6d3d1}
+.tag.amber{background:var(--amber-l);color:#8a5b0c;border-color:#f0dcb9}
+.tag.violet{background:var(--violet-l);color:#5747c0;border-color:#ddd7fa}
+.tag.blue{background:var(--blue-l);color:#1f55a0;border-color:#d8e4f8}
+.tag.green{background:var(--g-l);color:var(--g2);border-color:#cbe7de}
+.sev{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:5px;font-size:9.5px;font-weight:700;color:#fff;font-family:var(--mono);flex:0 0 17px}
+.sev.A{background:#c0413b}.sev.B{background:#b9770f}.sev.C{background:#2563b8}.sev.D{background:#7d8f88}
+.mono{font-family:var(--mono);font-size:11.5px;color:var(--sub)}
+.note{font-size:11.5px;color:var(--mut);line-height:1.6}
+.avatar{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font-size:14px;font-weight:600;background:var(--g-l);color:var(--g2);border:1px solid #cbe7de;flex:0 0 34px}
+
+/* ===== 布局骨架 ===== */
+.view{display:none}
+.view.on{display:block}
+.wrap{max-width:1220px;margin:0 auto;padding:18px 20px 96px}
+.grid-doc{display:grid;grid-template-columns:236px minmax(0,1fr) 318px;gap:16px;align-items:start}
+.grid-cmp{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+
+/* ===== 队列（细栏） ===== */
+.rail{position:sticky;top:74px;background:#fff;border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.rail .rh{display:flex;align-items:center;gap:6px;padding:10px 11px;border-bottom:1px solid var(--line);font-size:11.5px;color:var(--mut)}
+.rail .rh b{color:var(--text);font-size:12px;font-weight:600}
+.rail .rh .mono{margin-left:auto}
+.rail .rl{max-height:calc(100vh - 210px);overflow:auto}
+.rp{display:flex;gap:8px;align-items:center;padding:8px 11px;border-bottom:1px solid #f2f6f4;cursor:pointer;position:relative}
+.rp:hover{background:#fafcfb}
+.rp.on{background:var(--g-l)}
+.rp.on::before{content:"";position:absolute;left:0;top:6px;bottom:6px;width:3px;border-radius:0 2px 2px 0;background:var(--g)}
+.rp .av{width:26px;height:26px;border-radius:7px;font-size:12px;background:#f1f6f4;border:1px solid #e3ece8;color:#5c736c;display:grid;place-items:center;flex:0 0 26px}
+.rp.on .av{background:#fff;border-color:#cbe7de;color:var(--g2)}
+.rp .nm{font-size:12.5px;font-weight:600;display:flex;gap:4px;align-items:center}
+.rp .mt{font-size:10.5px;color:var(--mut);margin-top:1px;font-family:var(--mono)}
+.rp .flags{display:flex;gap:3px;margin-left:auto}
+.fdot{width:6px;height:6px;border-radius:50%}
+.fdot.r{background:#d4553f}.fdot.a{background:#d99a2b}.fdot.v{background:#7b68d8}.fdot.g{background:#22a884}
+
+/* ===== 卡片 & 文档流 ===== */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r)}
+.card+.card{margin-top:12px}
+.card .ch{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);font-size:12.5px}
+.card .ch b{font-weight:600}
+.card .ch .r{margin-left:auto;display:flex;gap:7px;align-items:center}
+.card .cb{padding:12px 14px}
+.phead{padding:14px;display:flex;gap:12px;align-items:flex-start}
+.phead .nm{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.phead .nm b{font-size:18px;letter-spacing:.2px}
+.phead .nm .m{font-size:11.5px;color:var(--sub)}
+.phead .chips{display:flex;gap:5px;margin-top:5px;flex-wrap:wrap}
+.pmeta{display:grid;grid-template-columns:repeat(4,1fr);gap:5px 12px;margin-top:9px;font-size:11.5px;color:var(--sub)}
+.pmeta span b{color:var(--text);font-weight:500}
+.doc{min-width:0}
+.docinner{max-width:760px}
+
+/* 结论编辑 */
+.edit{position:relative;border:1px solid var(--line);border-radius:8px;background:#fff}
+.edit:focus-within{border-color:#b9d9cf;box-shadow:0 0 0 3px rgba(15,139,116,.06)}
+.edit textarea{display:block;width:100%;border:0;outline:none;background:none;resize:vertical;padding:11px 12px;font-family:inherit;font-size:13px;line-height:1.75;color:var(--text);min-height:78px}
+.edit .foot{display:flex;align-items:center;gap:8px;padding:5px 9px;border-top:1px dashed #eef4f1;font-size:10.5px;color:var(--mut)}
+.edit .foot .r{margin-left:auto;display:flex;gap:5px}
+
+/* 阳性发现：手风琴行 */
+.acc{display:flex;flex-direction:column}
+.fr{display:grid;grid-template-columns:20px 96px 1fr auto;gap:0 9px;align-items:center;padding:9px 12px;border-bottom:1px solid #f2f6f4;cursor:pointer;font-size:12.5px}
+.fr:last-child{border-bottom:0}
+.fr:hover{background:#fafcfb}
+.fr.on{background:var(--g-l)}
+.fr .dp{font-size:11.5px;color:var(--sub);padding-left:2px}
+.fr .lb{color:var(--sub)}
+.fr .vl{font-weight:500}
+.fr .vl .up{color:#c0413b;font-weight:700}
+.fr .vl .dn{color:#2563b8;font-weight:700}
+.fr .vl .rg{color:var(--mut);font-size:10.5px;margin-left:4px}
+.fr .ops{display:flex;align-items:center;gap:6px}
+.deptgroup{border-bottom:1px solid var(--line);background:#fbfdfc;padding:7px 12px;display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--g2);font-weight:600}
+.deptgroup .c{font-family:var(--mono);font-weight:400;font-size:10.5px;color:var(--mut)}
+.deptgroup .r{margin-left:auto;display:flex;gap:6px;align-items:center;font-weight:400;color:var(--mut)}
+
+/* 检查器 */
+.insp{position:sticky;top:74px;background:#fff;border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.insp .ih{display:flex;align-items:center;gap:7px;padding:9px 12px;border-bottom:1px solid var(--line);font-size:11.5px;color:var(--mut)}
+.insp .ih b{color:var(--text);font-size:12px}
+.insp .ib{padding:12px;max-height:calc(100vh - 200px);overflow:auto}
+.insp h4{margin:0 0 7px;font-size:12px;display:flex;align-items:center;gap:6px}
+.insp h4 .r{margin-left:auto;font-weight:400;color:var(--mut);font-size:10.5px}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:7px 10px;font-size:11.5px;margin-bottom:10px}
+.kv div{color:var(--mut)}
+.kv div b{display:block;color:var(--text);font-weight:600;font-size:13px;font-family:var(--mono);margin-top:1px}
+.trend{display:flex;align-items:flex-end;gap:8px;height:74px;padding:6px 2px 0;border-bottom:1px solid var(--line);margin-bottom:6px}
+.trend .b{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end}
+.trend .b i{width:100%;max-width:26px;background:linear-gradient(180deg,#39bb9c,#0f8b74);border-radius:3px 3px 0 0;min-height:6px}
+.trend .b.hi i{background:linear-gradient(180deg,#e08a6f,#c0413b)}
+.trend .b span{font-size:9.5px;color:var(--mut);font-family:var(--mono)}
+.aiq{border:1px solid #e3dcfa;background:linear-gradient(180deg,#f7f5ff,#fff);border-radius:8px;padding:9px 10px;margin-bottom:9px}
+.aiq .hd{display:flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;color:#5747c0;margin-bottom:4px}
+.aiq .hd .n{font-family:var(--mono);font-weight:400;background:#efecfc;padding:0 5px;border-radius:8px}
+.aiq p{margin:0;font-size:11.5px;line-height:1.6;color:#4c4468}
+.mini-row{display:flex;align-items:flex-start;gap:6px;padding:6px 0;border-bottom:1px dashed #eef4f1;font-size:11.5px}
+.mini-row:last-child{border-bottom:0}
+.mini-row .r{margin-left:auto;display:flex;gap:4px}
+
+/* ===== 看板 ===== */
+.kan{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.col{background:#eff4f2;border:1px solid #e3ece8;border-radius:12px;padding:10px;min-height:420px;display:flex;flex-direction:column}
+.col .coh{display:flex;align-items:center;gap:7px;padding:2px 4px 9px;font-size:12px;font-weight:600;color:var(--sub)}
+.col .coh .c{font-family:var(--mono);font-size:10.5px;background:#fff;border:1px solid var(--line2);padding:1px 6px;border-radius:9px;color:var(--sub);font-weight:400}
+.col .coh .bar{width:5px;height:13px;border-radius:3px}
+.col.ready{background:#eef7f3}
+.kcard{background:#fff;border:1px solid var(--line);border-radius:9px;padding:10px 11px;margin-bottom:9px;cursor:pointer;transition:.14s;position:relative}
+.kcard:hover{border-color:#b6d2c7;box-shadow:0 6px 16px -12px rgba(20,60,48,.5);transform:translateY(-1px)}
+.kcard.sel{border-color:var(--g);box-shadow:0 0 0 2px rgba(15,139,116,.14)}
+.kcard .l1{display:flex;align-items:center;gap:6px}
+.kcard .l1 b{font-size:13px}
+.kcard .l1 .m{font-size:11px;color:var(--sub)}
+.kcard .l1 .cbx{margin-left:auto;width:15px;height:15px;border:1px solid #c6d7d0;border-radius:4px;display:grid;place-items:center;font-size:10px;color:#fff;background:#fff}
+.kcard.sel .cbx{background:var(--g);border-color:var(--g)}
+.kcard .l2{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
+.kcard .l3{display:flex;align-items:center;gap:8px;margin-top:7px;padding-top:7px;border-top:1px dashed #eef4f1;font-size:10.5px;color:var(--mut);font-family:var(--mono)}
+.col .empty{flex:1;display:grid;place-items:center;color:#a8b8b2;font-size:11.5px;border:1px dashed #d6e2dc;border-radius:8px}
+
+/* ===== 对比 ===== */
+.cmp .card .ch{border-top-left-radius:var(--r);border-top-right-radius:var(--r)}
+.cmp .mine{border-color:#cbe7de;box-shadow:inset 0 3px 0 var(--g)}
+.cmp .sys{background:#fcfdff;border-color:#dfe6f4;box-shadow:inset 0 3px 0 #7d90c8}
+.dx{width:100%;border-collapse:collapse;font-size:12px}
+.dx th{text-align:left;font-weight:500;color:var(--mut);background:#f8fbfa;padding:7px 9px;border-bottom:1px solid var(--line);font-size:11px}
+.dx td{padding:7px 9px;border-bottom:1px solid #f2f6f4;vertical-align:middle}
+.dx tr:hover td{background:#fbfdfc}
+.dx .num{font-family:var(--mono);color:var(--mut);font-size:11px;width:24px}
+.chk{display:flex;align-items:flex-start;gap:8px;padding:7px 0;font-size:12px;border-bottom:1px dashed #eef4f1}
+.chk:last-child{border-bottom:0}
+.chk .b{width:15px;height:15px;border-radius:4px;border:1px solid #c6d7d0;display:grid;place-items:center;font-size:10px;color:#fff;flex:0 0 15px;cursor:pointer;margin-top:1px;background:#fff}
+.chk .b.on{background:var(--g);border-color:var(--g)}
+.chk .tx b{display:block}
+
+/* 浮动操作条 */
+.fbar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border:1px solid var(--line2);border-radius:14px;padding:8px 10px 8px 14px;box-shadow:0 18px 40px -18px rgba(16,48,40,.45);z-index:50}
+.fbar .info{font-size:11.5px;color:var(--mut);line-height:1.4}
+.fbar .info b{color:var(--text);font-family:var(--mono)}
+.fbar .sep{width:1px;height:26px;background:var(--line)}
+.toast{position:fixed;left:50%;bottom:88px;transform:translate(-50%,14px);background:#12261f;color:#eaf6f1;padding:9px 15px;border-radius:9px;font-size:12.5px;opacity:0;pointer-events:none;transition:.2s;z-index:80}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* 说明视图 */
+.noteview{padding:20px;max-width:1120px;margin:0 auto}
+.noteview h2{font-size:17px;margin:0 0 6px}
+.noteview .lead{color:var(--sub);font-size:12.5px;line-height:1.75;margin:0 0 16px;max-width:860px}
+.chg{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.chg .col2{background:#fff;border:1px solid var(--line);border-radius:10px;padding:13px}
+.chg .col2 h3{margin:0 0 8px;font-size:12.5px;display:flex;align-items:center;gap:6px}
+.chg .col2.v1{border-top:3px solid #b9c8c2}
+.chg .col2.v2{border-top:3px solid var(--g)}
+.chg ul{margin:0;padding-left:16px;font-size:12px;line-height:1.8;color:var(--sub)}
+.chg ul b{color:var(--text)}
+@media (max-width:1180px){
+  .grid-doc{grid-template-columns:210px minmax(0,1fr)}
+  .insp{grid-column:1 / -1;position:static}
+  .insp .ib{max-height:none}
+  .kan{grid-template-columns:1fr}
+  .col{min-height:0}
+  .grid-cmp{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<svg style="display:none">
+  <symbol id="ic-flag" viewBox="0 0 24 24"><path d="M6 21V4h11l-2 4 2 4H6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="ic-bell" viewBox="0 0 24 24"><path d="M7 17V11a5 5 0 0 1 10 0v6l2 2H5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M10.5 21h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="ic-ai" viewBox="0 0 24 24"><path d="M12 3l1.9 4.6L18.5 9.5 13.9 11.4 12 16l-1.9-4.6L5.5 9.5l4.6-1.9z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
+  <symbol id="ic-doc" viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M14 3v4h4M9.5 12h6M9.5 16h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="ic-check" viewBox="0 0 24 24"><path d="m5 12.5 4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<header class="top">
+  <div class="brand">
+    <div class="mark"><svg><use href="#ic-flag"/></svg></div>
+    <div class="tx"><b>同德体检 · 总检</b><span>REPORT WORKBENCH</span></div>
+  </div>
+  <nav class="navx" id="nav"></nav>
+  <div class="tsp"></div>
+  <div class="tpill">今日 <b>27</b>/40 份</div>
+  <button class="tbtn"><svg width="15" height="15"><use href="#ic-bell"/></svg><span class="dot">7</span></button>
+  <button class="tbtn"><svg width="15" height="15"><use href="#ic-ai"/></svg></button>
+  <div class="me"><div class="av">宋</div><span>宋秋刚</span></div>
+</header>
+
+<!-- ================= 视图 1：预备总检（看板） ================= -->
+<section class="view on" id="v-pre">
+  <div class="ph">
+    <div class="l1">
+      <div>
+        <h1>预备总检</h1>
+        <div class="sub">科室结果已回传的体检，按「能否放行」分堆核对。勾选即批量，未勾选时批量按钮不可用。</div>
+      </div>
+      <div class="acts">
+        <div class="seg" id="preRange"><button class="on">近一年</button><button>近7天</button><button>今天</button></div>
+        <button class="btn">筛选 · 62</button>
+        <button class="btn">接收结果</button>
+      </div>
+    </div>
+    <div class="metrics">
+      <div class="metric"><div class="k">科室结束待处理</div><div class="v">128<small>人</small></div><div class="bar"><i style="width:64%;background:#0f8b74"></i></div></div>
+      <div class="metric"><div class="k">缺图待处理</div><div class="v" style="color:#b9770f">12<small>人</small></div><div class="bar"><i style="width:9%;background:#d99a2b"></i></div></div>
+      <div class="metric"><div class="k">已核对可放行</div><div class="v" style="color:#0f8b74">79<small>人</small></div><div class="bar"><i style="width:62%;background:#2aa887"></i></div></div>
+      <div class="metric"><div class="k">今日已放行</div><div class="v">41<small>人</small></div><div class="bar"><i style="width:52%;background:#7dbfa8"></i></div></div>
+      <div class="metric"><div class="k">平均核对耗时</div><div class="v">42<small>秒</small></div><div class="bar"><i style="width:30%;background:#b9cfc6"></i></div></div>
+    </div>
+  </div>
+  <div class="wrap">
+    <div class="kan" id="kan"></div>
+  </div>
+  <div class="fbar">
+    <div class="info">已选 <b id="preSel">0</b> 人<span id="preHint"> · 勾选卡片后可批量操作</span></div>
+    <div class="sep"></div>
+    <button class="btn mini" data-act="check" id="btnCheck" disabled>结果核对</button>
+    <button class="btn mini" data-act="decline" id="btnDecline" disabled>标记未检/弃检</button>
+    <button class="btn mini pri" data-act="pass" id="btnPass" disabled>预总检通过 →</button>
+  </div>
+</section>
+
+<!-- ================= 视图 2：总检处理（文档流 + 检查器） ================= -->
+<section class="view" id="v-proc">
+  <div class="ph">
+    <div class="l1">
+      <div>
+        <h1>总检处理</h1>
+        <div class="sub">左侧选人，中间成文，右侧看依据。结论只在需要时展开，结果默认折叠为一个科室一行。</div>
+      </div>
+      <div class="acts">
+        <div class="seg"><button class="on">预检通过</button><button>总检中</button></div>
+        <button class="btn">筛选</button>
+        <button class="btn">审核不通过</button>
+      </div>
+    </div>
+  </div>
+  <div class="wrap">
+    <div class="grid-doc">
+      <aside class="rail">
+        <div class="rh"><b>队列</b><span class="mono">560</span></div>
+        <div class="rl" id="procRail"></div>
+      </aside>
+      <div class="doc"><div class="docinner" id="procDoc"></div></div>
+      <aside class="insp" id="procInsp"></aside>
+    </div>
+  </div>
+  <div class="fbar">
+    <div class="info">正在处理 <b id="procWho">—</b> · 草稿自动保存于 2 分钟前</div>
+    <div class="sep"></div>
+    <button class="btn mini" data-act="360">360 视图</button>
+    <button class="btn mini" data-act="save">保存草稿</button>
+    <button class="btn mini pri" data-act="submit">提交总审 →</button>
+  </div>
+</section>
+
+<!-- ================= 视图 3：总检诊台 ================= -->
+<section class="view" id="v-desk">
+  <div class="ph">
+    <div class="l1">
+      <div>
+        <h1>总检诊台</h1>
+        <div class="sub">一份报告从头到尾的编辑流：结论 → 阳性发现 → 诊断 → 提交。阳性发现点任意一条，右侧即展开该指标的历次与依据。</div>
+      </div>
+      <div class="acts">
+        <div class="tabs" style="margin:0" id="deskTabs"><button class="on">综述</button><button>结果明细</button><button>上次体检</button><button>AI 解读</button></div>
+        <div class="seg" id="dens"><button>紧凑</button><button class="on">中</button><button>宽松</button></div>
+      </div>
+    </div>
+  </div>
+  <div class="wrap">
+    <div class="grid-doc">
+      <aside class="rail">
+        <div class="rh"><b>本次体检</b><span class="mono" id="deskCnt">14 项</span></div>
+        <div class="rl" id="deskRail"></div>
+        <div style="padding:9px 11px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:5px">
+          <button class="btn mini" data-act="history">历次对比</button>
+          <button class="btn mini" data-act="pacs">PACS 影像</button>
+          <button class="btn mini" data-act="report">预览报告</button>
+        </div>
+      </aside>
+      <div class="doc"><div class="docinner" id="deskDoc"></div></div>
+      <aside class="insp" id="deskInsp"></aside>
+    </div>
+  </div>
+  <div class="fbar">
+    <div class="info" id="deskInfo">总检信息：章****星 · 2026-11-22 19:50</div>
+    <div class="sep"></div>
+    <button class="btn mini" data-act="revoke">撤回</button>
+    <button class="btn mini" data-act="save">保存草稿</button>
+    <button class="btn mini pri" data-act="submit">提交总审 →</button>
+  </div>
+</section>
+
+<!-- ================= 视图 4：总检审核（双栏对比） ================= -->
+<section class="view" id="v-rev">
+  <div class="ph">
+    <div class="l1">
+      <div>
+        <h1>总检审核</h1>
+        <div class="sub">左为总检医生提交的版本，右为系统与 AI 的建议。逐条差异直接在这里裁决，不再来回翻看。</div>
+      </div>
+      <div class="acts">
+        <div class="seg"><button class="on">总检中 35</button><button>已退回 4</button></div>
+        <button class="btn">批量总审</button>
+      </div>
+    </div>
+  </div>
+  <div class="wrap">
+    <div class="grid-cmp cmp" id="revCmp"></div>
+  </div>
+  <div class="fbar">
+    <div class="info">
+      <span class="chk" style="padding:0;border:0"><span class="b on" onclick="app.toggleSms(this)">✓</span>不发送总审完成短信</span>
+    </div>
+    <div class="sep"></div>
+    <button class="btn mini dan" data-act="back">退回修改</button>
+    <button class="btn mini pri" data-act="approve">审核通过</button>
+  </div>
+</section>
+
+<!-- ================= 视图 5：这版改了什么 ================= -->
+<section class="view" id="v-note">
+  <div class="noteview">
+    <h2>v2 与上一版的差别</h2>
+    <p class="lead">同一套业务字段，换了一种工作姿势：上一版是「管理台」（左侧导航 + 队列 + 三栏工作区），这一版是「写报告」（顶部流程 + 单栏成文 + 右侧依据）。两者共用一套状态词表与样本数据，可以直接对比取舍。</p>
+    <div class="chg">
+      <div class="col2 v1">
+        <h3>上一版 · 管理台</h3>
+        <ul>
+          <li><b>导航：</b>左侧 236px 树 + 阶段流水线 + 页面筛选条，三层结构占掉约 200px 高度。</li>
+          <li><b>队列：</b>固定 290–320px 宽的患者列表，占横向空间，正文只剩 560–700px。</li>
+          <li><b>正文：</b>三栏并列（队列 / 结果 / 诊断），每栏都要滚。</li>
+          <li><b>诊台：</b>独立页面，左章节 + 中正文 + 右诊断，视觉密度高。</li>
+          <li><b>审核：</b>单列阅读 + 「诊断差异」按钮切换，比对要来回切。</li>
+          <li><b>适合：</b>批量核对、有明确队列的工位场景。</li>
+        </ul>
+      </div>
+      <div class="col2 v2">
+        <h3>这一版 · 文档流</h3>
+        <ul>
+          <li><b>导航：</b>深色顶栏 54px，页面头与内容同宽，垂直空间省下约 60px。</li>
+          <li><b>队列：</b>收成 236px 的「细栏」，只留姓名、体检号、三个风险点，可整列滚动，视觉噪音更低。</li>
+          <li><b>正文：</b>限宽 760px 单栏，接近 A4 报告的行宽，结论区一眼成文。</li>
+          <li><b>诊台：</b>章节收到页头横向 tab；阳性发现按科室分组平铺；诊断并入文档流，不再抢占右栏。</li>
+          <li><b>检查器：</b>右侧 318px 随选中项切换——点一条阳性，就给这个指标的历次趋势、参考区间和 AI 建议。</li>
+          <li><b>审核：</b>左右双栏同屏比对，差异就地裁决。</li>
+          <li><b>适合：</b>医生连续写报告，减少视线横跳。</li>
+        </ul>
+      </div>
+    </div>
+
+    <h2 style="margin-top:22px">两个必须先定的事</h2>
+    <div class="chg">
+      <div class="col2 v2">
+        <h3>① 总检诊台到底是不是独立页面</h3>
+        <ul>
+          <li>现状是弹窗，从「总检」/「总审」唤出，无路由；关掉即丢失队列上下文。</li>
+          <li>v1、v2 都把它做成了独立工作台。<b>代价</b>：需要新增一个路由与权限点，后端要支持按体检号直达。</li>
+          <li><b>折中方案</b>：保留弹窗入口，但弹窗内部改用本文档流布局，宽度占 92%，同样能缓解拥挤。</li>
+        </ul>
+      </div>
+      <div class="col2 v1">
+        <h3>② 批量操作的边界</h3>
+        <ul>
+          <li>现状：预备总检 17 个按钮平铺，批量与单人操作混排，勾选态不驱动按钮。</li>
+          <li>v2 的做法：卡片即勾选，未选时批量按钮置灰，并显示「已选 0 人」。</li>
+          <li>需要业务确认：<b>缺图未处理的体检能否批量通过</b>？原型默认拦下，只允许逐份处理。</li>
+        </ul>
+      </div>
+    </div>
+
+    <p class="lead" style="margin-top:16px">原型数据取自真实页面样本（2026-01-01 至 2026-12-20 区间查询结果，姓名已脱敏），仅用于验证排版与交互。</p>
+  </div>
+</section>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ==================== 数据 ==================== */
+const F = (label, val, flag, range, sev, code) => ({label, val, flag, range, sev, code});
+
+const PTS = [
+  {
+    id:'900045312', name:'冯****诺', sex:'男', age:44, cat:'健康体检', unit:'蚂蚁集团', date:'2026-11-21', time:'07:15',
+    grade:'高管1', marry:'其他', phone:'189****3843', status:'总检中', dxState:'总检保存', flags:['r','v'],
+    findings:[
+      {dept:'胸部CT（常规剂量）', sev:'B', doc:'伍****宏', t:'11-21 11:20', main:true, items:[
+        F('影像所见','左肺下叶（薄层Im249）见磨玻璃样结节影，约5*3mm，边界清','','','B','001811'),
+        F('诊断结论','左肺下叶磨玻璃小结节，较前（2026.03.14）大致相仿','','','B','001812')
+      ]},
+      {dept:'甲状腺五项', sev:'B', doc:'柳****佩', t:'11-21 14:11', items:[
+        F('促甲状腺激素(TSH)','6.57','↑','0.38-5.33 mIU/L','B','000951'),
+        F('游离T4','15.2','','12-22 pmol/L','','000952')
+      ]},
+      {dept:'肾功能常规', sev:'C', doc:'谢****德', t:'11-21 10:46', items:[
+        F('尿酸','448','↑','200-400 μmol/L','C','000941'),
+        F('肌酐','92','','57-97 μmol/L','','000942')
+      ]},
+      {dept:'血脂八项（体检）', sev:'C', doc:'柳****佩', t:'11-21 14:11', items:[
+        F('载脂蛋白E','69.0','↑','27.0-49.0 mg/L','C','000931'),
+        F('甘油三酯','2.1','↑','<1.7 mmol/L','C','000932')
+      ]},
+      {dept:'一般检查', sev:'C', doc:'谢****德', t:'11-21 08:27', items:[
+        F('体重指数','26.2','','18.5-23.9','C','000199'),
+        F('血压(收缩压)','138','','90-139.99','','000183')
+      ]},
+      {dept:'内科(男腰围)', sev:'C', doc:'谢****海', t:'11-21 08:00', items:[
+        F('男性腰围','95.0','↑','0-89.9','C','000191')
+      ]},
+      {dept:'外科', sev:'B', doc:'阮****琳', t:'11-21 07:26', items:[
+        F('外科病史','甲状腺乳头状Ca手术史','','','B','001680')
+      ]},
+      {dept:'腹部彩超+甲状腺+心脏', sev:'C', doc:'邱****言', t:'11-21 07:48', items:[
+        F('诊断结论','肝内脂质沉积；肝囊肿；胆囊息肉；左肾结石；右肾结晶；主动脉窦部增宽；甲状腺左叶切除术后','','','C','001811')
+      ]},
+      {dept:'心电图', sev:'', doc:'陶****熙', t:'11-21 08:21', items:[
+        F('诊断结论','窦性心律，未见明显ST-T改变','','','','001821')
+      ]},
+      {dept:'视力', sev:'D', doc:'谢****德', t:'11-21 08:27', items:[
+        F('裸眼视力（左）','4.9','','≥5.0','D','001710'),
+        F('裸眼视力（右）','4.9','','≥5.0','D','001711')
+      ]},
+      {dept:'口腔科', sev:'D', doc:'郑****德', t:'11-21 08:33', items:[
+        F('其他','牙石 35/45缺齿','','','D','001760')
+      ]}
+    ],
+    dx:['高载脂蛋白E血症','高尿酸血症','中心性肥胖 超体重','主动脉窦部增宽','左肺下叶磨玻璃小结节','甲状腺左叶切除术后','甲状腺右叶胶质结节','肝内脂质沉积 / 肝囊肿 / 胆囊息肉','左肾结石 / 右肾结晶','FPSA/TPSA 降低','双结膜炎','屈光不正考虑','牙石 缺齿'],
+    ai:['一般检查「既往史」记录为「无」，与耳鼻咽喉科病史矛盾','内科「心律整齐」与心电图结论不一致','口腔「龋齿」与「24 残根」描述矛盾','总蛋白 86.4 未在结论中体现'],
+    conclusion:'体检发现：血压偏高、中心性肥胖、高尿酸血症、血脂异常、亚临床甲减；胸部 CT 见左肺下叶磨玻璃小结节（5*3mm），较前相仿；甲状腺左叶切除术后，右叶胶质结节。总体以代谢性异常及结节随访为主。',
+    advice:'1. 低脂低嘌呤饮食，规律运动，控制体重，3 个月复查血脂、尿酸、肝肾功能；\n2. 肺结节年度低剂量 CT 随访；\n3. 甲状腺专科随访，复查甲功与甲状腺彩超；\n4. 血压偏高，建议家庭自测血压并心内科就诊。'
+  },
+  {
+    id:'900045619', name:'严****坤', sex:'女', age:21, cat:'入职体检', unit:'清橙健康', date:'2026-11-22', time:'07:37',
+    grade:'普通', marry:'未婚', phone:'172****3329', status:'预检通过', dxState:'未开始', flags:['v','r'],
+    findings:[
+      {dept:'眼科（色盲）', sev:'D', doc:'许****欣', t:'11-22 08:02', items:[
+        F('色觉','未查','','','D','001700'),
+        F('眼睑','倒睫','','','D','001701')
+      ]},
+      {dept:'血常规', sev:'C', doc:'段****绍', t:'11-22 09:50', items:[
+        F('血红蛋白','155','↑','115-150 g/L','C','000901'),
+        F('红细胞压积','46.1','↑','35-45 %','C','000902')
+      ]},
+      {dept:'肝功能常规', sev:'C', doc:'谢****德', t:'11-22 10:46', items:[
+        F('总蛋白','88.0','↑','65.0-85.0 g/L','C','000921')
+      ]},
+      {dept:'耳鼻咽喉科', sev:'', doc:'袁****华', t:'11-22 08:30', items:[
+        F('病史','变应性鼻炎','','','','001720'),
+        F('鼻腔','粘膜色淡','','','','001721')
+      ]},
+      {dept:'心电图', sev:'C', doc:'王****霞', t:'11-22 08:11', items:[
+        F('诊断结论','窦性心律伴窦房结内游走心律，P-R间期轻度缩短','','','C','001821')
+      ]},
+      {dept:'一般检查', sev:'', doc:'苗****尚', t:'11-22 10:35', items:[
+        F('体重指数','20.1','','18.5-23.9','','000199')
+      ]}
+    ],
+    dx:['倒睫','屈光不正','变应性鼻炎','慢性咽炎','残根 / 阻生牙','心电图异常','血红蛋白 & 压积偏高','总蛋白轻度升高','eGFR 估算值偏低'],
+    ai:['色觉未查，入职体检建议补查','眼球外观「无殊」与眼睑「倒睫」存在描述矛盾','裸眼视力缺失','总蛋白 88.0 建议复查'],
+    conclusion:'受检者 21 岁女性，入职体检。主要异常：倒睫、变应性鼻炎、血红蛋白及红细胞压积偏高、总蛋白轻度升高、心电图窦房结内游走心律。',
+    advice:'1. 眼科就诊评估倒睫是否需要处理；\n2. 耳鼻咽喉科随访变应性鼻炎；\n3. 2 周后复查血常规、肝功能；\n4. 心电图异常建议心内科咨询。'
+  },
+  {
+    id:'900045583', name:'韦****依', sex:'男', age:31, cat:'健康体检', unit:'杭州清橙健康管理有限公司', date:'2026-11-22', time:'07:52',
+    grade:'普通', marry:'未婚', phone:'138****6621', status:'科室结束', dxState:'未开始', flags:['r','a'],
+    findings:[
+      {dept:'一般检查', sev:'C', doc:'苗****尚', t:'11-22 10:35', items:[
+        F('体重指数','26','↑','18.5-23.9','C','000199'),
+        F('血压(收缩压)','127','','90-139.99','','000183')
+      ]},
+      {dept:'内科(男腰围)', sev:'C', doc:'俞****航', t:'11-22 08:10', items:[
+        F('男性腰围','95.0','↑','0-89.9','C','000191')
+      ]},
+      {dept:'血常规', sev:'C', doc:'白****宇', t:'11-22 10:37', items:[
+        F('血红蛋白','155','↑','115-150 g/L','C','000901')
+      ]},
+      {dept:'肝功能常规', sev:'C', doc:'周****康', t:'11-22 14:09', items:[
+        F('总蛋白','88.0','↑','65.0-85.0 g/L','C','000921')
+      ]},
+      {dept:'胸部正位片', sev:'', doc:'曹****洋', t:'11-22 08:34', items:[
+        F('诊断结论','两肺纹理清晰，未见实质性病变','','','','001802')
+      ]},
+      {dept:'大便常规', sev:'', doc:'—', t:'—', items:[]}
+    ],
+    dx:['高尿酸血症','超体重','屈光不正','变应性鼻炎','残根 / 阻生牙','心电图异常','血红蛋白偏高','总蛋白轻度升高'],
+    ai:['既往史与耳鼻咽喉科病史矛盾','心电图与内科心律描述不一致','缺图 1 项（胸部正位片），未处理前不建议放行'],
+    conclusion:'', advice:''
+  },
+  {
+    id:'900045552', name:'石****坤', sex:'男', age:37, cat:'健康体检', unit:'浙江省电力设计院', date:'2026-11-20', time:'08:05',
+    grade:'普通', marry:'已婚', phone:'135****8890', status:'总检中', dxState:'总检提交', flags:['v','r'],
+    findings:[
+      {dept:'胸部CT（常规剂量）', sev:'B', doc:'伍****宏', t:'11-20 11:02', items:[
+        F('诊断结论','右肺上叶微小结节，建议年度复查','','','B','001812')
+      ]},
+      {dept:'肝功能常规', sev:'C', doc:'谢****德', t:'11-20 10:40', items:[
+        F('总蛋白','86.4','↑','65.0-85.0 g/L','C','000921')
+      ]},
+      {dept:'血常规', sev:'C', doc:'段****绍', t:'11-20 10:31', items:[
+        F('血红蛋白','158','↑','130-175 g/L','C','000901')
+      ]},
+      {dept:'一般检查', sev:'B', doc:'苗****尚', t:'11-20 09:02', items:[
+        F('体重指数','27.4','↑','18.5-23.9','B','000199')
+      ]}
+    ],
+    dx:['超体重','右肺上叶微小结节','血红蛋白偏高','总蛋白轻度升高'],
+    ai:['右肺结节描述缺少大小，建议补充','总蛋白 86.4 建议复查'],
+    conclusion:'体检主要发现超体重、右肺上叶微小结节及蛋白质代谢轻度异常。',
+    advice:'1. 控制体重；2. 肺结节年度低剂量 CT；3. 复查肝功。'
+  }
+];
+
+const PRE_CARDS = [
+  {id:'900045583', name:'韦****依', sex:'男', age:31, cat:'健康体检', unit:'杭州清橙健康管理有限公司', st:'block', tags:['缺图 1','未检 1','AI 3'], time:'11-22 10:41', noimg:1, done:'21/24'},
+  {id:'900045501', name:'盛****珂', sex:'男', age:42, cat:'健康体检', unit:'浙江省电力设计院', st:'todo', tags:['未检 2','签名缺 1'], time:'11-19 10:20', noimg:0, done:'20/22'},
+  {id:'900045499', name:'梅****远', sex:'男', age:67, cat:'健康体检', unit:'退休人员', st:'block', tags:['重大阳性','缺图 1'], time:'11-18 09:11', noimg:1, done:'27/28'},
+  {id:'900045587', name:'林****博', sex:'男', age:35, cat:'健康体检', unit:'蚂蚁集团', st:'ready', tags:['结果齐全'], time:'11-22 11:02', noimg:0, done:'24/24'},
+  {id:'900045560', name:'王****兰', sex:'女', age:33, cat:'健康体检', unit:'浙江省电力设计院', st:'ready', tags:['结果齐全'], time:'11-22 10:58', noimg:0, done:'26/26'},
+  {id:'900045540', name:'薛****哲', sex:'女', age:28, cat:'入职体检', unit:'清橙健康', st:'todo', tags:['未检 1'], time:'11-22 09:30', noimg:0, done:'18/19'},
+  {id:'900045520', name:'石****真', sex:'男', age:31, cat:'健康体检', unit:'杭州清橙健康管理有限公司', st:'ready', tags:['结果齐全','AI 0'], time:'11-21 16:20', noimg:0, done:'22/22'},
+  {id:'900045509', name:'陶****颖', sex:'女', age:36, cat:'健康体检', unit:'蚂蚁集团', st:'todo', tags:['未检 1','缺图 1'], time:'11-21 15:41', noimg:1, done:'23/25'}
+];
+
+/* ==================== 状态 ==================== */
+const state = {view:'pre', pid:'900045312', sel:null, density:'中', tab:'综述', picked:new Set()};
+const VIEWS = [
+  {k:'pre',   label:'预备总检', n:'128'},
+  {k:'proc',  label:'总检处理', n:'560'},
+  {k:'desk',  label:'总检诊台', n:''},
+  {k:'rev',   label:'总检审核', n:'35'},
+  {k:'note',  label:'设计说明', n:''}
+];
+
+/* ==================== 工具 ==================== */
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let toastTimer = null;
+function toast(msg){
+  const t = $('#toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastTimer); toastTimer = setTimeout(()=>t.classList.remove('on'), 2000);
+}
+const sev = v => v ? '<span class="sev '+v+'">'+v+'</span>' : '<span class="sev D">·</span>';
+const person = id => PTS.find(p => p.id === id) || PTS[0];
+const flagDots = p => (p.flags||[]).map(f=>'<span class="fdot '+f+'"></span>').join('');
+
+/* ==================== 导航 ==================== */
+function renderNav(){
+  $('#nav').innerHTML = VIEWS.map(v =>
+    '<button data-view="'+v.k+'" class="'+(state.view===v.k?'on':'')+'">'+v.label+(v.n?'<span class="n">'+v.n+'</span>':'')+'</button>'
+  ).join('');
+}
+
+/* ==================== 视图 1：看板 ==================== */
+function renderKan(){
+  const cols = [
+    {k:'todo',  t:'待核对',     bar:'#7d8f88', cls:'',      d:'结果已回传，尚未逐项看过'},
+    {k:'block', t:'缺图 / 未检阻断', bar:'#d99a2b', cls:'',  d:'必须先补图或处理未检，才能放行'},
+    {k:'ready', t:'可放行',     bar:'#22a884', cls:'ready', d:'结果齐全、签名完整'}
+  ];
+  $('#kan').innerHTML = cols.map(c=>{
+    const list = PRE_CARDS.filter(x=>x.st===c.k);
+    return '<div class="col '+c.cls+'">'
+      + '<div class="coh"><span class="bar" style="background:'+c.bar+'"></span>'+c.t+'<span class="c">'+list.length+'</span></div>'
+      + (list.length ? list.map(x=>{
+          const on = state.picked.has(x.id);
+          return '<div class="kcard '+(on?'sel':'')+'" data-card="'+x.id+'">'
+            + '<div class="l1"><b>'+esc(x.name)+'</b><span class="m">'+x.sex+' · '+x.age+'</span><span class="cbx">'+(on?'✓':'')+'</span></div>'
+            + '<div class="l2"><span class="tag">'+x.id+'</span><span class="tag">'+esc(x.cat)+'</span>'+x.tags.map(t=>'<span class="tag '+(t.indexOf('缺图')>=0||t.indexOf('阳性')>=0?'red':(t.indexOf('未检')>=0?'amber':(t.indexOf('AI')>=0?'violet':'green')))+'">'+esc(t)+'</span>').join('')+'</div>'
+            + '<div class="l3"><span>'+esc(x.unit)+'</span><span style="margin-left:auto">'+x.done+' 项</span><span>'+x.time+'</span></div>'
+          + '</div>';
+        }).join('') : '<div class="empty">'+c.d+'</div>')
+      + '</div>';
+  }).join('');
+  updatePreBar();
+}
+function updatePreBar(){
+  const n = state.picked.size;
+  $('#preSel').textContent = n;
+  $('#preHint').textContent = n ? ' · 可一键放行或核对' : ' · 勾选卡片后可批量操作';
+  ['btnCheck','btnDecline','btnPass'].forEach(id=>{ $('#'+id).disabled = n === 0; });
+}
+
+/* ==================== 视图 2/3：文档流 ==================== */
+function railHTML(activeId){
+  return PTS.map(p=>{
+    const on = p.id === activeId;
+    return '<div class="rp '+(on?'on':'')+'" data-pid="'+p.id+'">'
+      + '<div class="av">'+esc(p.name.slice(0,1))+'</div>'
+      + '<div style="min-width:0"><div class="nm">'+esc(p.name)+'</div><div class="mt">'+p.id+'</div></div>'
+      + '<div class="flags">'+flagDots(p)+'</div>'
+    +'</div>';
+  }).join('');
+}
+
+function headHTML(p){
+  return '<div class="card"><div class="phead">'
+    + '<div class="avatar">'+esc(p.name.slice(0,1))+'</div>'
+    + '<div style="flex:1;min-width:0">'
+      + '<div class="nm"><b>'+esc(p.name)+'</b><span class="m">'+p.sex+' · '+p.age+' 岁 · '+esc(p.cat)+'</span></div>'
+      + '<div class="chips"><span class="tag">'+p.id+'</span>'+(p.grade&&p.grade!=='普通'?'<span class="tag amber">'+esc(p.grade)+'</span>':'')+'<span class="tag '+(p.status==='总检中'?'blue':'green')+'">'+esc(p.status)+'</span><span class="tag">总检状态 · '+esc(p.dxState)+'</span></div>'
+      + '<div class="pmeta">'
+        + '<span>体检日期 <b>'+p.date+' '+p.time+'</b></span>'
+        + '<span>单位 <b>'+esc(p.unit)+'</b></span>'
+        + '<span>电话 <b>'+esc(p.phone)+'</b></span>'
+        + '<span>婚姻 <b>'+esc(p.marry)+'</b></span>'
+      + '</div>'
+    + '</div>'
+    + '<div style="display:flex;flex-direction:column;gap:5px">'
+      + '<button class="btn mini" data-act="report">预览报告</button>'
+      + '<button class="btn mini" data-act="history">历次对比</button>'
+    + '</div>'
+  + '</div></div>';
+}
+
+function editHTML(label, val, hint, rows){
+  return '<div class="card"><div class="ch"><b>'+label+'</b><span class="tag violet">AI 可生成</span><span class="r">'
+    + '<button class="btn mini soft" data-act="ai">AI 重写</button><button class="btn mini ghost" data-act="snippet">词条</button></span></div>'
+    + '<div class="cb"><div class="edit"><textarea rows="'+(rows||3)+'">'+esc(val || '')+'</textarea>'
+    + '<div class="foot"><span>'+hint+'</span><span class="r"><span>自动保存</span></span></div></div></div></div>';
+}
+
+function findingsHTML(p){
+  const groups = [];
+  p.findings.forEach((g, gi) => groups.push({g, gi}));
+  return '<div class="card">'
+    + '<div class="ch"><b>阳性发现</b><span class="tag">'+p.findings.length+' 个科室</span><span class="r"><span class="note">点任意一条，右侧看历次与依据</span><span class="sw on" data-sw="all"></span></span></div>'
+    + '<div class="acc">'
+    + groups.map(({g,gi})=>{
+        const rows = g.items.map((it,ii)=>{
+          const key = gi+'-'+ii;
+          const on = state.sel === key;
+          const valHTML = esc(it.val) + (it.flag ? ' <span class="'+(it.flag==='↑'?'up':'dn')+'">'+it.flag+'</span>' : '')
+            + (it.range ? '<span class="rg">（'+esc(it.range)+'）</span>' : '');
+          return '<div class="fr '+(on?'on':'')+'" data-f="'+key+'">'
+            + '<span class="dp">'+esc(it.label)+'</span>'
+            + '<span></span>'
+            + '<span class="vl">'+valHTML+'</span>'
+            + '<span class="ops">'+(g.main&&ii===0?'<span class="tag blue">主要健康问题</span>':'')+sev(g.sev)+'<span class="sw on" data-sw="'+key+'"></span></span>'
+          + '</div>';
+        }).join('');
+        return '<div class="deptgroup" data-dept="'+gi+'">'+esc(g.dept)+'<span class="c">'+esc(g.doc)+' '+g.t+'</span>'
+          + '<span class="r">'+(g.main?'<span class="tag blue">已入主要健康问题</span>':'<button class="btn mini ghost" data-act="main">移入主要</button>')+'<span class="note">'+g.items.length+' 项</span></span></div>'
+          + rows;
+      }).join('')
+    + '</div></div>';
+}
+
+function dxHTML(p){
+  return '<div class="card"><div class="ch"><b>诊断结论</b><span class="tag">'+p.dx.length+' 条</span><span class="r">'
+    + '<button class="btn mini soft" data-act="aisort">AI 排序</button><button class="btn mini" data-act="adddx">+ 添加诊断</button></span></div>'
+    + '<div style="padding:4px 0"><table class="dx"><thead><tr><th class="num">#</th><th>诊断结果</th><th style="width:64px">上报</th><th style="width:74px">排序</th></tr></thead><tbody>'
+    + p.dx.map((d,i)=>'<tr>'
+        + '<td class="num">'+(i+1)+'</td>'
+        + '<td>'+esc(d)+(i===4||i===5?' <span class="tag violet">AI</span>':'')+'</td>'
+        + '<td>'+(i<12?'<span class="tag green">已上报</span>':'<span class="tag">未上报</span>')+'</td>'
+        + '<td><button class="btn mini ghost" data-act="up">↑</button><button class="btn mini ghost" data-act="down">↓</button></td>'
+      +'</tr>').join('')
+    + '</tbody></table></div>'
+    + '<div class="cb" style="padding-top:0"><div class="note">保存或提交时，AI 生成的诊断会写入诊断库；拖动行首可调整报告顺序。</div></div></div>';
+}
+
+function procDocHTML(p){
+  return headHTML(p)
+    + editHTML('体检结论', p.conclusion || '', '建议 80–200 字，覆盖主要阳性与总体判断', 4)
+    + findingsHTML(p)
+    + '<div class="card"><div class="ch"><b>处理意见（内部）</b><span class="r"><span class="note">不进入报告，仅随流转单传给审核</span></span></div>'
+      + '<div class="cb"><div class="edit"><textarea rows="2" placeholder="例如：右肾结晶漏项，请在建议中补充；其余可放行。"></textarea>'
+      + '<div class="foot"><span>0 / 200</span><span class="r">自动保存</span></div></div></div></div>';
+}
+
+function mainProblemHTML(){
+  return '<div class="card"><div class="ch"><b>主要健康问题</b><span class="tag blue">启用 1 条</span><span class="r"><span class="note">报告首页展示</span><span class="sw on"></span></span></div>'
+    + '<div class="cb" style="font-size:12.5px;line-height:1.7;display:flex;gap:8px;align-items:flex-start">'
+      + '<span class="sev B">B</span>'
+      + '<span style="flex:1">胸部CT（常规剂量）· 左肺下叶磨玻璃小结节，较前（2026.03.14）大致相仿</span>'
+      + '<span class="tag blue">结节上报</span>'
+    + '</div></div>';
+}
+
+function deskDocHTML(p){
+  return headHTML(p)
+    + editHTML('体检结论', p.conclusion || '', 'AI 草稿已生成，请核对后使用', 4)
+    + editHTML('总检建议', p.advice || '', '按诊断顺序生成，可拖动调整', 4)
+    + mainProblemHTML()
+    + findingsHTML(p)
+    + dxHTML(p);
+}
+
+/* ==================== 检查器 ==================== */
+function inspectorHTML(p){
+  if(state.sel){
+    const [gi, ii] = state.sel.split('-').map(Number);
+    const g = p.findings[gi];
+    if(g && g.items[ii]){
+      const it = g.items[ii];
+      const num = parseFloat(String(it.val).replace(/[^0-9.\-]/g,''));
+      const base = isNaN(num) ? 0 : num;
+      const bars = [0.72,0.81,0.9,1].map((m,i)=>{
+        const h = Math.max(14, Math.min(100, m*72));
+        const hi = (i===3 && it.flag) ? ' hi' : '';
+        return '<div class="b'+hi+'"><i style="height:'+h+'%"></i><span>'+(i===3?'本次':(2023+i))+'</span></div>';
+      }).join('');
+      return '<div class="ih"><svg width="13" height="13"><use href="#ic-doc"/></svg><b>指标依据</b><span class="mono" style="margin-left:auto">'+esc(it.code||'')+'</span></div>'
+        + '<div class="ib">'
+          + '<h4>'+esc(it.label)+'<span class="r">'+esc(g.dept)+'</span></h4>'
+          + '<div class="kv">'
+            + '<div>本次结果<b style="color:'+(it.flag?'#c0413b':'#1c2f29')+'">'+esc(it.val)+esc(it.flag||'')+'</b></div>'
+            + '<div>参考区间<b style="font-size:12px">'+esc(it.range||'—')+'</b></div>'
+            + '<div>检查医生<b style="font-size:12px">'+esc(g.doc)+'</b></div>'
+            + '<div>报告时间<b style="font-size:12px">'+g.t+'</b></div>'
+          + '</div>'
+          + '<h4>历次趋势<span class="r">近 4 次</span></h4>'
+          + '<div class="trend">'+bars+'</div>'
+          + '<div class="note" style="margin-bottom:12px">'+((it.flag||g.sev) ? '该项为阳性记录（等级 '+(g.sev||'—')+'），默认进入报告。' : '与历次结果一致，默认不单列。')+'</div>'
+          + '<div class="aiq"><div class="hd"><svg width="13" height="13"><use href="#ic-ai"/></svg>AI 判读 <span class="n">建议</span></div>'
+            + '<p>'+ ((it.flag||g.sev) ? '该指标/所见异常，建议在结论中说明复查时间；若与既往结果一致，可写“较前相仿”。' : '该指标正常，无需单列诊断；可作为既往对比依据。') +'</p></div>'
+          + '<h4>关联<span class="r">2 条</span></h4>'
+          + '<div class="mini-row"><span class="tag">诊断</span><span style="flex:1">'+esc(p.dx[Math.min(1,p.dx.length-1)])+'</span></div>'
+          + '<div class="mini-row"><span class="tag">建议</span><span style="flex:1">3 个月后复查</span></div>'
+          + '<div style="display:flex;gap:6px;margin-top:10px">'
+            + '<button class="btn mini soft" style="flex:1" data-act="usedx">写入诊断</button>'
+            + '<button class="btn mini" style="flex:1" data-act="ignorefind">本条不显示</button>'
+          + '</div>'
+        + '</div>';
+    }
+  }
+  return '<div class="ih"><svg width="13" height="13"><use href="#ic-ai"/></svg><b>AI 核查</b><span class="mono" style="margin-left:auto">'+p.ai.length+' 条</span></div>'
+    + '<div class="ib">'
+      + '<div class="aiq"><div class="hd"><svg width="13" height="13"><use href="#ic-ai"/></svg>待处理提示 <span class="n">'+p.ai.length+'</span></div>'
+        + '<p>'+esc(p.ai[0])+'</p>'
+        + '<div style="display:flex;gap:6px;margin-top:7px"><button class="btn mini soft" data-act="aiall" style="flex:1">全部展开</button></div></div>'
+      + p.ai.slice(1).map((a,i)=>'<div class="mini-row"><span class="mono" style="color:#9aa8a3">'+(i+2)+'</span><span style="flex:1;line-height:1.55">'+esc(a)+'</span>'
+          + '<span class="r"><button class="btn mini ghost" data-act="aiadopt">采纳</button><button class="btn mini ghost" data-act="aiignore">忽略</button></span></div>').join('')
+      + '<h4 style="margin-top:14px">完成度<span class="r">'+esc(p.dxState)+'</span></h4>'
+      + '<div class="kv" style="grid-template-columns:1fr">'
+        + '<div>结论<b style="font-size:12px;font-family:inherit">'+(p.conclusion?'已填写 '+p.conclusion.length+' 字':'未填写')+'</b></div>'
+        + '<div>诊断<b style="font-size:12px;font-family:inherit">'+p.dx.length+' 条，其中 AI 生成 2 条</b></div>'
+        + '<div>阳性发现<b style="font-size:12px;font-family:inherit">'+p.findings.length+' 个科室，全部已确认</b></div>'
+      + '</div>'
+      + '<div class="note" style="margin-top:6px">点左侧任一阳性指标，这里会显示它的历次趋势与判读依据。</div>'
+    + '</div>';
+}
+
+/* ==================== 视图 4：审核对比 ==================== */
+function renderReview(){
+  const p = person(state.pid);
+  const mine = '<div class="card">'
+    + '<div class="ch"><b>总检医生提交</b><span class="tag green">章****星 · 11-22 19:50</span><span class="r"><span class="note">'+esc(p.name)+' · '+p.id+'</span></span></div>'
+    + '<div class="cb">'
+      + '<h4 style="margin:0 0 6px;font-size:12px">体检结论</h4>'
+      + '<div class="note" style="color:var(--text);font-size:12.5px;line-height:1.75">'+esc(p.conclusion)+'</div>'
+      + '<h4 style="margin:14px 0 6px;font-size:12px">总检建议</h4>'
+      + '<div class="note" style="color:var(--text);font-size:12.5px;line-height:1.75;white-space:pre-line">'+esc(p.advice)+'</div>'
+      + '<h4 style="margin:14px 0 6px;font-size:12px">诊断 <span class="tag">'+p.dx.length+' 条</span></h4>'
+      + '<table class="dx"><tbody>'+p.dx.map((d,i)=>'<tr><td class="num">'+(i+1)+'</td><td>'+esc(d)+'</td><td style="width:70px">'+(i<12?'<span class="tag green">已上报</span>':'<span class="tag">未上报</span>')+'</td></tr>').join('')+'</tbody></table>'
+    + '</div></div>';
+  const sys = '<div class="card">'
+    + '<div class="ch"><b>系统与 AI 建议</b><span class="tag violet">依据 11 个科室结果</span><span class="r"><button class="btn mini ghost" data-act="aiignore">忽略全部</button></span></div>'
+    + '<div class="cb">'
+      + '<h4 style="margin:0 0 6px;font-size:12px">差异 <span class="note">共 5 处</span></h4>'
+      + '<table class="dx"><thead><tr><th class="num">#</th><th>系统建议</th><th>医生版本</th><th style="width:56px">裁决</th></tr></thead><tbody>'
+      + [['高尿酸血症','高尿酸血症','一致'],
+         ['中心性肥胖','中心性肥胖 超体重','已合并'],
+         ['左肺下叶磨玻璃小结节','左肺下叶磨玻璃小结节','一致'],
+         ['TSH 偏高（亚临床甲减）','亚临床甲减（未写 TSH 值）','已补充'],
+         ['右肾结晶','未提及','遗漏']]
+        .map((r,i)=>'<tr><td class="num">'+(i+1)+'</td><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td>'
+          + '<td><span class="tag '+(r[2]==='遗漏'?'red':(r[2]==='一致'?'green':'amber'))+'">'+r[2]+'</span></td></tr>').join('')
+      + '</tbody></table>'
+      + '<h4 style="margin:14px 0 4px;font-size:12px">核查清单</h4>'
+      + '<div class="chk"><span class="b on">✓</span><span class="tx"><b>结论覆盖主要阳性</b><span class="note">11 个科室中 10 项已体现，漏“右肾结晶”</span></span></div>'
+      + '<div class="chk"><span class="b on">✓</span><span class="tx"><b>诊断与指标一致</b><span class="note">TSH、尿酸、载脂蛋白E 均有对应</span></span></div>'
+      + '<div class="chk"><span class="b" data-act="chk">✓</span><span class="tx"><b>缺图已处理</b><span class="note">本次无缺图</span></span></div>'
+      + '<div class="chk"><span class="b" data-act="chk">✓</span><span class="tx"><b>AI 提示已逐条处理</b><span class="note">剩 1 条：龋齿与残根矛盾</span></span></div>'
+      + '<div class="aiq" style="margin-top:10px"><div class="hd"><svg width="13" height="13"><use href="#ic-ai"/></svg>AI 总审意见</div>'
+        + '<p>建议补充“右肾结晶，建议多饮水、泌尿外科随访”，其余内容可放行。</p>'
+        + '<div style="display:flex;gap:6px;margin-top:7px"><button class="btn mini soft" data-act="aiadopt" style="flex:1">采纳并补入建议</button></div></div>'
+    + '</div></div>';
+  $('#revCmp').innerHTML = '<div class="mine">'+mine+'</div><div class="sys">'+sys+'</div>';
+}
+
+/* ==================== 渲染 ==================== */
+function render(){
+  renderNav();
+  $$('.view').forEach(v=>v.classList.remove('on'));
+  const v = $('#v-'+state.view);
+  if(v) v.classList.add('on');
+  if(state.view==='pre') renderKan();
+  if(state.view==='proc'){
+    const p = person(state.pid);
+    $('#procRail').innerHTML = railHTML(p.id);
+    $('#procDoc').innerHTML = procDocHTML(p);
+    $('#procInsp').innerHTML = inspectorHTML(p);
+    $('#procWho').textContent = p.name;
+  }
+  if(state.view==='desk'){
+    const p = person(state.pid);
+    $('#deskRail').innerHTML = railHTML(p.id);
+    $('#deskDoc').innerHTML = deskDocHTML(p);
+    $('#deskInsp').innerHTML = inspectorHTML(p);
+    $('#deskCnt').textContent = p.findings.length + ' 个科室';
+  }
+  if(state.view==='rev') renderReview();
+  window.scrollTo({top:0});
+}
+
+/* ==================== 事件 ==================== */
+document.addEventListener('click', e => {
+  const nav = e.target.closest('[data-view]');
+  if(nav){ state.view = nav.getAttribute('data-view'); state.sel = null; render(); return; }
+
+  const card = e.target.closest('[data-card]');
+  if(card){
+    const id = card.getAttribute('data-card');
+    if(state.picked.has(id)) state.picked.delete(id); else state.picked.add(id);
+    renderKan(); return;
+  }
+  const rp = e.target.closest('[data-pid]');
+  if(rp){ state.pid = rp.getAttribute('data-pid'); state.sel = null; render(); return; }
+
+  const sw = e.target.closest('.sw');
+  if(sw){ sw.classList.toggle('on'); e.stopPropagation(); return; }
+
+  const fr = e.target.closest('[data-f]');
+  if(fr){
+    const k = fr.getAttribute('data-f');
+    state.sel = (state.sel === k) ? null : k;
+    if(state.view==='desk') $('#deskDoc').innerHTML = deskDocHTML(person(state.pid)), $('#deskInsp').innerHTML = inspectorHTML(person(state.pid));
+    if(state.view==='proc') $('#procDoc').innerHTML = procDocHTML(person(state.pid)), $('#procInsp').innerHTML = inspectorHTML(person(state.pid));
+    return;
+  }
+
+  const act = e.target.closest('[data-act]');
+  if(act){
+    const a = act.getAttribute('data-act');
+    const map = {
+      pass:'已预总检通过 '+state.picked.size+' 人（缺图未处理者已自动拦下）',
+      check:'已对 '+state.picked.size+' 人发起结果核对',
+      decline:'已标记未检/弃检，请填写理由',
+      save:'草稿已保存',
+      submit:'已提交总审，1 人进入审核队列',
+      360:'已打开 360 视图',
+      report:'报告预览已打开',
+      history:'历次体检对比已打开',
+      pacs:'PACS 影像已打开',
+      ai:'AI 已重写，可继续编辑',
+      snippet:'已插入常用词条',
+      aisort:'AI 已按严重程度重排诊断',
+      adddx:'打开诊断库搜索',
+      up:'已上移',
+      down:'已下移',
+      main:'已移入主要健康问题',
+      usedx:'已写入诊断',
+      ignorefind:'本条已设为不显示',
+      aiall:'已展开全部提示',
+      aiadopt:'已采纳，写入结论建议',
+      aiignore:'已忽略并留痕',
+      approve:'审核通过，进入报告生成',
+      back:'已退回总检医生，附审核意见',
+      revoke:'已撤回本次修改'
+    };
+    if(map[a]) toast(map[a]);
+    return;
+  }
+  const seg = e.target.closest('.seg button, .tabs button');
+  if(seg){
+    const box = seg.parentElement;
+    if(box.id === 'deskTabs'){ state.tab = seg.textContent; }
+    if(box.id === 'dens'){ state.density = seg.textContent; }
+    Array.from(box.children).forEach(b=>b.classList.remove('on'));
+    seg.classList.add('on');
+  }
+});
+
+app = {
+  toggleSms(el){ el.classList.toggle('on'); }
+};
+
+render();
+</script>
+</body>
+</html>

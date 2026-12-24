@@ -1,0 +1,23 @@
+import fs from 'fs';
+const PORT = 9333;
+const tabs = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
+const tab = tabs.find((t) => t.type === 'page' && t.url.includes('5173'));
+const ws = new WebSocket(tab.webSocketDebuggerUrl);
+let seq = 0; const pending = new Map();
+function send(m, p = {}) { return new Promise((res, rej) => { const id = ++seq; pending.set(id, { res, rej }); ws.send(JSON.stringify({ id, method: m, params: p })); }); }
+ws.onmessage = (ev) => { const m = JSON.parse(ev.data); if (m.id && pending.has(m.id)) { const p = pending.get(m.id); pending.delete(m.id); m.error ? p.rej(new Error(JSON.stringify(m.error))) : p.res(m.result); } };
+await new Promise((r) => (ws.onopen = r));
+await send('Page.enable'); await send('Runtime.enable');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const ev = (e) => send('Runtime.evaluate', { expression: e, returnByValue: true, awaitPromise: true }).then((r) => r.result.value ?? r.result.description);
+const shot = async (p) => { const s = await send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(p, Buffer.from(s.data, 'base64')); };
+await send('Emulation.setDeviceMetricsOverride', { width: 1600, height: 1000, deviceScaleFactor: 1, mobile: false });
+await send('Page.navigate', { url: 'http://127.0.0.1:5173/onsite-register' }); await sleep(10000);
+await ev(`(function(){var f=document.querySelector('.fold');if(!f.classList.contains('open'))f.querySelector('.fold-hd').click();return 1})()`); await sleep(900);
+await ev(`(function(){var i=document.querySelector('.uc-box input');i.value='';i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new FocusEvent('focus'));return 1})()`); await sleep(1800);
+console.log('PANEL:', await ev(`(function(){var p=document.querySelector('.uc-panel');var r=p.getBoundingClientRect();return JSON.stringify({y:Math.round(r.y),h:Math.round(r.height),items:document.querySelectorAll('.uc-item').length})})()`));
+await shot('D:/DownLoad/hms-parent/_verify/unit-sort-new.png');
+await ev(`(function(){var i=document.querySelector('.uc-box input');i.value='HT-2026-002';i.dispatchEvent(new Event('input',{bubbles:true}));return 1})()`); await sleep(900);
+console.log('EXPIRED:', await ev(`document.querySelectorAll('.uc-item').length + '/' + (document.querySelector('.uc-empty')?'空态':'')`));
+await shot('D:/DownLoad/hms-parent/_verify/unit-expired-empty.png');
+process.exit(0);
