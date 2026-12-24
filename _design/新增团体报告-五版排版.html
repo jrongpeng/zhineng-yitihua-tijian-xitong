@@ -25,14 +25,14 @@ body{font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;backgroun
 .note b{color:var(--blue)}
 
 /* ===== 弹窗外壳 ===== */
-.dlg{width:100%;max-width:1560px;margin:0 auto;background:#fff;border:1px solid #cfdbe8;border-radius:10px;box-shadow:0 10px 30px rgba(31,45,61,.10);overflow:hidden}
-.dlg-hd{height:46px;display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid var(--line);background:#fbfdff}
+.dlg{width:100%;max-width:1560px;margin:0 auto;background:#fff;border:1px solid #cfdbe8;border-radius:10px;box-shadow:0 10px 30px rgba(31,45,61,.10);overflow:hidden;height:794px;display:flex;flex-direction:column}
+.dlg-hd{flex:0 0 auto;height:46px;display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid var(--line);background:#fbfdff}
 .dlg-hd h2{font-size:14.5px;font-weight:600}
 .dlg-hd .crumb{font-size:12px;color:var(--mute)}
 .dlg-hd .x{margin-left:auto;width:26px;height:26px;border-radius:6px;display:grid;place-items:center;color:var(--mute);cursor:pointer}
 .dlg-hd .x:hover{background:#eef3f9;color:var(--ink)}
-.dlg-bd{display:flex;height:694px;min-height:0}
-.dlg-ft{height:52px;display:flex;align-items:center;gap:10px;padding:0 16px;border-top:1px solid var(--line);background:#fbfdff}
+.dlg-bd{display:flex;flex:1;min-height:0}
+.dlg-ft{flex:0 0 auto;height:52px;display:flex;align-items:center;gap:10px;padding:0 16px;border-top:1px solid var(--line);background:#fbfdff}
 .dlg-ft .left{font-size:12.5px;color:var(--sub)}
 .dlg-ft .right{margin-left:auto;display:flex;gap:10px}
 
@@ -90,7 +90,7 @@ body{font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;backgroun
 .pager{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;white-space:nowrap;overflow:hidden;padding:8px 2px;font-size:12px;color:var(--sub);border-top:1px solid var(--line-2)}
 .pager .pbtn{min-width:24px;height:24px;border:1px solid var(--line);border-radius:4px;display:grid;place-items:center;background:#fff;color:var(--sub);cursor:pointer;font-size:11.5px}
 .pager .pbtn.on{background:var(--blue);border-color:var(--blue);color:#fff}
-.pager .sp{margin-left:auto}
+.pager .sp{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .box{width:14px;height:14px;border:1.5px solid #b5c7d8;border-radius:3px;display:inline-block;vertical-align:-2px}
 .box.on{background:var(--blue-2);border-color:var(--blue-2);position:relative}
 .box.on::after{content:"";position:absolute;left:3px;top:0.5px;width:4px;height:8px;border:2px solid #fff;border-top:0;border-left:0;transform:rotate(40deg)}
@@ -132,19 +132,77 @@ body{font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;backgroun
 .hint{font-size:11.5px;color:var(--mute)}
 .kv{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--sub)}
 .kv b{color:var(--ink);font-weight:600}
+/* ===== 版六～版十 专用样式 ===== */
+/* 左侧筛选抽屉 */
+.fdrawer{width:252px;flex:0 0 252px;background:#fbfdff;border-right:1px solid var(--line);display:flex;flex-direction:column}
+.fdrawer .fd-hd{height:36px;display:flex;align-items:center;gap:8px;padding:0 12px;border-bottom:1px solid var(--line-2);font-size:13px;font-weight:600;color:#2c4257}
+.fdrawer .fd-bd{flex:1;min-height:0;overflow:auto;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.fdrawer .fd-ft{height:46px;display:flex;align-items:center;gap:8px;padding:0 12px;border-top:1px solid var(--line-2)}
+/* 顶部 KPI */
+.kpis{display:flex;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);background:#f7fafd}
+.kpi{flex:1;background:#fff;border:1px solid var(--line-2);border-radius:8px;padding:8px 12px;display:flex;align-items:baseline;gap:8px}
+.kpi .k{font-size:11.5px;color:var(--mute)}
+.kpi .v{font-size:18px;font-weight:700;color:var(--blue);font-variant-numeric:tabular-nums}
+.kpi .v.g{color:var(--green)} .kpi .v.w{color:var(--warn)}
+/* 人员卡片网格 */
+.cgrid{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;padding:10px 12px;align-content:start}
+.pcx{position:relative;border:1px solid var(--line);border-radius:8px;padding:9px 10px;background:#fff;cursor:pointer}
+.pcx:hover{border-color:var(--blue-line);background:var(--hover)}
+.pcx.on{border-color:var(--blue-2);background:#f2f8ff;box-shadow:inset 0 0 0 1px var(--blue-2)}
+.pcx .n{font-size:13px;font-weight:600}
+.pcx .n span{font-weight:400;font-size:11.5px;color:var(--mute);margin-left:4px}
+.pcx .no{font-size:11.5px;color:var(--sub);font-variant-numeric:tabular-nums;margin-top:2px}
+.pcx .ft{display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap}
+.pcx .tick{position:absolute;right:8px;top:8px;width:16px;height:16px;border-radius:50%;border:1.5px solid #c3d4e5;background:#fff}
+.pcx.on .tick{background:var(--blue-2);border-color:var(--blue-2)}
+.pcx.on .tick::after{content:"";position:absolute;left:4px;top:3px;width:4px;height:7px;border:2px solid #fff;border-top:0;border-left:0;transform:rotate(40deg)}
+/* 已选 chips 条 */
+.chipstrip{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 12px;border-bottom:1px solid var(--line-2);background:#fbfdff;max-height:74px;overflow:auto}
+.chip{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 8px;border-radius:12px;background:#fff;border:1px solid var(--blue-line);color:#2b598f;font-size:12px}
+.chip .x{color:var(--mute);cursor:pointer}
+.chip .x:hover{color:var(--red)}
+.chip.ghost{border-style:dashed;color:var(--mute);cursor:pointer}
+/* 单表分组行 */
+.tt tr.grow td{background:#eef4fb!important;color:#39587a;font-weight:600;font-size:12px;height:28px;letter-spacing:.2px}
+/* 底部已选折叠条 */
+.seldrawer{border-top:1px solid var(--line);background:#fbfdff;flex:0 0 auto}
+.seldrawer .bar{height:44px;display:flex;align-items:center;gap:10px;padding:0 14px}
+.seldrawer .bar .tt1{font-size:12.5px;font-weight:600;color:#2c4257}
+.seldrawer .bar .names{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--sub)}
+.seldrawer .open{height:128px;border-top:1px solid var(--line-2);overflow:auto}
+/* 命令条 + 条件 chips（版十） */
+.cmdbar{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);background:#fbfdff}
+.cmdbar .big{flex:1;height:38px;border:1px solid var(--blue-line);border-radius:8px;display:flex;align-items:center;gap:8px;padding:0 12px;background:#fff;box-shadow:0 1px 4px rgba(37,99,184,.08)}
+.cmdbar .big .ph2{color:var(--mute);font-size:12.5px}
+.chipsrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 14px;border-bottom:1px solid var(--line-2);background:#fff}
+.chipsrow .lbl{font-size:11.5px;color:var(--mute);margin-right:2px}
+/* 迷你已选浮层（版十） */
+.mini{display:none;position:absolute;right:18px;bottom:110px;width:288px;background:#fff;border:1px solid var(--blue-line);border-radius:10px;box-shadow:0 10px 26px rgba(37,99,184,.18);overflow:hidden}
+.mini .mh{display:flex;align-items:center;gap:8px;padding:9px 12px;background:var(--blue-bg);border-bottom:1px solid var(--blue-line);font-size:12.5px;font-weight:600;color:#25548f}
+.mini .mb{max-height:150px;overflow:auto;padding:6px 12px}
+.mini .mr{display:flex;align-items:center;gap:8px;font-size:12px;padding:4px 0;color:#33475b;border-bottom:1px dashed var(--line-2)}
+.mini .mr:last-child{border-bottom:0}
+.mini .mr .rm{margin-left:auto;color:var(--mute);cursor:pointer}
+.mini.open{display:block}
+.minipill{position:absolute;right:18px;bottom:62px;display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 14px;border-radius:20px;background:#fff;border:1px solid var(--blue-line);box-shadow:0 8px 20px rgba(37,99,184,.20);color:#25548f;font-size:12.5px;font-weight:600;cursor:pointer}\n.mini .mf{display:flex;gap:8px;padding:8px 12px;border-top:1px solid var(--line-2);background:#fbfdff}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="topbar">
-    <h1>新增团体报告 · 弹窗排版五版</h1>
-    <span class="sub">同一套字段与数据，五种空间分配方式</span>
+    <h1>新增团体报告 · 弹窗排版十版</h1>
+    <span class="sub">同一套字段与数据，十种空间分配方式</span>
     <div class="switch">
       <button data-v="1" class="on">版一 三栏紧凑</button>
       <button data-v="2">版二 单行筛选</button>
       <button data-v="3">版三 主表+侧栏</button>
       <button data-v="4">版四 双栏 Tabs</button>
       <button data-v="5">版五 步骤向导</button>
+      <button data-v="6">版六 筛选抽屉</button>
+      <button data-v="7">版七 卡片选人</button>
+      <button data-v="8">版八 KPI+底部抽屉</button>
+      <button data-v="9">版九 单表双区</button>
+      <button data-v="10">版十 命令条+浮层</button>
     </div>
   </div>
   <div class="note" id="note"></div>
@@ -317,7 +375,7 @@ function v2(){
       <span class="hint" style="margin-left:6px">命中 77 个单位合同</span>
       <div style="margin-left:auto;display:flex;gap:6px"><div class="iconbtn" title="排序">⇅</div><div class="iconbtn" title="列设置">⚙</div></div>
     </div>
-    <div class="dlg-bd" style="height:641px">
+    <div class="dlg-bd">
       <div class="pane" style="width:296px;flex:0 0 296px">
         <div class="pane-hd"><h3>单位体检记录</h3><span class="cnt">77</span></div>
         <div class="pane-bd">
@@ -517,7 +575,7 @@ function v5(){
       <div class="step"><span class="i">3</span>3 生成报告</div>
       <span class="kv" style="margin-left:auto"><span>单位：<b>浙江省中医院体检中心</b></span><span>合同：<b>浙江省中医院2026年度职工体检合同</b></span><span>已选：<b>12 人</b></span></span>
     </div>
-    <div class="dlg-bd" style="flex-direction:column;height:646px">
+    <div class="dlg-bd" style="flex-direction:column">
       <div class="pane" style="flex:1 1 auto">
         <div class="pane-hd"><h3>未选单位人员</h3><span class="cnt">137 人</span>
           <div class="tools"><button class="btn sm soft">其他院区合同</button><button class="btn sm">重置</button><button class="btn sm pri">查询</button></div>
@@ -566,9 +624,292 @@ const NOTES={
   2:'<b>版二 单行筛选</b>：单位检索提升为跨三栏的全局工具条（单位/合同 + 登记日期 + 查询），左栏因此瘦到 296 只放单位列表；中间人员条件压成一行（姓名/性别/证件号/婚姻）+ 一行快捷条件，表格纵向可多显示 6 行并补出「性别 / 体检状态」列；右栏 372，搜索框并入面板标题行。',
   3:'<b>版三 主表 + 已选侧栏</b>：单位与合同改为顶部「工作单位 / 单位合同 / 登记日期」三个下拉，单位体检记录降级为可展开的辅助弹层；主体变成左侧全宽人员主表（行尾「加入 ›」，可一次看到套餐与状态），右侧 314 固定窄栏用卡片列表呈现已选人员并逐个 ✕ 移出，取消穿梭键、减少一次视线横跨。',
   4:'<b>版四 双栏 Tabs</b>：左栏单位列表 320（搜索框进标题行）；右侧用「未选人员 137 / 已选人员 12」两个页签替换三栏，表格拿到整幅宽度，可以铺开体检号、性别、年龄、婚姻、部门、单位套餐、体检状态，勾选走「批量加入」，单条走行尾「加入 →」，已选页签里反过来是「移出」。',
-  5:'<b>版五 步骤向导</b>：顶部步骤条 1 选单位合同 → 2 选人员 → 3 生成报告，当前单位/合同/已选人数常驻右侧；第 2 步是全宽人员表，所有条件一行铺开；已选人员不进右栏，改为底部常驻条（人数 + 姓名摘要 + 展开列表 / 清空），把横向空间全部让给人员表，适合一次勾几百人。'
+  5:'<b>版五 步骤向导</b>：顶部步骤条 1 选单位合同 → 2 选人员 → 3 生成报告，当前单位/合同/已选人数常驻右侧；第 2 步是全宽人员表，所有条件一行铺开；已选人员不进右栏，改为底部常驻条（人数 + 姓名摘要 + 展开列表 / 清空），把横向空间全部让给人员表，适合一次勾几百人。',
+  6:'<b>版六 筛选抽屉 + 双表并列</b>：条件全部收进左侧 252 宽的抽屉（单位/合同/登记日期/姓名/证件号/性别/婚姻/状态/部门/年龄/时间/套餐一次排完，不占表格高度），主区左右各占 50%：左边未选、右边已选，行内「加入 ›」「移出 ‹」替代穿梭键，两边表头一致、可直接对照；抽屉底部显示命中人数。',
+  7:'<b>版七 卡片选人</b>：顶部固定「工作单位 + 合同 + 查询人员」，下面是已选姓名的胶囊条（可单个 ✕）；左栏 262 只放单位列表；主区把人员做成卡片网格（自适应 200px 起），一张卡＝姓名/性别年龄、体检号/体检日期、单位套餐 + 体检状态，点卡片即加入并显示勾选圆点，比表格更容易核对面孔与套餐。',
+  8:'<b>版八 KPI + 底部已选抽屉</b>：顶部四格指标（合同内应检 137 / 已选 12 / 未检 125 / 合同有效期），单位、合同、姓名、状态、部门压成一条工具栏；主表全宽 11 列；已选人员做成底部抽屉（收起时一行摘要 + 姓名串，展开是 172 高的明细表可移出），竖向空间全部给未选表，适合「先大量勾、再回头核对」。',
+  9:'<b>版九 单表双区</b>：只保留一张人员表，用分组行切成两段——「● 已选人员 12 人」固定置顶（行尾「移出 ←」）、「● 未选人员 137 人」在下（行尾「加入 →」）；左栏缩到 246 只放单位，条件一行铺开。好处是没有第二张表、没有页签跳转，已选与未选永远在同一屏内上下对照。',
+  10:'<b>版十 命令条 + 条件 chips + 迷你浮层</b>：顶部改成搜索命令条（搜姓名/证件号/体检号，回车即加入），生效条件以可删除的 chips 呈现（合同、部门、年龄、体检时间，可 + 添加条件），主表全宽；已选人员浮在右下角的小面板里（人数 + 姓名/体检号列表 + ✕ + 清空/下一步），勾人过程中不打断表格浏览。'
 };
-const RENDER={1:v1,2:v2,3:v3,4:v4,5:v5};
+/* ===================== 版六：筛选抽屉 + 双表并列 ===================== */
+function v6(){
+  return `
+  <div class="dlg">
+    <div class="dlg-hd"><h2>新增团体报告</h2><span class="crumb">报告管理 / 单位团体报告 / 新增</span><div class="x">✕</div></div>
+    <div class="dlg-bd">
+      <div class="fdrawer">
+        <div class="fd-hd">筛选条件 <span class="hint" style="margin-left:auto">生效 2 项</span></div>
+        <div class="fd-bd">
+          <div class="fl"><label>单位名称 / 单位合同</label><div class="inp"><span class="ic">⌕</span><span class="val">浙江省中医院</span></div></div>
+          <div class="fl"><label>登记日期</label><div class="inp ph"><span class="val">2026-11-01</span><span style="color:var(--mute)">至</span><span class="val">2026-11-30</span></div></div>
+          <div class="fl"><label>姓名</label><div class="inp ph"><span class="ic">⌕</span><span class="val">姓名</span></div></div>
+          <div class="fl"><label>证件号</label><div class="inp ph"><span class="ic">⌕</span><span class="val">证件号</span></div></div>
+          <div class="fl"><label>性别 / 婚姻</label><div style="display:flex;gap:4px"><div class="sel ph" style="flex:1">性别</div><div class="sel ph" style="flex:1">婚姻</div></div></div>
+          <div class="fl"><label>体检状态 / 部门</label><div style="display:flex;gap:4px"><div class="sel ph" style="flex:1">状态</div><div class="inp ph" style="flex:1"><span class="val">部门</span></div></div></div>
+          <div class="fl"><label>年龄区间</label><div style="display:flex;gap:4px;align-items:center"><div class="inp ph" style="flex:1"><span class="val">下限</span></div><span style="color:var(--mute)">—</span><div class="inp ph" style="flex:1"><span class="val">上限</span></div></div></div>
+          <div class="fl"><label>体检时间</label><div class="inp ph"><span class="val">11-01 至 11-30</span></div></div>
+          <div class="fl"><label>单位套餐 / 备注</label><div class="inp ph"><span class="val">套餐名称或备注</span></div></div>
+        </div>
+        <div class="fd-ft"><button class="btn pri sm">应用筛选</button><button class="btn ghost sm">重置</button><span class="hint" style="margin-left:auto">137 人</span></div>
+      </div>
+      <div class="pane" style="flex:1 1 50%">
+        <div class="pane-hd"><h3>未选单位人员</h3><span class="cnt">137</span>
+          <div class="tools"><button class="btn sm soft">其他院区合同</button><button class="btn sm">全选本页</button></div>
+        </div>
+        <div class="pane-bd">
+          <div class="filters" style="grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px">
+            <div class="inp ph"><span class="ic">⌕</span><span class="val">姓名 / 证件号</span></div>
+            <div class="sel ph">部门</div>
+          </div>
+          <div class="ttwrap">
+            <div class="ttscroll">
+              <table class="tt"><colgroup><col style="width:32px"><col style="width:116px"><col style="width:92px"><col style="width:82px"><col style="width:52px"><col style="width:58px"><col></colgroup>
+              <thead><tr><th class="ck">${ck(false)}</th><th>体检号</th><th>体检日期</th><th>姓名</th><th>年龄</th><th>婚姻</th><th>操作</th></tr></thead>
+              <tbody>${UNSEL.map(p=>`<tr><td class="ck">${ck(false)}</td><td>${p.no}</td><td>${p.date}</td><td><b>${p.name}</b></td><td class="num">${p.age}</td><td>${p.marry}</td><td><span class="op">加入 ›</span></td></tr>`).join("")}</tbody></table>
+            </div>
+          </div>
+          ${pager(137,24,1,"")}
+        </div>
+      </div>
+      <div class="pane" style="flex:1 1 50%">
+        <div class="pane-hd"><h3>已选单位人员</h3><span class="tag">12</span>
+          <div class="tools"><button class="btn ghost sm">清空</button></div>
+        </div>
+        <div class="pane-bd">
+          <div class="filters" style="grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px">
+            <div class="inp ph"><span class="ic">⌕</span><span class="val">姓名 / 体检号</span></div>
+            <div class="sel ph">部门</div>
+          </div>
+          <div class="ttwrap">
+            <div class="ttscroll">
+              <table class="tt"><colgroup><col style="width:32px"><col style="width:116px"><col style="width:92px"><col style="width:82px"><col style="width:52px"><col style="width:58px"><col></colgroup>
+              <thead><tr><th class="ck">${ck(false)}</th><th>体检号</th><th>体检日期</th><th>姓名</th><th>年龄</th><th>婚姻</th><th>操作</th></tr></thead>
+              <tbody>${SEL.map((p,i)=>`<tr class="${i==0?"on":""}"><td class="ck">${ck(i<1)}</td><td>${p.no}</td><td>${p.date}</td><td><b>${p.name}</b></td><td class="num">${p.age}</td><td>${p.marry}</td><td><span class="op">移出 ‹</span></td></tr>`).join("")}</tbody></table>
+            </div>
+          </div>
+          ${pager(12,24,1,"")}
+        </div>
+      </div>
+    </div>
+    <div class="dlg-ft"><span class="left">单位：<b>浙江省中医院体检中心</b> · 合同：浙江省中医院2026年度职工体检合同 · 已选 12 人</span>
+      <div class="right"><button class="btn">取消</button><button class="btn pri">下一步</button></div>
+    </div>
+  </div>`;
+}
+
+/* ===================== 版七：单位条 + 人员卡片网格 ===================== */
+function v7(){
+  return `
+  <div class="dlg">
+    <div class="dlg-hd"><h2>新增团体报告</h2><span class="crumb">报告管理 / 单位团体报告 / 新增</span><div class="x">✕</div></div>
+    <div style="display:flex;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);background:#f7fafd">
+      <span class="hint">工作单位</span>
+      <div class="inp" style="width:230px"><span class="val">浙江省中医院体检中心</span><span style="margin-left:auto;color:var(--mute)">▾</span></div>
+      <span class="hint">合同</span>
+      <div class="inp" style="width:320px"><span class="val">浙江省中医院2026年度职工体检合同</span><span style="margin-left:auto;color:var(--mute)">▾</span></div>
+      <button class="btn pri">查询人员</button>
+      <button class="btn">单位体检记录 <span class="tag" style="margin-left:2px">77</span></button>
+      <span class="hint" style="margin-left:auto">该合同可纳入 <b style="color:var(--blue)">137</b> 人 · 已选 <b style="color:var(--blue)">12</b> 人</span>
+    </div>
+    <div class="chipstrip">
+      <span class="hint">已选：</span>
+      ${SEL.map(p=>`<span class="chip">${p.name}<span class="x">✕</span></span>`).join("")}
+      <span class="chip ghost">清空全部</span>
+    </div>
+    <div class="dlg-bd">
+      <div class="pane" style="width:262px;flex:0 0 262px">
+        <div class="pane-hd"><h3>单位列表</h3><span class="cnt">77</span></div>
+        <div class="pane-bd">
+          <div class="inp ph" style="margin-bottom:8px"><span class="ic">⌕</span><span class="val">单位 / 合同</span></div>
+          <div class="ttwrap"><div class="ttscroll">${unitTable(0,false)}</div></div>
+          ${pager(77,20,1,"")}
+        </div>
+      </div>
+      <div class="pane" style="flex:1 1 auto;border-left:1px solid var(--line)">
+        <div class="pane-hd"><h3>未选单位人员</h3><span class="cnt">137</span>
+          <div class="tools">
+            <div class="sel ph" style="height:26px;font-size:12px;width:90px">体检状态</div>
+            <div class="inp ph" style="height:26px;width:110px"><span class="ic">⌕</span><span class="val">部门</span></div>
+            <button class="btn sm soft">其他院区合同</button><button class="btn sm pri">查询</button>
+          </div>
+        </div>
+        <div class="cgrid">
+          ${UNSEL.map((p,i)=>`<div class="pcx ${i<2?"on":""}">
+            <div class="n">${p.name}<span>${p.sex} · ${p.age}岁</span></div>
+            <div class="no">${p.no} · ${p.date}</div>
+            <div class="ft"><span class="tag">${p.pkg}</span>${p.status==="已检"?`<span class="tag g">已检</span>`:`<span class="tag w">未检</span>`}</div>
+            <span class="tick"></span>
+          </div>`).join("")}
+        </div>
+        ${pager(137,24,1,"")}
+      </div>
+    </div>
+    <div class="dlg-ft"><span class="left">点卡片即加入，再点取消；已选人员显示在顶部标签条</span>
+      <div class="right"><button class="btn">取消</button><button class="btn pri">下一步</button></div>
+    </div>
+  </div>`;
+}
+
+/* ===================== 版八：KPI + 全宽单表 + 底部已选抽屉 ===================== */
+function v8(){
+  return `
+  <div class="dlg">
+    <div class="dlg-hd"><h2>新增团体报告</h2><span class="crumb">报告管理 / 单位团体报告 / 新增</span><div class="x">✕</div></div>
+    <div class="kpis">
+      <div class="kpi"><span class="k">合同内应检</span><span class="v">137</span><span class="k">人</span></div>
+      <div class="kpi"><span class="k">已选入报告</span><span class="v">12</span><span class="k">人</span></div>
+      <div class="kpi"><span class="k">未检</span><span class="v w">125</span><span class="k">人</span></div>
+      <div class="kpi"><span class="k">合同有效期</span><span class="v" style="font-size:14px;color:#33475b">2026-01-01 ~ 2026-12-31</span></div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);background:#fbfdff">
+      <div class="sel" style="width:220px">浙江省中医院体检中心</div>
+      <div class="sel" style="width:300px">浙江省中医院2026年度职工体检合同</div>
+      <div class="inp ph" style="width:150px"><span class="ic">⌕</span><span class="val">姓名 / 证件号</span></div>
+      <div class="sel ph" style="width:100px">体检状态</div>
+      <div class="inp ph" style="width:110px"><span class="val">部门</span></div>
+      <button class="btn pri">查询</button>
+      <button class="btn">重置</button>
+      <button class="btn soft" style="margin-left:auto">其他院区合同</button>
+    </div>
+    <div class="dlg-bd" style="flex-direction:column">
+      <div class="pane" style="flex:1 1 auto">
+        <div class="pane-bd" style="padding-top:10px">
+          <div class="ttwrap">
+            <div class="ttscroll">
+              <table class="tt"><colgroup><col style="width:34px"><col style="width:130px"><col style="width:104px"><col style="width:150px"><col style="width:54px"><col style="width:60px"><col style="width:66px"><col style="width:104px"><col style="width:170px"><col style="width:108px"><col style="width:78px"></colgroup>
+              <thead><tr><th class="ck">${ck(false)}</th><th>体检号</th><th>体检日期</th><th>姓名</th><th>性别</th><th>年龄</th><th>婚姻</th><th>部门</th><th>单位套餐</th><th>体检状态</th><th>操作</th></tr></thead>
+              <tbody>${UNSEL.map(p=>`<tr><td class="ck">${ck(false)}</td><td>${p.no}</td><td>${p.date}</td><td><b>${p.name}</b></td><td>${p.sex}</td><td class="num">${p.age}</td><td>${p.marry}</td><td>${p.dept}</td><td>${p.pkg}</td><td>${p.status==="已检"?`<span class="tag g">已检</span>`:`<span class="tag w">未检</span>`}</td><td><span class="op">加入 →</span></td></tr>`).join("")}</tbody></table>
+            </div>
+          </div>
+          ${pager(137,20,1,"")}
+        </div>
+      </div>
+      <div class="seldrawer">
+        <div class="bar">
+          <span class="tt1">已选人员 12 人</span>
+          <span class="names">${SEL.map(p=>p.name).join("、")}</span>
+          <button class="btn sm">收起 ▾</button>
+          <button class="btn sm ghost">清空</button>
+        </div>
+        <div class="open">
+          <div class="ttwrap" style="border:0;border-radius:0">
+            <div class="ttscroll">
+              <table class="tt"><colgroup><col style="width:34px"><col style="width:130px"><col style="width:104px"><col style="width:150px"><col style="width:104px"><col style="width:170px"><col style="width:78px"></colgroup>
+              <thead><tr><th class="ck">${ck(false)}</th><th>体检号</th><th>体检日期</th><th>姓名</th><th>部门</th><th>单位套餐</th><th>操作</th></tr></thead>
+              <tbody>${SEL.map(p=>`<tr><td class="ck">${ck(false)}</td><td>${p.no}</td><td>${p.date}</td><td><b>${p.name}</b></td><td>${p.dept}</td><td>${p.pkg}</td><td><span class="op">移出</span></td></tr>`).join("")}</tbody></table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="dlg-ft"><span class="left">已选 12 人 · 生效条件：合同 浙江省中医院2026年度职工体检合同</span>
+      <div class="right"><button class="btn">取消</button><button class="btn pri">下一步</button></div>
+    </div>
+  </div>`;
+}
+
+/* ===================== 版九：单表双区（已选 / 未选同表分组） ===================== */
+function v9(){
+  return `
+  <div class="dlg">
+    <div class="dlg-hd"><h2>新增团体报告</h2><span class="crumb">报告管理 / 单位团体报告 / 新增</span><div class="x">✕</div></div>
+    <div class="dlg-bd">
+      <div class="pane" style="width:246px;flex:0 0 246px">
+        <div class="pane-hd"><h3>单位体检记录</h3><span class="cnt">77</span></div>
+        <div class="pane-bd">
+          <div class="inp ph" style="margin-bottom:8px"><span class="ic">⌕</span><span class="val">单位 / 合同</span></div>
+          <div class="ttwrap"><div class="ttscroll">${unitTable(0,false)}</div></div>
+          ${pager(77,20,1,"")}
+        </div>
+      </div>
+      <div class="pane" style="flex:1 1 auto;border-left:1px solid var(--line)">
+        <div class="pane-hd"><h3>人员清单</h3><span class="cnt">已选 12 / 未选 137</span>
+          <div class="tools"><button class="btn sm soft">其他院区合同</button><button class="btn sm">重置</button><button class="btn sm pri">查询</button></div>
+        </div>
+        <div class="pane-bd" style="padding-top:10px">
+          <div class="filters" style="grid-template-columns:repeat(6,minmax(0,1fr));gap:6px">
+            <div class="inp ph"><span class="ic">⌕</span><span class="val">姓名</span></div>
+            <div class="inp ph"><span class="ic">⌕</span><span class="val">证件号</span></div>
+            <div class="sel ph">性别</div>
+            <div class="sel ph">婚姻</div>
+            <div class="sel ph">体检状态</div>
+            <div class="inp ph"><span class="ic">⌕</span><span class="val">部门</span></div>
+          </div>
+          <div class="filter-actions" style="padding:8px 0">
+            <div class="inp ph" style="width:124px"><span class="val">年龄 下限-上限</span></div>
+            <div class="inp ph" style="width:190px"><span class="val">体检时间 11-01 至 11-30</span></div>
+            <span class="hint" style="margin-left:auto">已选人员固定置顶，未选在下</span>
+          </div>
+          <div class="ttwrap">
+            <div class="ttscroll">
+              <table class="tt"><colgroup><col style="width:34px"><col style="width:130px"><col style="width:104px"><col style="width:150px"><col style="width:54px"><col style="width:60px"><col style="width:66px"><col style="width:104px"><col style="width:170px"><col style="width:108px"><col style="width:80px"></colgroup>
+              <thead><tr><th class="ck">${ck(false)}</th><th>体检号</th><th>体检日期</th><th>姓名</th><th>性别</th><th>年龄</th><th>婚姻</th><th>部门</th><th>单位套餐</th><th>体检状态</th><th>操作</th></tr></thead>
+              <tbody>
+                <tr class="grow"><td colspan="11">● 已选人员 12 人 — 将进入本次团体报告</td></tr>
+                ${SEL.map((p,i)=>`<tr class="${i===0?"on":""}"><td class="ck">${ck(i<1)}</td><td>${p.no}</td><td>${p.date}</td><td><b>${p.name}</b></td><td>${p.sex}</td><td class="num">${p.age}</td><td>${p.marry}</td><td>${p.dept}</td><td>${p.pkg}</td><td>${p.status==="已检"?`<span class="tag g">已检</span>`:`<span class="tag w">未检</span>`}</td><td><span class="op">移出 ←</span></td></tr>`).join("")}
+                <tr class="grow"><td colspan="11">● 未选人员 137 人 — 点「加入」纳入报告</td></tr>
+                ${UNSEL.map(p=>`<tr><td class="ck">${ck(false)}</td><td>${p.no}</td><td>${p.date}</td><td><b>${p.name}</b></td><td>${p.sex}</td><td class="num">${p.age}</td><td>${p.marry}</td><td>${p.dept}</td><td>${p.pkg}</td><td>${p.status==="已检"?`<span class="tag g">已检</span>`:`<span class="tag w">未检</span>`}</td><td><span class="op">加入 →</span></td></tr>`).join("")}
+              </tbody></table>
+            </div>
+          </div>
+          ${pager(149,24,1,"")}
+        </div>
+      </div>
+    </div>
+    <div class="dlg-ft"><span class="left">单位：<b>浙江省中医院体检中心</b> · 合同：浙江省中医院2026年度职工体检合同</span>
+      <div class="right"><button class="btn">取消</button><button class="btn pri">下一步</button></div>
+    </div>
+  </div>`;
+}
+
+/* ===================== 版十：命令条 + 条件 chips + 迷你已选浮层 ===================== */
+function v10(){
+  return `
+  <div class="dlg" style="position:relative">
+    <div class="dlg-hd"><h2>新增团体报告</h2><span class="crumb">报告管理 / 单位团体报告 / 新增</span><div class="x">✕</div></div>
+    <div class="cmdbar">
+      <div class="big"><span style="color:var(--mute)">⌕</span><span class="ph2">搜姓名 / 证件号 / 体检号，回车加入已选</span><span class="tag" style="margin-left:auto">在 137 人中搜索</span></div>
+      <button class="btn">其他院区合同</button>
+      <button class="btn pri">查询</button>
+    </div>
+    <div class="chipsrow">
+      <span class="lbl">条件</span>
+      <span class="chip">合同 = 浙江省中医院2026年度职工体检合同<span class="x">✕</span></span>
+      <span class="chip">部门 = 内科<span class="x">✕</span></span>
+      <span class="chip">年龄 25-45<span class="x">✕</span></span>
+      <span class="chip">体检时间 2026-11<span class="x">✕</span></span>
+      <span class="chip ghost">+ 添加条件</span>
+      <span class="hint" style="margin-left:auto">命中 137 人</span>
+    </div>
+    <div class="dlg-bd" style="flex-direction:column">
+      <div class="pane" style="flex:1 1 auto">
+        <div class="pane-bd" style="padding-top:10px;padding-bottom:46px">
+          <div class="ttwrap">
+            <div class="ttscroll">
+              <table class="tt"><colgroup><col style="width:34px"><col style="width:130px"><col style="width:104px"><col style="width:150px"><col style="width:54px"><col style="width:60px"><col style="width:66px"><col style="width:104px"><col style="width:170px"><col style="width:108px"><col style="width:80px"></colgroup>
+              <thead><tr><th class="ck">${ck(false)}</th><th>体检号</th><th>体检日期</th><th>姓名</th><th>性别</th><th>年龄</th><th>婚姻</th><th>部门</th><th>单位套餐</th><th>体检状态</th><th>操作</th></tr></thead>
+              <tbody>${UNSEL.map((p,i)=>`<tr class="${i<2?"on":""}"><td class="ck">${ck(i<2)}</td><td>${p.no}</td><td>${p.date}</td><td><b>${p.name}</b></td><td>${p.sex}</td><td class="num">${p.age}</td><td>${p.marry}</td><td>${p.dept}</td><td>${p.pkg}</td><td>${p.status==="已检"?`<span class="tag g">已检</span>`:`<span class="tag w">未检</span>`}</td><td><span class="op">加入 →</span></td></tr>`).join("")}</tbody></table>
+            </div>
+          </div>
+          ${pager(137,24,1,"")}
+        </div>
+      </div>
+    </div>
+    <div class="minipill" onclick="document.getElementById('mini').classList.toggle('open')">已选 12 人 · 展开 ▴</div>
+    <div class="mini" id="mini">
+      <div class="mh">已选人员 <span class="tag" style="background:#fff">12</span><span class="hint" style="margin-left:auto;cursor:pointer">收起 ▾</span></div>
+      <div class="mb">
+        ${SEL.map(p=>`<div class="mr"><b>${p.name}</b><span class="hint">${p.no}</span><span class="rm">✕</span></div>`).join("")}
+      </div>
+      <div class="mf"><button class="btn sm" style="flex:1">清空</button><button class="btn sm pri" style="flex:1">下一步</button></div>
+    </div>
+    <div class="dlg-ft"><span class="left">单位：<b>浙江省中医院体检中心</b> · 已选 12 人</span>
+      <div class="right"><button class="btn">取消</button><button class="btn pri">下一步</button></div>
+    </div>
+  </div>`;
+}
+
+const RENDER={1:v1,2:v2,3:v3,4:v4,5:v5,6:v6,7:v7,8:v8,9:v9,10:v10};
 /* 版四：页签切换（未选 / 已选） */
 window.v4tab=function(i){
   const a=document.getElementById('t4a'), b=document.getElementById('t4b');
@@ -585,9 +926,15 @@ function fitRows(){
     const rows=[...t.querySelectorAll('tbody tr')]; if(!rows.length) return;
     if(w.clientHeight<60) return;            // 隐藏页签不参与裁切
     rows.forEach(r=>{ r.style.display=''; }); // 先还原再量
-    const rh=rows[0].getBoundingClientRect().height||33;
     const th=t.querySelector('thead').getBoundingClientRect().height||32;
-    const n=Math.max(1,Math.floor((w.clientHeight-th)/rh));
+    const avail=w.clientHeight-th;
+    let used=0, n=0;
+    for(const r of rows){                 // 按行累加，分组行高度不同也不会切半行
+      const hh=r.getBoundingClientRect().height||32;
+      if(used+hh>avail+0.5) break;
+      used+=hh; n++;
+    }
+    n=Math.max(1,n);
     rows.forEach((r,i)=>{ r.style.display = i<n ? '' : 'none'; });
   });
 }
@@ -604,6 +951,11 @@ show(+(location.hash.replace('#v',''))||1);
 </script>
 </body>
 </html>
+
+
+
+
+
 
 
 

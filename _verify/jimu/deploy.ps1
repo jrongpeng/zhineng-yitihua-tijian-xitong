@@ -4,6 +4,10 @@ $dir = 'D:\DownLoad\hms-parent\hms-admin-api\src\main\resources\jmreport\guide'
 $cfg = Get-Content -Raw -Encoding UTF8 'D:\DownLoad\hms-parent\_verify\jimu\reports.json' | ConvertFrom-Json
 $sqlPath = 'D:\DownLoad\hms-parent\_verify\jimu\deploy.sql'
 
+# 数据库口令从环境变量读取，不在脚本里硬编码（仓库公开）
+$dbPwd = $env:HMS_DB_PASSWORD
+if ([string]::IsNullOrWhiteSpace($dbPwd)) { throw '请先设置环境变量 HMS_DB_PASSWORD（hms 库口令）后再运行本脚本' }
+
 function ShortId([string]$seed) {
     $sha = [System.Security.Cryptography.SHA1]::Create()
     $bytes = $sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($seed))
@@ -32,5 +36,5 @@ foreach ($rep in $cfg.reports) {
 }
 $sb.ToString() | Out-File -Encoding utf8 -NoNewline $sqlPath
 "sql bytes=" + (Get-Item $sqlPath).Length
-Get-Content -Raw $sqlPath | & 'D:\Program\mysql8\bin\mysql.exe' --host=127.0.0.1 --user=hms --password=Hms@123456 --database=hms --default-character-set=utf8mb4 2>&1 | Out-String
-& 'D:\Program\mysql8\bin\mysql.exe' --host=127.0.0.1 --user=hms --password=Hms@123456 --database=hms -e "SELECT id,code,LENGTH(json_str) len FROM jimu_report WHERE code LIKE 'HMS_GUIDE_SLIP%'; SELECT jimu_report_id, db_code, java_value, is_list FROM jimu_report_db WHERE jimu_report_id LIKE 'hms-guide-slip%' ORDER BY jimu_report_id, db_code;" 2>&1 | Out-String
+Get-Content -Raw $sqlPath | & 'D:\Program\mysql8\bin\mysql.exe' --host=127.0.0.1 --user=hms --password=$dbPwd --database=hms --default-character-set=utf8mb4 2>&1 | Out-String
+& 'D:\Program\mysql8\bin\mysql.exe' --host=127.0.0.1 --user=hms --password=$dbPwd --database=hms -e "SELECT id,code,LENGTH(json_str) len FROM jimu_report WHERE code LIKE 'HMS_GUIDE_SLIP%'; SELECT jimu_report_id, db_code, java_value, is_list FROM jimu_report_db WHERE jimu_report_id LIKE 'hms-guide-slip%' ORDER BY jimu_report_id, db_code;" 2>&1 | Out-String
