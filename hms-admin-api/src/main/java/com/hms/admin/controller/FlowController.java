@@ -136,9 +136,10 @@ public class FlowController {
         if (!jdbc.queryForObject("SELECT COUNT(*) FROM pe_person_status_dict WHERE status_code=?", Integer.class, target).equals(1)) {
             return R.fail("10000", "非法目标状态：" + target);
         }
-        // 按目标状态顺带补写关键日期：总检结束记总检日期，审核结束记审核日期（已存在则保留首次值）
+        // 按目标状态顺带补写关键日期：置为在检记体检日期，总检结束记总检日期，审核结束记审核日期（已存在则保留首次值）
         String extra = "";
-        if ("60".equals(target)) extra = ", chief_date = IFNULL(chief_date, CURDATE())";
+        if ("20".equals(target)) extra = ", exam_date = IFNULL(exam_date, CURDATE())";
+        else if ("60".equals(target)) extra = ", chief_date = IFNULL(chief_date, CURDATE())";
         else if ("80".equals(target)) extra = ", audit_date = IFNULL(audit_date, CURDATE())";
         jdbc.update("UPDATE pe_person SET person_status=?, modify_time=NOW()" + extra + " WHERE person_id=?",
                 target, found.get(0).get("person_id"));
@@ -199,7 +200,13 @@ public class FlowController {
         String sql = "SELECT r.id, r.visit_no AS visitNo, r.report_no AS reportNo, r.report_status AS reportStatus, "
                 + "r.version, r.publish_time AS publishTime, r.publish_by AS publishBy, "
                 + "p.name AS name, p.sex_flag AS gender, p.age AS age, p.archive_no AS archiveNo, "
-                + "o.package_name AS packageName, o.register_time AS examDate, "
+                + "o.package_name AS packageName, "
+                // 日期口径与体检列表一致：登记=分配套餐保存日，体检=来检/首个项目录结果日，报告打印=打印或发放日
+                + "DATE_FORMAT(p.register_date,'%Y-%m-%d') AS registerDate, "
+                + "DATE_FORMAT(p.exam_date,'%Y-%m-%d') AS examDate, "
+                + "DATE_FORMAT(COALESCE("
+                + "  (SELECT MAX(t.print_time) FROM pe_print_task t WHERE t.exam_no = r.visit_no AND t.print_type = 5),"
+                + "  r.publish_time), '%Y-%m-%d') AS reportPrintDate, "
                 + "CASE WHEN r.report_status >= 3 THEN '已发报告' ELSE '待发放' END AS statusText "
                 + base + " ORDER BY r.created_at DESC LIMIT ? OFFSET ? ";
         List<Object> pa = new ArrayList<>(args);

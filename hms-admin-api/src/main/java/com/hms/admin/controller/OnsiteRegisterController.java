@@ -579,7 +579,9 @@ public class OnsiteRegisterController {
                 s(person.get("userLevelFlag")), s(person.get("reportGetFlag")), s(person.get("dataSourceFlag")),
                 s(person.get("precheckPeriod")), s(person.get("pregnantFlag")), s(person.get("breakfastFlag")),
                 i(person.get("groupNum"), 0), s(person.get("residenceAddress")), s(person.get("homeAddress")),
-                s(person.get("remark")), nullIfEmpty(s(person.get("registerDate"))), null, physicalType,
+                s(person.get("remark")),
+                // 登记日期口径：登记（分配套餐）保存当天；前端未传时兜底今天，体检日期留空
+                s(person.get("registerDate")).isEmpty() ? java.time.LocalDate.now().toString() : s(person.get("registerDate")), null, physicalType,
                 s(person.get("hospitalAreaFlag")),                 nullIfEmpty(s(person.get("unitId"))),
                 nullIfEmpty(s(person.get("unitCode"))),
                 nullIfEmpty(s(person.get("contractId"))), nullIfEmpty(s(person.get("contractCode"))),

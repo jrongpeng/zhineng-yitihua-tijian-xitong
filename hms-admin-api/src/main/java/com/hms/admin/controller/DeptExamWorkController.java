@@ -41,16 +41,19 @@ public class DeptExamWorkController {
     private final com.hms.admin.service.ComboCodeSupport comboCodeSupport;
     private final com.hms.security.jwt.JwtTokenService jwtTokenService;
     private final com.hms.admin.service.ReexamSupport reexamSupport;
+    private final ExamDateService examDateService;
     private final AtomicLong idSeq = new AtomicLong(System.currentTimeMillis() + 4_000_000L);
 
     public DeptExamWorkController(JdbcTemplate jdbc,
                                   com.hms.admin.service.ComboCodeSupport comboCodeSupport,
                                   com.hms.security.jwt.JwtTokenService jwtTokenService,
-                                  com.hms.admin.service.ReexamSupport reexamSupport) {
+                                  com.hms.admin.service.ReexamSupport reexamSupport,
+                                  ExamDateService examDateService) {
         this.jdbc = jdbc;
         this.comboCodeSupport = comboCodeSupport;
         this.jwtTokenService = jwtTokenService;
         this.reexamSupport = reexamSupport;
+        this.examDateService = examDateService;
     }
 
     private List<Map<String, Object>> rows(String sql, Object... args) {
@@ -652,6 +655,8 @@ public class DeptExamWorkController {
             saved++;
         }
         int done = recount(comboId);
+        // 体检日期口径：第一个项目录入结果（保存有值）当天回填一次，已有日期不再改
+        if (saved > 0) examDateService.ensureToday(no);
         jdbc.update("UPDATE pe_dept_combo SET done_count=?, exam_status=CASE WHEN exam_status='0' THEN '1' ELSE exam_status END,"
                 + " doctor=? WHERE id=?", done, operator(), comboId);
 
@@ -711,6 +716,8 @@ public class DeptExamWorkController {
         if (cs.isEmpty()) return R.fail(BizCode.PARAM_NOT_FOUND, "组合项目不存在：" + comboId);
         if ("3".equals(s(cs.get(0).get("exam_status")))) return R.fail(BizCode.BIZ_ERROR, "已弃检的组合项目不能提交，请先撤销弃检");
         int done = recount(comboId);
+        // 体检日期口径：科室提交（已录入结果）当天回填一次
+        examDateService.ensureToday(no);
         jdbc.update("UPDATE pe_dept_combo SET exam_status='2', done_count=?, doctor=?, exam_time=? WHERE id=?",
                 done, operator(), now(), comboId);
         if (body.get("summary") != null || body.get("advice") != null) {

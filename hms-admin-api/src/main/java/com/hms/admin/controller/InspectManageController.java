@@ -471,7 +471,8 @@ public class InspectManageController {
             int type = switch (k) {
                 case "条码单" -> 2;
                 case "检查单" -> 4;
-                case "缴费单" -> 5;
+                // 缴费单单独一类；5 是「个人报告」，不能被别的单据占用，否则报告打印日期会被污染
+                case "缴费单" -> 11;
                 default -> 1;
             };
             long taskId = idSeq.incrementAndGet();

@@ -99,8 +99,9 @@ public class PersonalReportDataService {
         out.put("companyName", str(p.get("work_unit")));
         out.put("orgName", str(p.get("work_unit")));
         out.put("address", firstNonBlank(p.get("home_address"), p.get("residence_address"), p.get("household_address")));
-        out.put("examDate", firstNonBlank(p.get("exam_date"), p.get("register_date"), p.get("create_date")));
-        out.put("registerDate", firstNonBlank(p.get("register_date"), p.get("exam_date")));
+        // 口径：体检日期严格取 pe_person.exam_date（来检确认/首个项目录结果/自助机刷证当天），登记日期取 register_date
+        out.put("examDate", str(p.get("exam_date")));
+        out.put("registerDate", firstNonBlank(p.get("register_date"), p.get("create_date")));
         out.put("photo", firstNonBlank(p.get("photo"), p.get("site_photo"), p.get("idcard_photo")));
         return out;
     }

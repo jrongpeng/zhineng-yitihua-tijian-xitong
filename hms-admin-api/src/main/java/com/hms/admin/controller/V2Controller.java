@@ -578,7 +578,8 @@ public class V2Controller {
                         visitNo, str(row.get("name"), ""), sexFlag, idCard,
                         nullIfEmpty(str(row.get("birthday"), "")), bd(body.get("age")), str(row.get("phone"), ""),
                         str(body.get("company"), str(body.get("companyName"), "")), nullIfEmpty(str(body.get("companyId"), "")),
-                        LocalDate.now().toString(), LocalDate.now().toString(), examCode,
+                        // 登记日期＝分配套餐并保存的当天；体检日期按口径留空，等来检确认/首个项目录结果时再写
+                        LocalDate.now().toString(), null, examCode,
                         campusCode, str(row.get("archiveNo"), ""),
                         str(row.get("createdBy"), "admin"));
             } else {
