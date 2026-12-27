@@ -1,0 +1,1082 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>智能客服 · 体检助手（原型）</title>
+<style>
+:root{
+  --brand:#0f766e; --brand2:#14b8a6; --brand3:#0b5d57;
+  --ink:#0f172a; --ink2:#334155; --muted:#64748b; --muted2:#94a3b8;
+  --line:#e5ebf2; --line2:#eef2f7; --bg:#f2f6f9; --card:#fff;
+  --warn:#b45309; --warn-bg:#fef6e7; --danger:#dc2626; --danger-bg:#fdecea;
+  --ok:#0f766e; --ok-bg:#e8f5f3;
+  --blue:#2563eb; --blue-bg:#eff4ff;
+  --r:10px;
+  --sh:0 10px 30px -12px rgba(9,42,38,.28), 0 2px 6px rgba(9,42,38,.08);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{
+  font:13px/1.55 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased;
+}
+button{font:inherit;cursor:pointer}
+::-webkit-scrollbar{width:9px;height:9px}
+::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:8px;border:2.5px solid transparent;background-clip:content-box}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== 背景：模拟体检系统界面（示意） ===== */
+.app{height:100%;display:flex;flex-direction:column}
+.topbar{height:46px;background:#0b4a4a;display:flex;align-items:center;gap:12px;padding:0 14px;color:#cfe7e4;flex:0 0 auto}
+.topbar .logo{display:flex;align-items:center;gap:7px;color:#fff;font-weight:600;font-size:13px}
+.topbar .logo i{width:20px;height:20px;border-radius:5px;background:linear-gradient(135deg,#14b8a6,#0f766e);display:grid;place-items:center;font-size:11px;font-style:normal}
+.topbar nav{display:flex;gap:2px;font-size:12.5px}
+.topbar nav span{padding:5px 9px;border-radius:6px;color:#a8cbc7}
+.topbar nav span.on{background:rgba(255,255,255,.12);color:#fff}
+.topbar .who{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:12px;color:#9dc3bf}
+.topbar .who b{color:#e6f4f2;font-weight:500}
+.shell{flex:1;display:flex;min-height:0}
+.side{width:172px;background:#fff;border-right:1px solid var(--line);padding:8px 6px;flex:0 0 auto;overflow:auto}
+.side .g{color:var(--muted2);font-size:11px;padding:8px 10px 4px;letter-spacing:.04em}
+.side .i{display:flex;align-items:center;gap:8px;height:30px;padding:0 10px;border-radius:7px;color:var(--ink2);font-size:12.5px}
+.side .i.on{background:var(--ok-bg);color:var(--brand3);font-weight:600}
+.side .i .d{width:5px;height:5px;border-radius:2px;background:#cbd5e1}
+.side .i.on .d{background:var(--brand)}
+.main{flex:1;min-width:0;padding:14px;overflow:auto}
+.crumb{color:var(--muted);font-size:12px;margin-bottom:10px}
+.crumb b{color:var(--ink2);font-weight:600}
+.panel-bg{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px}
+.row-line{height:11px;border-radius:6px;background:#f1f5f9;margin-bottom:9px}
+.row-line.s{width:38%}
+.row-line.m{width:62%}
+.row-line.l{width:86%}
+.chiprow{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.chiprow span{height:28px;padding:0 12px;border-radius:7px;background:#f4f8fb;color:var(--muted);font-size:12px;display:inline-flex;align-items:center}
+.chiprow span.pri{background:var(--brand);color:#fff}
+.mini-table{width:100%;border-collapse:collapse;font-size:12px}
+.mini-table th{text-align:left;color:var(--muted);font-weight:500;padding:6px 8px;border-bottom:1px solid var(--line2);font-size:11.5px}
+.mini-table td{padding:8px;border-bottom:1px solid var(--line2);color:var(--ink2)}
+.mini-table tr:hover td{background:#fbfdff}
+
+/* ===== 悬浮球 ===== */
+.fab{
+  position:fixed;right:22px;bottom:24px;width:56px;height:56px;border-radius:18px;border:0;z-index:70;
+  background:linear-gradient(135deg,#14b8a6,#0f766e);color:#fff;box-shadow:0 12px 26px -8px rgba(15,118,110,.6);
+  display:grid;place-items:center;transition:.18s;
+}
+.fab:hover{transform:translateY(-2px) scale(1.03)}
+.fab.hide{transform:scale(.4);opacity:0;pointer-events:none}
+.fab .pulse{position:absolute;inset:-6px;border-radius:22px;border:2px solid rgba(20,184,166,.45);animation:pulse 2.2s infinite}
+@keyframes pulse{0%{transform:scale(.92);opacity:.9}70%{transform:scale(1.16);opacity:0}100%{opacity:0}}
+.fab .badge{position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;border-radius:9px;background:#ef4444;color:#fff;font-size:11px;display:grid;place-items:center;padding:0 4px;border:2px solid #fff}
+
+/* ===== 客服面板 ===== */
+.bot{
+  position:fixed;right:22px;bottom:24px;width:420px;height:648px;max-height:calc(100vh - 60px);max-width:calc(100vw - 32px);
+  background:#fff;border-radius:16px;box-shadow:var(--sh);z-index:75;display:flex;flex-direction:column;overflow:hidden;
+  transform:translateY(14px) scale(.98);opacity:0;pointer-events:none;transition:.2s cubic-bezier(.22,.8,.3,1)
+}
+.bot.on{transform:none;opacity:1;pointer-events:auto}
+.bot-hd{background:linear-gradient(135deg,#0f766e,#0b4f4a);color:#fff;padding:12px 14px;flex:0 0 auto}
+.bot-hd .t{display:flex;align-items:center;gap:9px}
+.bot-hd .ava{width:32px;height:32px;border-radius:10px;background:rgba(255,255,255,.16);display:grid;place-items:center;font-size:15px}
+.bot-hd b{font-size:13.5px;font-weight:600}
+.bot-hd .st{display:flex;align-items:center;gap:5px;font-size:11px;color:#a7d9d4;margin-top:1px}
+.bot-hd .st i{width:5px;height:5px;border-radius:50%;background:#5eead4;box-shadow:0 0 0 2px rgba(94,234,212,.25)}
+.bot-hd .ops{margin-left:auto;display:flex;gap:2px}
+.bot-hd .ops button{width:26px;height:26px;border:0;border-radius:7px;background:rgba(255,255,255,.12);color:#dff3f0;font-size:13px;display:grid;place-items:center}
+.bot-hd .ops button:hover{background:rgba(255,255,255,.24)}
+.bot-hd .sub{margin-top:9px;display:flex;align-items:center;gap:6px;font-size:11px;color:#9fd3ce}
+.tabs{display:flex;gap:4px;padding:8px 10px;background:#f7fbfa;border-bottom:1px solid var(--line2);flex:0 0 auto;overflow-x:auto}
+.tabs button{
+  height:28px;padding:0 10px;border-radius:7px;border:1px solid transparent;background:transparent;color:var(--muted);
+  font-size:12px;white-space:nowrap;display:inline-flex;align-items:center;gap:5px
+}
+.tabs button.on{background:#fff;border-color:#c9e6e1;color:var(--brand3);font-weight:600;box-shadow:0 1px 2px rgba(15,118,110,.08)}
+.chat{flex:1;overflow:auto;padding:14px 12px 8px;background:#f7fafb;min-height:0}
+.msg{display:flex;gap:8px;margin-bottom:12px;align-items:flex-start}
+.msg .a{width:26px;height:26px;border-radius:9px;background:linear-gradient(135deg,#14b8a6,#0f766e);color:#fff;font-size:12px;display:grid;place-items:center;flex:0 0 auto;margin-top:1px}
+.msg .b{max-width:calc(100% - 40px)}
+.bubble{
+  background:#fff;border:1px solid var(--line);border-radius:4px 12px 12px 12px;padding:9px 11px;font-size:12.5px;color:var(--ink2);
+  line-height:1.6;box-shadow:0 1px 2px rgba(15,42,66,.04)
+}
+.bubble b{color:var(--ink);font-weight:600}
+.bubble .hl{color:var(--brand3);font-weight:600}
+.bubble ul{margin:6px 0 0;padding-left:16px}
+.bubble li{margin:2px 0}
+.msg.me{flex-direction:row-reverse}
+.msg.me .b{max-width:78%}
+.msg.me .bubble{background:var(--brand);color:#fff;border-color:var(--brand);border-radius:12px 4px 12px 12px}
+.msg.me .a{background:#e2e8f0;color:#475569}
+.time{text-align:center;color:var(--muted2);font-size:10.5px;margin:4px 0 12px}
+
+/* 选项 */
+.opts{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.opt{
+  height:29px;padding:0 11px;border-radius:8px;border:1px solid #cfe3df;background:#fff;color:var(--brand3);font-size:12px;
+  transition:.13s
+}
+.opt:hover{background:#f1fbf9;border-color:#9ad7cf}
+.opt.on{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:500}
+.opt.plain{border-color:var(--line);color:var(--ink2)}
+.opt.plain:hover{background:#f8fafc;border-color:#cbd5e1}
+/* 「照着做」主按钮：一眼能找到 */
+.opt.run{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600;height:31px;padding:0 13px}
+.opt.run:hover{background:var(--brand3);border-color:var(--brand3);color:#fff}
+/* 「打开这个界面」：次级主按钮，浅底描边 */
+.opt.open{background:#ecfdf5;border-color:#0f766e;color:#0f766e;font-weight:600}
+.opt.open:hover{background:#0f766e;border-color:#0f766e;color:#fff}
+
+/* 结果卡 */
+.pcard{border:1px solid var(--line);border-radius:11px;padding:10px 11px;margin-top:9px;background:#fff}
+.pcard.best{border-color:#9ad7cf;background:linear-gradient(180deg,#f6fdfc,#fff);box-shadow:0 4px 14px -10px rgba(15,118,110,.6)}
+.pcard .h{display:flex;align-items:center;gap:7px}
+.pcard .h b{font-size:12.8px;font-weight:600;flex:1;min-width:0}
+.pcard .price{font-size:13px;font-weight:600;color:var(--brand3);font-variant-numeric:tabular-nums}
+.pcard .meta{margin-top:4px;color:var(--muted);font-size:11.5px;display:flex;gap:8px;flex-wrap:wrap}
+.pcard .why{margin-top:7px;display:flex;flex-wrap:wrap;gap:4px}
+.tagx{font-size:11px;padding:2px 7px;border-radius:6px;background:#eef7f6;color:#0d6a63}
+.tagx.gray{background:#f4f7fa;color:var(--muted)}
+.tagx.warn{background:var(--warn-bg);color:var(--warn)}
+.note{margin-top:9px;padding:8px 10px;border-radius:9px;background:#f8fafc;color:var(--muted);font-size:11.5px;line-height:1.55}
+.note.warn{background:var(--warn-bg);color:#8a5a12}
+.note.danger{background:var(--danger-bg);color:#a12a2a}
+
+/* 分级 */
+.grade{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:7px;font-size:12px;font-weight:700;color:#fff}
+.grade.A{background:#10b981}.grade.B{background:#f59e0b}.grade.C{background:#f97316}.grade.D{background:#dc2626}
+
+/* 步骤 */
+.steps{counter-reset:s;margin:7px 0 0;padding:0;list-style:none}
+.steps li{counter-increment:s;position:relative;padding-left:22px;margin:5px 0;font-size:12.3px;color:var(--ink2);line-height:1.6}
+.steps li::before{content:counter(s);position:absolute;left:0;top:1px;width:16px;height:16px;border-radius:5px;background:#e8f5f3;color:var(--brand3);font-size:10.5px;display:grid;place-items:center;font-weight:600}
+.kvline{display:flex;gap:6px;font-size:12px;color:var(--ink2);margin:3px 0}
+.kvline em{font-style:normal;color:var(--muted2);min-width:52px}
+
+/* 输入区 */
+.composer{flex:0 0 auto;border-top:1px solid var(--line2);background:#fff;padding:8px 10px 10px}
+.quick{display:flex;gap:5px;overflow-x:auto;padding-bottom:7px}
+.quick button{height:24px;padding:0 9px;border-radius:999px;border:1px solid var(--line);background:#fbfdfd;color:var(--muted);font-size:11.5px;white-space:nowrap}
+.quick button:hover{border-color:#9ad7cf;color:var(--brand3);background:#f2fbf9}
+.inrow{display:flex;gap:7px;align-items:center;background:#f7fafc;border:1px solid var(--line);border-radius:11px;padding:5px 6px 5px 10px}
+.inrow:focus-within{border-color:#9ad7cf;background:#fff;box-shadow:0 0 0 3px rgba(15,118,110,.08)}
+.inrow input{flex:1;border:0;outline:0;background:transparent;font-size:12.5px;color:var(--ink);min-width:0}
+.inrow .send{width:30px;height:30px;border-radius:8px;border:0;background:var(--brand);color:#fff;display:grid;place-items:center}
+.inrow .send:hover{background:var(--brand3)}
+.tip{font-size:10.5px;color:var(--muted2);text-align:center;margin-top:6px}
+/* 意图引擎状态：让人一眼看到这句话是 Rasa 判的还是本地规则判的 */
+.eng{display:flex;align-items:center;justify-content:center;gap:5px;font-size:10.5px;color:var(--muted2);margin-top:5px}
+.eng i{width:6px;height:6px;border-radius:50%;background:#cbd5e1;flex:0 0 auto}
+.eng.ok i{background:#10b981;box-shadow:0 0 0 3px rgba(16,185,129,.15)}
+.eng.off i{background:#f59e0b}
+
+/* 表单型输入（主检） */
+.iform{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.iform select,.iform input{height:30px;border:1px solid var(--line);border-radius:8px;background:#fff;padding:0 8px;font-size:12px;color:var(--ink2);outline:0;min-width:0}
+.iform select:focus,.iform input:focus{border-color:#9ad7cf}
+.iform button{height:30px;padding:0 11px;border-radius:8px;border:0;background:var(--brand);color:#fff;font-size:12px}
+html.no-anim *,html.no-anim *::before,html.no-anim *::after{transition:none !important;animation:none !important}
+</style>
+</head>
+<body>
+
+<!-- ================= 背景：体检系统（示意） ================= -->
+<div class="app">
+  <div class="topbar">
+    <div class="logo"><i>检</i>智能一体化体检系统</div>
+    <nav>
+      <span>首页</span><span class="on">现场登记</span><span>科室体检</span><span>总检</span><span>报告发放</span><span>单位登记</span>
+    </nav>
+    <div class="who">院区 <b>演示医院本院区</b> · 江荣鹏</div>
+  </div>
+  <div class="shell">
+    <aside class="side">
+      <div class="g">登记管理</div>
+      <div class="i on"><span class="d"></span>现场登记</div>
+      <div class="i"><span class="d"></span>登记管理1</div>
+      <div class="i"><span class="d"></span>在检管理1</div>
+      <div class="g">体检业务</div>
+      <div class="i"><span class="d"></span>科室体检1</div>
+      <div class="i"><span class="d"></span>总检管理1</div>
+      <div class="i"><span class="d"></span>总审1</div>
+      <div class="g">单位</div>
+      <div class="i"><span class="d"></span>单位登记1</div>
+      <div class="i"><span class="d"></span>单位结算1</div>
+      <div class="g">报告</div>
+      <div class="i"><span class="d"></span>发放报告1</div>
+      <div class="i"><span class="d"></span>健康团体报告1</div>
+    </aside>
+    <div class="main">
+      <div class="crumb">登记管理 / <b>现场登记</b></div>
+      <div class="panel-bg">
+        <div class="chiprow">
+          <span class="pri">＋ 新增登记</span><span>F2 浏览全部项目</span><span>读卡</span><span>收费并打印导检单</span>
+        </div>
+        <div class="row-line l"></div>
+        <div class="row-line m"></div>
+        <div class="row-line s"></div>
+        <table class="mini-table" style="margin-top:12px">
+          <thead><tr><th style="width:90px">体检号</th><th>姓名</th><th style="width:60px">性别</th><th style="width:60px">年龄</th><th>单位 / 合同</th><th style="width:120px">套餐</th><th style="width:90px">状态</th></tr></thead>
+          <tbody>
+            <tr><td>000021</td><td>王建国</td><td>男</td><td>46</td><td>湖南蓝海智能装备有限公司【2025】合同</td><td>职业健康套餐A</td><td>已登记</td></tr>
+            <tr><td>000022</td><td>李晓梅</td><td>女</td><td>38</td><td>湖南机场股份【2026】空勤人员体检</td><td>商务套餐B</td><td>已收费</td></tr>
+            <tr><td>000023</td><td>陈志强</td><td>男</td><td>52</td><td>中国建筑一局【2025】职业健康</td><td>入职（1）</td><td>待收费</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 悬浮球 + 客服面板 ================= -->
+<button class="fab" id="fab" title="智能客服">
+  <span class="pulse"></span>
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H9l-4.2 3.4c-.5.4-.8.1-.8-.4V5.5Z" stroke="#fff" stroke-width="1.7" stroke-linejoin="round"/><circle cx="9" cy="9.5" r="1.05" fill="#fff"/><circle cx="12.5" cy="9.5" r="1.05" fill="#fff"/><circle cx="16" cy="9.5" r="1.05" fill="#fff"/></svg>
+  <span class="badge">4</span>
+</button>
+
+<div class="bot" id="bot">
+  <div class="bot-hd">
+    <div class="t">
+      <div class="ava">检</div>
+      <div>
+        <b>体检助手 · 智能客服</b>
+        <div class="st"><i></i>在线 · 已接入套餐库 400 个 · 组合 549 个</div>
+      </div>
+      <div class="ops">
+        <button id="min" title="收起">—</button>
+        <button id="close" title="关闭">✕</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="tabs" id="tabs">
+    <button data-tab="quiz" class="on">🧭 套餐推荐</button>
+    <button data-tab="guide">📘 操作指南</button>
+    <button data-tab="doctor">🩺 主检助手</button>
+    <button data-tab="report">🧾 报告排障</button>
+  </div>
+
+  <div class="chat" id="chat"></div>
+
+  <div class="composer">
+    <div class="quick" id="quick"></div>
+    <div class="inrow">
+      <input id="inp" placeholder="描述你的情况，例如：男 45 岁，想查心脑血管">
+      <button class="send" id="send">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M4 11.5 20 4l-6.5 16-2.6-6.9L4 11.5Z" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+    <div class="eng" id="eng"><i></i><span>意图引擎：检测中…</span></div>
+    <div class="tip">回答来自系统规则与套餐库，结论需体检医生确认 · 孕妇/备孕请告知，避免放射检查</div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   1. 真实套餐库（来自 hms 库 pe_package / pe_package_combo）
+   ============================================================ */
+const PKG = [
+  {c:'000020',n:'入职（1）',cat:'入职体检',sex:0,p:325,level:'入职',items:['一般检查','内科','外科','眼科','耳鼻咽喉科','心电图','血常规','胸部正位片','尿常规','肝功能七项','肌酐','尿素氮','空腹血糖','腹部彩超']},
+  {c:'000021',n:'公务员（男）',cat:'入职体检',sex:1,p:470,level:'公务员',items:['一般检查','内科','外科','眼科','心电图','血常规','胸部正位片','肝功能常规','肾功能常规','血脂常规','空腹血糖','HIV','梅毒TPPA','腹部彩超','口腔科']},
+  {c:'000022',n:'公务员（已婚女）',cat:'入职体检',sex:2,p:470,level:'公务员',items:['一般检查','内科','外科','眼科','心电图','血常规','胸部正位片','肝功能常规','肾功能常规','血脂常规','空腹血糖','妇科','白带常规','HIV','梅毒TPPA','腹部彩超','口腔科']},
+  {c:'000319',n:'优选套餐A（男）',cat:'健康体检',sex:1,p:795,level:'优选',items:['碳14-呼气试验','心电图','胸部正位片','肝功能常规','肾功能常规','血脂常规','空腹血糖','促甲状腺素','CA199','CEA','AFP','TPSA','FPSA','腹部彩超','甲状腺彩超','粪便OB']},
+  {c:'000320',n:'优选套餐A（女）不含妇科',cat:'健康体检',sex:2,p:795,level:'优选',items:['碳14-呼气试验','心电图','胸部正位片','肝功能常规','肾功能常规','血脂常规','空腹血糖','促甲状腺素','CA199','CA125','CEA','AFP','腹部彩超','甲状腺彩超','子宫、附件彩超','粪便OB']},
+  {c:'000321',n:'优选套餐A（女）含妇科',cat:'健康体检',sex:2,p:866,level:'优选',items:['碳14-呼气试验','心电图','胸部正位片','肝功能常规','肾功能常规','血脂常规','空腹血糖','促甲状腺素','CA199','CA125','CEA','AFP','腹部彩超','甲状腺彩超','子宫彩超','妇科','白带常规','宫颈刮片']},
+  {c:'000322',n:'优选套餐B(男)',cat:'健康体检',sex:1,p:1615,level:'优选',items:['肺低剂量CT平扫','骨密度','碳13-呼气试验','人体成分分析','甲状腺功能三项','CEA','鳞状上皮细胞癌抗原','TPSA','FPSA','腹部彩超','甲状腺彩超','前列腺、膀胱彩超','名医优先']},
+  {c:'000323',n:'优选套B(女）不含妇科',cat:'健康体检',sex:2,p:1568,level:'优选',items:['肺低剂量CT平扫','骨密度','碳13-呼气试验','人体成分分析','甲状腺功能三项','CA199','CA125','CEA','鳞状上皮细胞癌抗原','腹部彩超','甲状腺彩超','子宫彩超','名医优先']},
+  {c:'000324',n:'优选套餐B(含妇科)',cat:'健康体检',sex:2,p:1752,level:'优选',items:['肺低剂量CT平扫','骨密度','碳13-呼气试验','人体成分分析','甲状腺功能三项','CA125','鳞状上皮细胞癌抗原','腹部彩超','甲状腺彩超','子宫彩超','妇科','白带常规','TCT','名医优先']},
+  {c:'000325',n:'精英套餐A（男）',cat:'健康体检',sex:1,p:2318,level:'精英',items:['肺低剂量CT平扫','骨密度','碳13-呼气试验','人体成分分析','同型半胱氨酸','糖化血红蛋白','甲状腺功能三项','CEA','鳞状上皮细胞癌抗原','TPSA','FPSA','胃泌素','胃蛋白酶原2项','腹部彩超','甲状腺彩超','颈部血管彩超','前列腺、膀胱彩超','经颅多普勒']},
+  {c:'000326',n:'精英套餐A（女）不含妇科',cat:'健康体检',sex:2,p:2355,level:'精英',items:['肺低剂量CT平扫','骨密度','碳13-呼气试验','人体成分分析','同型半胱氨酸','糖化血红蛋白','甲状腺功能三项','CA125','CEA','鳞状上皮细胞癌抗原','胃蛋白酶原2项','腹部彩超','甲状腺彩超','颈部血管彩超','乳腺彩超','子宫彩超','经颅多普勒']},
+  {c:'000327',n:'精英套餐A（女）含妇科',cat:'健康体检',sex:2,p:2572,level:'精英',items:['肺低剂量CT平扫','骨密度','碳13-呼气试验','人体成分分析','同型半胱氨酸','糖化血红蛋白','甲状腺功能三项','CA125','胃蛋白酶原2项','腹部彩超','甲状腺彩超','颈部血管彩超','乳腺彩超','子宫彩超','妇科','白带常规','TCT','经颅多普勒']},
+  {c:'000328',n:'精英套餐B(男)',cat:'健康体检',sex:1,p:2977,level:'精英',items:['肺低剂量CT平扫','碳13-呼气试验','同型半胱氨酸','糖化血红蛋白','甲状腺功能全套','NSE','TPSA','FPSA','胃泌素','胃蛋白酶原2项','淋巴细胞亚群','乙肝三系定量','腹部彩超','甲状腺彩超','颈部血管彩超','心脏彩色多普勒超声','经颅多普勒']},
+  {c:'000329',n:'精英套餐B(女)不含妇科',cat:'健康体检',sex:2,p:3062,level:'精英',items:['肺低剂量CT平扫','碳13-呼气试验','同型半胱氨酸','糖化血红蛋白','甲状腺功能全套','CA125','CA153','NSE','淋巴细胞亚群','乙肝三系定量','腹部彩超','甲状腺彩超','颈部血管彩超','心脏彩色多普勒超声','乳腺彩超','子宫彩超','经颅多普勒']},
+  {c:'000330',n:'精英套餐B(女)含妇科',cat:'健康体检',sex:2,p:3291,level:'精英',items:['肺低剂量CT平扫','碳13-呼气试验','同型半胱氨酸','糖化血红蛋白','甲状腺功能全套','CA125','CA153','NSE','腹部彩超','甲状腺彩超','颈部血管彩超','心脏彩色多普勒超声','乳腺彩超','子宫彩超','妇科','白带常规','TCT']},
+  {c:'000331',n:'婚育体检套餐（男）',cat:'健康体检',sex:1,p:2678,level:'婚育',items:['血型','风湿全套','维生素群','生殖激素常规','精液分析','精浆生化','乙肝三系定量','丙肝IgG','HIV','梅毒TPPA','性病DNA','腹部彩超','甲状腺彩超','心脏彩色多普勒超声','前列腺、膀胱彩超']},
+  {c:'000332',n:'婚育体检套餐（女）',cat:'健康体检',sex:2,p:2982,level:'婚育',items:['血型','贫血三项','风湿全套','维生素群','生殖激素常规','TORCH全套','卵巢储备AMH','乙肝三系定量','丙肝IgG','HIV','梅毒TPPA','淋球菌','衣原体','支原体','腹部彩超','甲状腺彩超','心脏彩色多普勒超声','乳腺彩超','子宫彩超','妇科','TCT','HPV','卵泡检测']},
+  {c:'000338',n:'贵宾套餐A(男）',cat:'贵宾',sex:1,p:4335,level:'贵宾',items:['眼底照相','肺低剂量CT平扫','骨密度','碳13-呼气试验','头颅MR+DWI+MRA','心肌酶谱','同型半胱氨酸','甲状腺功能全套','NSE','EB病毒VCA','胃泌素','胃蛋白酶原2项','D-二聚体','凝血功能','肝炎全套14项','心脏彩色多普勒超声','颈部血管彩超','经颅多普勒','肺功能常规','中医特色调理']},
+  {c:'000339',n:'贵宾套餐A（女）不含妇科',cat:'贵宾',sex:2,p:4418,level:'贵宾',items:['眼底照相','肺低剂量CT平扫','骨密度','头颅MR+DWI+MRA','心肌酶谱','同型半胱氨酸','甲状腺功能全套','CA125','CA153','NSE','心脏彩色多普勒超声','颈部血管彩超','乳腺彩超','子宫彩超','经颅多普勒','肺功能常规','中医特色调理']},
+  {c:'000340',n:'贵宾套餐A（女）含妇科',cat:'贵宾',sex:2,p:4952,level:'贵宾',items:['眼底照相','肺低剂量CT平扫','头颅MR+DWI+MRA','心肌酶谱','同型半胱氨酸','甲状腺功能全套','CA125','CA153','心脏彩色多普勒超声','颈部血管彩超','乳腺彩超','子宫彩超','妇科','白带常规','TCT','HPV','肺功能常规','中医特色调理']},
+  {c:'000343',n:'高端套餐A(男)',cat:'贵宾',sex:1,p:8786,level:'高端',items:['无痛胃肠镜（胃镜）','胃镜病理','头颅MR+DWI+MRA','肺低剂量CT平扫','肺癌七项自身抗体','鼻咽癌抗体检测','胃泌素','胃蛋白酶原2项','壳多糖酶3样蛋白1','压力与性激素平衡评估','电解质','D-二聚体','肝炎全套14项','心脏彩色多普勒超声','颈部血管彩超']},
+  {c:'000344',n:'高端套餐A(女)',cat:'贵宾',sex:2,p:9513,level:'高端',items:['无痛胃肠镜（胃镜）','胃镜病理','头颅MR+DWI+MRA','肺低剂量CT平扫','肺癌七项自身抗体','CA125','CA153','胃泌素','胃蛋白酶原2项','压力与性激素平衡评估','心脏彩色多普勒超声','乳腺彩超','子宫彩超','妇科','白带常规','TCT']},
+  {c:'000345',n:'高端套餐B(男)',cat:'贵宾',sex:1,p:10850,level:'高端',items:['无痛胃肠镜（胃镜）','冠状动脉CTA','胸部CT（常规剂量）','头颅MR+DWI+MRA','肺癌七项自身抗体','CA242','CA50','胃泌素','胃蛋白酶原2项','D-二聚体','凝血功能','心脏彩色多普勒超声','颈部血管彩超']},
+  {c:'000346',n:'高端套餐B（女）',cat:'贵宾',sex:2,p:11580,level:'高端',items:['无痛胃肠镜（胃镜）','冠状动脉CTA','胸部CT（常规剂量）','头颅MR+DWI+MRA','肺癌七项自身抗体','CA125','CA153','CA242','CA50','心脏彩色多普勒超声','乳腺彩超','子宫彩超','妇科','白带常规','TCT']}
+];
+
+/* 风险关键词 → 需要的检查项（用于命中打分与加项建议） */
+const RISK_MAP = {
+  smoke:{label:'吸烟',need:['肺低剂量CT','肺功能','胸部CT'],tip:'长期吸烟建议低剂量胸部 CT + 肺功能'},
+  drink:{label:'饮酒',need:['肝功能','腹部彩超','胃镜','碳13','碳14'],tip:'饮酒人群关注肝胆与胃'},
+  tumor:{label:'家族肿瘤史',need:['CEA','CA199','CA125','AFP','肿瘤','癌'],tip:'有家族史建议加肿瘤标志物组合'},
+  cardio:{label:'高血压/心血管',need:['同型半胱氨酸','颈部血管彩超','心脏彩色多普勒','心肌酶','经颅多普勒','冠状动脉CTA'],tip:'关注心脑血管：颈动脉超声 + 同型半胱氨酸 + 心脏彩超'},
+  sugar:{label:'血糖/糖尿病',need:['糖化血红蛋白','空腹血糖','肾功能'],tip:'糖尿病或血糖偏高需加糖化血红蛋白与肾功能'},
+  fat:{label:'超重/脂肪肝',need:['人体成分分析','血脂','腹部彩超','糖化'],tip:'代谢问题建议人体成分分析 + 血脂 + 腹部彩超'},
+  gut:{label:'胃肠不适',need:['碳13','碳14','胃镜','粪便OB','胃蛋白酶原'],tip:'胃肠症状建议幽门螺杆菌 + 胃功能三项，必要时胃镜'},
+  thyroid:{label:'甲状腺',need:['甲状腺彩超','甲状腺功能'],tip:'甲状腺结节需超声 + 甲功'},
+  gyn:{label:'妇科/乳腺',need:['妇科','TCT','HPV','白带','子宫彩超','乳腺彩超'],tip:'女性建议妇科 + TCT/HPV + 乳腺超声'},
+  bone:{label:'颈肩腰腿痛',need:['骨密度','颈椎','腰椎'],tip:'骨密度与颈腰椎影像'},
+  lung:{label:'长期咳嗽/粉尘',need:['肺低剂量CT','肺功能','胸部正位片'],tip:'粉尘/咳嗽岗位建议胸部 CT 与肺功能'},
+  liver:{label:'乙肝/肝病',need:['乙肝三系','肝功能','腹部彩超','AFP'],tip:'乙肝携带者需乙肝三系 + 肝功 + 甲胎 + 肝脏超声'}
+};
+const SYMP_MAP = {
+  dizzy:{label:'头晕头痛',need:['经颅多普勒','颈部血管彩超','头颅','血压'],key:'cardio'},
+  chest:{label:'胸闷心悸',need:['心电图','心脏彩色多普勒','心肌酶'],key:'cardio'},
+  stomach:{label:'胃胀反酸',need:['碳13','碳14','胃镜','胃蛋白酶原','胃泌素'],key:'gut'},
+  bowel:{label:'腹泻便秘',need:['粪便OB','大便常规','肠镜'],key:'gut'},
+  neck:{label:'颈肩腰痛',need:['骨密度','颈椎','腰椎'],key:'bone'},
+  period:{label:'月经异常',need:['妇科','子宫彩超','生殖激素','甲状腺功能'],key:'gyn'},
+  weight:{label:'近期消瘦',need:['甲状腺功能','糖化血红蛋白','肿瘤','CEA'],key:'tumor'},
+  none:{label:'没有明显不适',need:[],key:null}
+};
+
+/* ============================================================
+   2. 操作指南（按本系统真实模块）
+   ============================================================ */
+const GUIDE = [
+  {"k":"现场登记","kw":["现场登记","登记","新增登记","身份证","读卡","F2","浏览全部","浏览全部项目","套用套餐","查询人员项目","复用上次","收费并打印导检单","仅保存","下一位登记","补打导检单"],"route":"登记管理 →「现场登记」（/onsite-register）。页面右侧是三步导航「1 人员 / 2 套餐 / 3 收费」，一路走完；顶部「＋ 新增登记」开新单，「保存信息」只落人员档案。","steps":["第 1 步「人员」：证件行先选证件类型，再在证件号码框录入 18 位号按回车，或点「读卡」刷身份证。校验通过会提示「身份证号校验通过：性别 · 出生日期 · 年龄」，并自动带出出生日期、性别、年龄；没装读卡器会提示手工录入 18 位号码。","人员信息「必填 4 项」：姓名、证件号码、性别、手机号。读卡或回车后，系统按证件号查历史档案回填空字段（含手机号）。","照片：照片区点「读卡获取」采身份证读卡照，「重读」可重采；现场照点「开启摄像头 → 拍照 → 保存照片」。没有证件号会提示「请先读卡或填写证件号码，照片才能正确入库」。","「体检设置」区填体检方式（体检/复检/代检）、体检类别、体检性质、登记日期、体检年度、预检时段、报告领取方式、免费早餐等；职业病体检时「职业」必填。","单位登记：工作单位是可搜索下拉，选中后选中项显示「单位名称｜合同名称」，页面标题变成「现场登记（单位名称）」，单位编号与合同编号同时落库。个人登记就点「清空」不挂单位；当前已有单位时改选会弹「是否覆盖」确认。","第 2 步「套餐」：点「套用套餐」从套餐库选；或用「套餐 + 项目」直接检索组合项目添加；或点「浏览全部 (F2)」进入整页选择视图（左侧科室导航 + 右侧表格，勾选即选中），底部实时显示已选 N 项与合计，选完点「确定并带回」。","老病号复用：点「查询人员项目」勾选该人历次体检做过的组合（跨年度按组合去重）写入本次，或点「复用上次」。首次来检的会提示没有历史可复用，用「浏览全部项目」挑。","性别限制：加到不符性别的项会提示性别不符，可点「一键删除不符项」清掉；套用套餐时按性别自动跳过不适用的组合并提示跳过了哪几个。","组合查重按体检项目编号：与已选组合存在相同体检项目的，会弹「组合项目明细重复（按体检项目编号）」并阻止加入，先删掉重复组合再加。","改价：点「统一折扣」输入 0–1（0.9 即九折），作用于套餐行与手工项目；勾选要改的行后点「批量改价」，套餐行改套餐价、手工项改单价。底部实时算 原价 / 优惠 / 单位·个人 / 应收。","第 3 步「收费」：标题与按钮随系统参数 settle.charge.mode 变——「结算+收费」时为「收费与打印」，按钮「收费并打印导检单」，收费表与结算表各写一条；「结算收费分开」时为「结算与打印」，按钮「结算」，只出结算单并登记开票信息，收款到收费台完成。支付方式按结算对象显示「个人支付 / 单位支付」。","出纸与收尾：勾选打印项「导检单（A4）」（含条码与科室顺序），点「收费并打印导检单」或「导检单」出纸；「仅保存」只落单不出纸。保存后停留在本页并显示「本次已保存：体检号 TJ…」，可「补打导检单」，确认无误点「下一位登记」继续。"],"tips":["「浏览全部 (F2)」是整页视图替换不是弹窗，按 Esc 或点「‹ 返回现场登记」回去，已勾选的会保留。","删除套餐行会级联移除它带出的组合项目，删除前会先弹确认。","必填项没填齐会提示「共 N 项未通过，已定位到第 1 项」，光标自动跳到第一个不合格的输入框。","单位选合同后名单为空是正常的——该合同还没导名单，先到单位登记1 导名单，或按个人登记处理。"]},
+  {"k":"组合项目维护","kw":["组合","组合项目","添加组合","新增组合","组合明细","体检项目明细","收费项目明细","ZH"],"route":"入口：主数据管理 →「主数据·组合项目」（/md/combo），右上角「新增」，打开主从同屏编辑页：左边主信息、右边明细","steps":["入口：主数据管理 →「主数据·组合项目」（/md/combo），右上角「新增」，打开主从同屏编辑页：左边主信息、右边明细。","左侧填主信息：组合编码（自动 ZH + 6 位流水，可点「重取」或手工改写）、组合名称、简码（名称失焦自动生成）、拼音码、执行科室（可搜索下拉）、性别限制、婚姻限制。","价格方式选「明细汇总」时组合价格只读、随明细实时重算；选「手工定价」才可手工填组合价格。","右侧「组合项目明细 · 体检项目」点「添加体检项目」→ 候选弹窗按名称/编码模糊搜索、勾选多条 →「加入明细」。","明细行可改单价、数量，勾「默认勾选」，拖行首 ☰ 调顺序，可整行删除或批量删除；单价过期可点「同步最新价」。","没有明细不能保存——保存按钮置灰并提示「至少添加 1 条明细才能保存」；确认后点「保存」或「保存并继续新增」。","给已有组合加项目：列表行「更多 → 体检项目」，或展开行首箭头进「组合项目明细」，点「修改体检项目明细」→「添加体检项目」→「加入明细(N)」→「保存」，提示「明细已保存」并回写组合原价。","收费项目明细是另一个 tab：没维护过就按体检项目价格自动生成，手工保存后覆盖；被套餐引用的组合禁止删除，只能停用。"],"tips":["查重按体检项目编号，不是名称；与已选组合有相同项目会弹「组合项目明细重复（按体检项目编号）」并阻止加入。","手工定价（价格方式=2）必须填备注里的定价说明，否则保存会拦。"]},
+  {"k":"收费与结算","kw":["收费","结算","支付方式","个人","单位","退费"],"route":"登记管理 →「现场登记」（/onsite-register）右侧第 3 步「收费」：个人结算的支付方式显示「个人支付」，单位结算显示「单位支付」，不要混。","steps":["个人结算的支付方式显示「个人支付」，单位结算显示「单位支付」，不要混。","结算前确认合同：单位人员必须挂在合同下，人员按合同归属过滤，合同 0 人时名单为空。","settle.charge.mode 两种模式决定按钮文案与写表张数，改参数后要刷新页面才生效。","退费/重结走结算单冲红，不要直接改库。"],"tips":[]},
+  {"k":"单位登记与套餐","kw":["单位","合同","协议单价","单位登记1","单位套餐","单位登记","单位合同","合同配置","单位列表"],"route":"单位登记1（/unit-register-1）：左侧分组树筛选，中间单位列表，右侧该单位的合同；合同「配置」进入套餐配置。","steps":["单位登记1 左侧分组树筛选，中间单位列表，右侧该单位的合同；合同「配置」进入套餐配置。","单位套餐的「原价」取组合标准价，「协议单价」默认等于组内各体检项目单价相加，可手工改；套餐整体协议单价默认 Σ 组合协议单价，手改后不再自动合计。","单位套餐只挑已建好的组合，不在这里新建组合——组合及其体检项目统一在主数据·组合项目（/md/combo）维护，建好后这里才搜得到。","选择组合时若与已选组合明细有相同体检项目，会弹「组合项目明细重复」并阻止加入。","人员名单导入：导入抽屉里「字段映射」可增删行并保存到 sys_import_mapping（biz_code=unit_roster），解析与模板下载都按库里的映射走。","同一单位多个合同时按新建日期倒序，已结束合同不进搜索结果。"],"tips":[]},
+  {"k":"科室体检","kw":["科室体检","体检结果","录结果","结果录入","阳性","科室界面","科室项目"],"route":"科室体检1（/dept-exam-1）：操作人员的可检科室要与体检科室关联，登录后才会出现可检科室列表（admin 需要单独配置）。","steps":["操作人员的可检科室要与体检科室关联，登录后才会出现可检科室列表（admin 需要单独配置）。","切换科室后体检项目要跟随组合项目重新加载，否则会出现「扫不出项目」。","中间列体检结果只有在对应项目有结果模板或已有结果时才出现下拉，避免误录。","阳性待处理是整体一栏的抽屉提示，可暂时关闭，关闭后顶部保留红色滚动提示卡片，点它可重新打开。"],"tips":[]},
+  {"k":"总检与复检","kw":["总检","复检","复查","结论","审核","分级"],"route":"总检工作台1（/chief-1）：总检选人 → 汇总各科室结果 → 判读异常 → 写总检结论 → 提交总审。","steps":["总检选人 → 汇总各科室结果 → 判读异常 → 写总检结论 → 提交总审。","复检：总检界面选复检项目、定复检时间、打印复检通知单；现场登记把体检方式选「复检」，体检号不变，按 round_no 记轮次。","复查明细复用结果表并保存原值快照，两个科室体检页可选复查轮次，对照原结果/变化列。","检验类复检分 L1 原标本复测、L2 重新采样、L3 同标本加项，不另建申请单。"],"tips":[]},
+  {"k":"报告与打印","kw":["报告","打印","导检单","结算单","条码","模板","发放"],"route":"报告管理（/report）/ 发放报告1（/report-dispatch-1）：报告队列按体检号检索，人员状态与报告打印状态分维度，不要把「待打印」混进人员状态。","steps":["报告队列按体检号检索，人员状态与报告打印状态分维度，不要把「待打印」混进人员状态。","导检单、结算单、条码单的版式存 sys_slip_template，打印时读表 + 内置默认兜底，改版式要清缓存。","医院名称读系统参数，封面与页眉统一取该参数，不要在模板里写死。","结算单要带体检号条形码，与导检单一起打印，不单独预览。","打印机型不同要先测：400 人早晨集中到检时瓶颈在打印机，不在服务端。"],"tips":[]},
+  {"k":"系统参数","kw":["参数","设置","医院名称","打印模式","开关"],"route":"系统管理（/system）：医院名称、打印模式、关闭标签页提示等都放系统参数，改完刷新。","steps":["医院名称、打印模式、关闭标签页提示等都放系统参数，改完刷新。","婚姻状况、国籍等下拉固定选项参数化，不要在页面写死。","结算/收费模式（settle.charge.mode）属于参数，改动影响前台按钮文案。"],"tips":[]},
+  {"k":"主数据·体检科室","kw":["体检科室","科室编码","加科室","新增科室","新建科室","添加科室","科室维护","科室怎么加","KS","审核医生","科室位置"],"route":"主数据管理 →「主数据·体检科室」（/md/dept）","steps":["入口：主数据管理 →「主数据·体检科室」（/md/dept）。页头「新增」打开右侧抽屉「新增体检科室」（抽屉，不是弹窗）。","科室编码自动生成 KS + 6 位流水，可点「重取」换号，也可手工改写；编码全局唯一，编辑时只读。","填科室名称（必填，≤50 字）、排序号（必填，默认取当前最大值 +10，列表按升序显示）、启停用、指纹识别、人脸识别。","审核医生是远程下拉：输入姓名或工号检索后选中，存的是医生 ID；执行科室编码/名称手工填，导检单按执行科室分流。","科室位置提示会印在导检单上（如「二楼东侧 201 室」），限 200 字，整行输入。","保存后回到列表，新编码高亮 3 秒；列头可按科室名称、科室编码、启停用筛选，不另设检索栏。","停用/启用、删除都在行尾「更多」里；被体检项目或组合项目引用的科室禁止删除，只能停用。"],"tips":["「指纹识别」「人脸识别」是科室级开关，关掉后该科室不做对应校验。","排序号决定导检单上与科室下拉里的先后顺序，按实际动线排。"]},
+  {"k":"主数据·体检项目","kw":["体检项目","项目编码","新增项目","加项目","项目怎么加","添加项目","项目维护","TJ","结果模板","简码","参考范围","可选项维护"],"route":"主数据管理 →「主数据·体检项目」（/md/item）","steps":["入口：主数据管理 →「主数据·体检项目」（/md/item），点「新增」开右侧抽屉，表单分 A 基本信息 / B 结果与参考 / C 收费与执行 三组。","A 组：项目编码（TJ + 6 位流水，可「重取」或改写）、项目名称（必填）、英文名称、简码（必填，名称失焦自动取首字）、拼音码、所属科室（必填，可搜索）、项目类别（必填）、项目属性。","B 组先定结果类型：选「数值」才出现 单位 / 参考下限 / 参考上限 / 参考范围；选「文本」「选项」出现默认结果；项目类别是化验时才出现标本类型。","参考下限不能大于参考上限，保存前会拦；临床意义整行填写。","C 组：单价（必填，免费也填 0）、执行科室、性别限制（必填，0 不限 / 男 / 女）、排序号、启停用、备注。","结果类型选「选项」时，抽屉下方多出「可选项维护」小表格：点「添加选项」逐条填选项值与说明，「是否默认」只能有一个。","加结果模板：行「更多 → 结果模板」（或展开行首箭头）→「新增模板」，填名称（名称就是结果文本，如「未见明显异常」）、异常等级（正常/A/B/C/D）、拼音码、结果类型、科室、排序号、启用。","项目被组合引用后不能删除，只能停用；停用后新登记选不到，历史单据照常显示。"],"tips":["结果类型决定科室录结果给什么控件：数值=填数并带参考区间、文本=输入框、阴阳性=按钮、选项=下拉。","删结果模板会提示「删除后科室录结果下拉将不再展示」，先确认没人在用。"]},
+  {"k":"主数据·体检套餐","kw":["体检套餐","套餐编码","新增套餐","套餐价","原价合计","套餐类型","套餐预览","套餐维护","套餐怎么建","套餐怎么加","新建套餐","建套餐","套餐","TC"],"route":"主数据管理 →「主数据·体检套餐」（/md/package）","steps":["入口：主数据管理 →「主数据·体检套餐」（/md/package），点「新增」开抽屉：左边主信息、右边「组合项目明细」。","主信息：套餐编码（TC + 6 位流水）、套餐名称（必填）、体检类别（必填）、套餐类型（必填）、适用性别（必填）、适用婚否、排序号、启停用、套餐说明。","原价合计只读，等于明细单价合计；套餐价与折扣双向联动——填套餐价自动反算折扣，改折扣自动算套餐价（0.9 = 九折）。","套餐价填得比原价合计还高，会弹「套餐价高于原价合计，是否仍要保存？」二次确认。","明细点「添加组合项目」→ 选择器按名称/编码/简码模糊搜索、勾多条 →「加入明细」；同一个组合重复加会被拦。","明细行可改单价（改过会挂「独立定价」标签）、改数量、勾「可选」（现场可勾可不勾，适合做加项）、拖行首 ☰ 调顺序；没有明细不能保存。","行「更多 → 预览」打开右侧抽屉，按「套餐 → 组合项目 → 体检项目」树展示，用来核对主从关系；列表「包含组合数」悬浮可看前 5 条。","套餐被单位合同或现场登记引用后禁止删除，只能停用。"],"tips":["套餐只到组合项目一层：套餐含组合、组合才到体检项目。","把常用加项挂成「可选」，现场登记勾一下就带进本次项目，比手工加项快。"]},
+  {"k":"主数据·操作人员","kw":["操作人员","新增操作人员","添加操作人员","操作员","工号","可检科室","配置可检科室","角色权限","签名图片","OP"],"route":"主数据管理 →「主数据·操作人员」（/md/operator）","steps":["入口：主数据管理 →「主数据·操作人员」，页头「新增操作人员」开右侧抽屉「新增操作人员」。","工号（必填，如 OP0001）、姓名（必填）、手机号（11 位，格式不对会提示「手机号格式不正确（11 位手机号）」）。","密码 6-32 位：新增必填；编辑时留空表示不修改密码。","角色必填；选完角色自动带入默认权限并提示「已按角色带入 N 项默认权限，可继续调整」，权限项可勾选增减。","体检科室=本人所属科室；「可检科室」是多选复选下拉，决定科室体检界面能看到哪些科室，带「全选」「清空」。","签名可填签名文字，也可「上传签名图片」（仅图片、≤200KB），用在报告与导检单签名位。","打开折扣权限后填折扣率 0-100，超出会拦；最后填排序号、状态、备注，点「保存」。","列表行内可直接「停用/启用」「删除」，删除会确认「确认删除操作人员「姓名（工号）」？」。"],"tips":["科室体检1 按登录人的可检科室过滤科室下拉；admin 进去看不到科室，就回这里把它的可检科室勾上。","停用后不能登录，但历史记录里的工号与签名照旧保留。"]},
+  {"k":"主数据·检查单","kw":["检查单","新增检查单","添加检查单","新建检查单","检查单明细","检查单维护","JCD","试管颜色"],"route":"主数据管理 →「主数据·检查单」（/md/check-sheet）","steps":["入口：主数据管理 →「主数据·检查单」，页头「新增检查单」开右侧抽屉。","检查单编号留空自动生成 JCD 编号（编辑时不可改）；检查单名称必填（如「血常规检查单」），没填会提示「请填写检查单名称」。","填类型、试管颜色（红/紫/黄）、试管价格、拼音简码、排序、状态、备注，点「保存」。","展开行首箭头，点「新增明细」→ 组合项目选择器（只列组合项目，不展开体检项目）→ 勾选加入，提示「已加入 N 个组合项目」。","明细行可「修改」（组合编码/名称/拼音简码/排序）或「删除」，修改后提示「明细已修改」。","删整张检查单会确认「确认删除检查单「X」及其全部明细？」，明细一起删。"],"tips":["检查单明细只到组合项目一层，不展开成体检项目。","现有检查单的明细可直接用来核对该科室该采几管血、用什么颜色的管。"]},
+  {"k":"主数据·诊断管理","kw":["诊断管理","判断条件","诊断条件","自动诊断测试","自动生成条件","诊断编码","诊断怎么加","新增诊断","加诊断"],"route":"主数据管理 →「主数据·诊断管理」（/kb/diagnosis）","steps":["入口：主数据管理 →「主数据·诊断管理」（/kb/diagnosis），进来是「诊断管理 · 基础数据清单（共 N 条）」表格。","页头：新增 / 批量删除 / 批量恢复 / 彻底删除 / 刷新。删除是软删，可以「恢复」；「彻底删除」才是物理删。","行操作有「判断条件」「详情」「编辑」「删除」「恢复」。点「判断条件」在行下展开条件面板。","条件面板点「新增条件」，逐行填：项目字段（如 血红蛋白）、显示名称（如 血红蛋白(g/L)）、运算符、阈值（运算符选 ABNORMAL 时阈值可留空，按参考区间判）、逻辑（且/或）、启用。","配好点「保存条件」，提示「已保存 N 条判断条件」；诊断编码为空会提示「诊断编码为空，无法保存条件」。","不想一条条配就点「自动生成」，返回「已生成 N 条条件，覆盖诊断 M 个；写入 K 条」。","验证规则点「自动诊断测试」：加几条 项目字段 + 结果值 →「开始匹配」，命中显示「自动跳出诊断 N 项：…」，没命中提示「未匹配到诊断，请检查条件阈值与输入值」。"],"tips":["这套判断条件就是总检自动跳诊断、规则版 AI 预总检的依据，改完立刻影响总检结果。","阈值填数字是写死区间；ABNORMAL 交给参考区间判，适合检验类项目。"]},
+  {"k":"现场登记示范（李四）","kw":["登记李四","李四","李四怎么登记","给李四登记","帮李四登记","示范登记","登记示范","商务B","330424197710208035","18934556677","登记一个人","怎么登记一个人","登记某人"],"route":"登记管理 →「个人登记」（/personal-register），也可切到「现场登记」（/onsite-register），拿李四这组真实数据从头走一遍","steps":["入口：登记管理 →「现场登记」（/onsite-register），拿李四这组真实数据从头走一遍。新人先点顶部「＋ 新增登记」把上一单清空。","证件行类型保持「身份证」，证件号码框录入 330424197710208035 后按回车，会提示「身份证号校验通过：男 · 出生 1977-10-20 · 49 岁」，出生日期、性别、年龄自动填好。","姓名框填「李四」。系统按证件号查档案时只补空字段、不覆盖已填内容，有老档案会带出手机号并挂「档案」标记。","手机号填 18934556677（11 位、1 开头第二位 3-9 才通过）；其它字段想省事就都留空，走默认值。","要现场拍照就点「开启摄像头 → 拍照 → 保存照片」；没装读卡器不做读卡也能继续，照片可后补。","点底部「下一步：选套餐」进第 2 步。体检方式（体检/复检/代检）、登记日期、体检年度这些按需改，不改走默认。","第 2 步「选择套餐」搜索框输入「优选套餐B」，候选表出现「优选套餐B(男) 000322 · 男 · ¥1,615」，行末点「带入」，套餐的组合项目就写进下方项目表。","「商务B」这个名称在套餐库里没有同名的（只有优选/精英/贵宾/高端/基础/经典的 A·B 系列），B 类男套餐用「优选套餐B(男) 000322 ¥1,615」，或换「精英套餐B(男) 000328 ¥2,977」。","带入后可再增删项目：查重按体检项目编号，重复会弹「组合项目明细重复（按体检项目编号）」并阻止加入；男性选到仅女性项目会被拦并提示性别不符。","点「下一步：收费」→ 勾「导检单（A4）」→ 点「收费并打印导检单」（参数是结算+收费时）或「结算」（结算收费分开时，之后到收费台付款）。","成功后页面显示「本次已保存：体检号 TJ…」且不清空，可「补打导检单」，确认无误再点「下一位登记」接待下一位。"],"tips":["必填只有 4 项：姓名、证件号码、性别、手机号；性别由身份证回车自动带出，实际手填 3 项。","330424197710208035 是浙江绍兴上虞、男、1977-10-20，校验位正确，可以直接拿去演示。","没走第 2 步就点收费，会提示「还没有选择套餐或项目，先在第二步带入套餐」。"]},
+  {"k":"主数据通用操作","kw":["主数据","主数据管理","列头筛选","批量启用","批量停用","三级删除保护","重取","编码前缀","复制新增"],"route":"主数据管理分组的 7 个入口（/md/dept、/md/item、/md/combo、/md/package、/md/operator、/md/check-sheet、/kb/diagnosis）","steps":["主数据管理分组一共 7 个入口：体检科室、体检项目、组合项目、体检套餐、操作人员、检查单、诊断管理。","前四个（科室 / 项目 / 组合 / 套餐）界面完全同构：页头「新增」「批量启用」「批量停用」「刷新」，右上标签显示「编码前缀 KS/TJ/ZH/TC」和「共 N 条」。","没有独立检索栏：单击列头筛选、点列头排序图标切升降序；勾选行后显示「已选 N 条」，批量启停只作用于勾选行。","行首箭头展开明细（项目=结果模板、组合=体检项目/收费项目、套餐=套餐明细）；行操作是「编辑」+「更多」，更多里有复制新增、预览（套餐）、启停用、删除。","新增/编辑都在右侧抽屉，主从同屏（左主信息 + 右明细），一次事务提交，保存失败整体回滚。","编码规则：前缀 + 6 位流水，自动生成、可手工改写、可点「重取」；编辑时只读；名称同院区唯一。","删除有三道保护：先查引用 → 被引用就弹「引用关系检查（三级删除保护）」并提示「已被 N 处引用，禁止删除，请改为停用」→ 无引用还要输入名称二次确认「仍要删除」。","不能删就停用：停用不影响历史单据，只是新登记、新套餐里选不到。"],"tips":["编码前缀：体检科室 KS、体检项目 TJ、组合项目 ZH、体检套餐 TC、检查单 JCD。","明细里出现「独立定价」标签，说明该行单价被手工改过；主表价后来变了会出「同步最新价」提示。","表格右上「导出」只导当前页 CSV，要全量用后端导出或统计报表。"]}
+];
+
+/* ============================================================
+   4. 报告排障决策树
+   ============================================================ */
+const TROUBLE = [
+  {q:'报告列表里查不到这个人',kw:['查不到','没有这个人','列表没有','找不到'],
+   cause:['该人还没走完总检/总审，未生成报告','报告按体检号检索，输入的是姓名或证件号','单位人员报告按合同归属过滤，合同选错'],
+   check:['在检管理1 用体检号搜；看总检状态是否为「已提交/已审核」','报告管理里确认 report 表是否有该体检号记录'],
+   fix:['总检未提交 → 先提交总审再出报告','体检号错 → 用身份证在登记管理反查体检号','合同不匹配 → 单位人员按合同过滤，重选合同']},
+  {q:'报告生成了但内容是空白/缺项',kw:['空白','缺项','没有结果','内容空'],
+   cause:['科室结果未回写（项目没有结果模板或未录）','报告模板字段绑定错，取的是空字段','总检结论未写，报告正文留空'],
+   check:['打开该人体检明细，看各科室项目是否有结果值','对比同类人报告，确认是模板问题还是数据问题'],
+   fix:['补录结果后重新生成报告','模板字段绑定修正，存 sys_slip_template 后清缓存','总检结论必填校验打开']},
+  {q:'打印不出来 / 打印机没反应',kw:['打印','打不出','没反应','卡纸','队列'],
+   cause:['打印服务未启动或端口占用','模板渲染异常（字体/图片缺失）','打印机脱机、缺纸、驱动问题'],
+   check:['先看后端日志是否有渲染异常栈','用系统「打印测试页」验证打印机本身','换单人单份打印，排除批量任务卡住'],
+   fix:['重启打印服务，检查 8079 端口','字体缺失 → 安装字体或改模板字体','打印机恢复联机；批量改分批打印']},
+  {q:'导检单条码扫不出来',kw:['条码','扫码','扫不出','二维码'],
+   cause:['条码内容含非法字符或长度超限','打印分辨率太低/热敏纸质量差','扫码枪模式不匹配（键盘/串口）'],
+   check:['用手机扫同一张纸，判断是条码本身还是扫码枪','换一台扫码枪测试'],
+   fix:['条码只放体检号，去掉中文与符号','打印浓度调高，换 300dpi 模板','扫码枪设为键盘模式并加回车后缀']},
+  {q:'报告封面医院名称不对',kw:['医院名称','封面','抬头','logo'],
+   cause:['系统参数里的医院名称未改','模板里写死了医院名'],
+   check:['系统设置 → 参数，看「医院名称」值','看模板是否使用参数变量'],
+   fix:['改参数后刷新/清缓存','模板统一改成取参数']},
+  {q:'报告打印特别慢',kw:['慢','卡','很久','性能'],
+   cause:['单份报告逐项查库（N+1）','图片未压缩，单份报告几十 MB','多人同时打印挤在一条队列'],
+   check:['看单份生成耗时（日志打点）','看报告文件大小'],
+   fix:['合批取数 + 图片压缩到 150dpi','生成与打印分离，先落 PDF 再送打印机','按打印机分组排队']},
+  {q:'结算单金额和收费对不上',kw:['金额','对不上','结算单','收费'],
+   cause:['协议单价手改后未重算合计','组合明细有重复项目被计了两次','折扣（如 0.85）未参与单价计算'],
+   check:['对比结算单明细与套餐配置的组合行单价','检查是否有重复组合被加入'],
+   fix:['重算并保存套餐协议单价','去掉重复组合（系统会拦截相同明细）','折扣在合同上维护，按合同折扣重算']},
+  {q:'报告发放状态不对',kw:['发放','状态','已打印','未打印'],
+   cause:['人员状态与打印状态混用','重复打印没有记录','批量打印中途失败'],
+   check:['看发放记录表是否有该次打印流水','看打印任务是否报错中断'],
+   fix:['人员状态与报告状态分维度维护','每次打印写发放流水，失败回滚状态']}
+];
+
+/* ============================================================
+   状态与工具
+   ============================================================ */
+const $ = s => document.querySelector(s);
+const esc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = n => '¥' + Number(n).toLocaleString('zh-CN');
+
+/* ---------- 后端接口层（方案 B：业务走后端 /admin/assistant/*，失败回落本地规则） ---------- */
+const API_BASE = location.protocol === 'file:' ? 'http://127.0.0.1:8079' : '';
+let apiState = 'idle';   // idle | ok | fail，用于底部显示数据源
+
+function apiUrl(path){ return API_BASE + path; }
+
+async function apiFetch(path, opt, timeoutMs){
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs || 2500);
+  try{
+    const res = await fetch(apiUrl(path), Object.assign({signal:ctrl.signal}, opt||{}));
+    const json = await res.json();
+    if (json.code !== '0') throw new Error(json.message || ('HTTP ' + res.status));
+    apiState = 'ok';
+    return json.data;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+function apiGet(path){ return apiFetch(path, {method:'GET'}); }
+function apiPost(path, body){
+  return apiFetch(path, {
+    method:'POST',
+    headers:{'Content-Type':'application/json; charset=utf-8'},
+    body: JSON.stringify(body || {})
+  });
+}
+/** 后端套餐卡 → 前端套餐对象（保持 p / n / c / items 命名一致） */
+function card2pkg(c){
+  const lv = String(c.level == null ? '' : c.level);
+  const lvText = lv === '1' ? '常规套餐' : lv === '2' ? '专项定制' : lv === '3' ? '贵宾套餐' : lv === '4' ? '资格类' : (c.cat || '套餐');
+  const norm = s => String(s || '').replace(/[\/·、\s]/g, '');
+  return {
+    c: c.c, n: c.n, p: Number(c.price) || 0,
+    cat: c.cat || '套餐',
+    // 与 cat 同义时置空，避免「专项/定制 · 专项定制」这类重复
+    level: (norm(lvText) === norm(c.cat)) ? '' : lvText,
+    sex: Number(c.sex) || 0,
+    items: c.itemNames || [],
+    hit: c.hit || [],
+    reasons: c.reasons || [],
+    total: c.items || 0
+  };
+}
+
+const state = {
+  tab:'quiz', open:false,
+  quiz:{step:0, sex:null, age:'', purpose:null, budget:null, gyn:null, risks:[], symptoms:[]},
+  done:false
+};
+
+/* ---------- 推荐核心 ---------- */
+function sexOk(p, q){
+  if (p.sex === 0) return true;
+  if (q.sex === 'm') return p.sex === 1;
+  if (q.sex === 'f') return p.sex === 2;
+  return true;
+}
+function gynOk(p, q){
+  if (q.sex !== 'f') return true;
+  const hasGyn = p.items.some(i => /妇科|TCT|HPV|白带/.test(i));
+  if (q.gyn === 'no') return !hasGyn;      // 明确不查妇科
+  return true;
+}
+function needSet(q){
+  const s = new Set();
+  (q.risks||[]).forEach(r => (RISK_MAP[r]?.need||[]).forEach(x=>s.add(x)));
+  (q.symptoms||[]).forEach(r => (SYMP_MAP[r]?.need||[]).forEach(x=>s.add(x)));
+  return s;
+}
+function hitCount(p, need){
+  let n = 0; const hit = [];
+  need.forEach(kw => {
+    if (p.items.some(i => i.includes(kw))) { n++; hit.push(kw); }
+  });
+  return {n, hit};
+}
+const BUDGETS = {
+  b1:{max:600,mid:420,label:'600 元以内'},
+  b2:{max:1600,mid:1100,label:'600–1600 元'},
+  b3:{max:3500,mid:2800,label:'1600–3500 元'},
+  b4:{max:7000,mid:5200,label:'3500–7000 元'},
+  b5:{max:99999,mid:9000,label:'7000 元以上，重深度筛查'}
+};
+function recommend(q){
+  const need = needSet(q);
+  const b = BUDGETS[q.budget] || BUDGETS.b2;
+  const pool = PKG.filter(p => sexOk(p,q) && gynOk(p,q));
+
+  const scored = pool.map(p => {
+    let s = 0;
+    // 目的匹配
+    if (q.purpose === 'entry' && p.cat === '入职体检') s += 55;
+    if (q.purpose === 'gov' && /公务员/.test(p.n)) s += 55;
+    if (q.purpose === 'normal' && p.cat === '健康体检') s += 22;
+    if (q.purpose === 'marry' && /婚育/.test(p.n)) s += 60;
+    if (q.purpose === 'deep' && /精英|贵宾/.test(p.level)) s += 26;
+    if (q.purpose === 'top') s += 0;
+    // 预算
+    if (p.p <= b.max) s += 26 - Math.abs(p.p - b.mid) / Math.max(1,b.max) * 26;
+    else s -= 70 * (1 - Math.min(1, (b.max * 1.6) / p.p));
+    // 年龄
+    const age = +q.age || 35;
+    if (age >= 45 && /肺低剂量CT|颈部血管|心脏彩色|胃肠镜/.test(p.items.join(','))) s += 8;
+    if (age >= 55 && /头颅MR|冠状动脉|胃肠镜/.test(p.items.join(','))) s += 6;
+    if (age <= 30 && /胃肠镜|冠状动脉|头颅MR/.test(p.items.join(','))) s -= 10;
+    // 需求命中
+    const h = hitCount(p, need);
+    s += Math.min(34, h.n * 9);
+    // 回避：不合适的高价
+    if (q.purpose === 'top' && /胃肠镜/.test(p.items.join(','))) s += 30;
+    return {p, s, hit:h.hit};
+  }).sort((a,b2) => b2.s - a.s);
+
+  const top = scored.slice(0,3).map(x => x.p);
+  const best = scored[0];
+  const needList = [...need];
+
+  // 缺口：命中了风险但套餐里没有
+  const gaps = [];
+  (q.risks||[]).forEach(r => {
+    const def = RISK_MAP[r]; if(!def) return;
+    const covered = def.need.some(kw => top[0].items.some(i => i.includes(kw)));
+    if (!covered) gaps.push(def.tip);
+  });
+  (q.symptoms||[]).forEach(r => {
+    const def = SYMP_MAP[r]; if(!def||!def.need.length) return;
+    const covered = def.need.some(kw => top[0].items.some(i => i.includes(kw)));
+    if (!covered) gaps.push(def.label + '：建议加做 ' + def.need.slice(0,2).join('、'));
+  });
+
+  return {
+    best: top[0], alts: top.slice(1), hits: best.hit,
+    gaps: [...new Set(gaps)].slice(0,3),
+    reasons: buildReasons(q, top[0], needList)
+  };
+}
+function buildReasons(q, p, need){
+  const r = [];
+  const seg = [];
+  if (q.sex === 'm') seg.push('男性'); else if (q.sex === 'f') seg.push('女性');
+  if (q.age) seg.push(q.age + ' 岁');
+  if (q.purpose === 'entry') r.push('入职/招工场景，套餐覆盖肝功、胸片、心电图等必检项');
+  if (q.purpose === 'gov') r.push('公务员体检口径，含 HIV、梅毒等规定项目');
+  if (q.purpose === 'marry') r.push('婚育前检查，含生殖激素、TORCH、传染病筛查');
+  if (q.purpose === 'deep') r.push('深度筛查，覆盖肿瘤标志物与心脑血管影像');
+  if (q.purpose === 'top') r.push('高端套餐，含无痛胃肠镜与冠脉/头颅影像');
+  if (q.purpose === 'normal') r.push('年度常规体检，性价比优先');
+  if (need.length) r.push('按你的情况匹配：' + need.slice(0,4).join('、') + (need.length > 4 ? ' 等' : ''));
+  r.push('价格 ' + money(p.p) + '，' + p.items.length + ' 个组合，符合 ' + (BUDGETS[q.budget]?.label || '预算'));
+  return r;
+}
+
+/* ============================================================
+   渲染：对话
+   ============================================================ */
+const chat = $('#chat');
+function push(html, me){
+  const d = document.createElement('div');
+  d.className = 'msg' + (me ? ' me' : '');
+  d.innerHTML = (me ? '' : '<div class="a">检</div>') + '<div class="b">' + html + '</div>';
+  chat.appendChild(d);
+  chat.scrollTop = chat.scrollHeight;
+  return d;
+}
+function bubble(html){ return '<div class="bubble">' + html + '</div>'; }
+
+/* ---------- 套餐推荐：多轮问卷 ---------- */
+const STEPS = ['sex','purpose','age','budget','gyn','risks','symptoms'];
+function quizReset(skipAsk){
+  state.quiz = {step:0, sex:null, age:'', purpose:null, budget:null, gyn:null, risks:[], symptoms:[]};
+  state.done = false;
+  chat.innerHTML = '';
+  push(bubble('你好，我是体检助手。先帮你<b>选套餐</b>：回答 5 个问题（约 40 秒），我会按套餐库里的真实项目给你 3 个候选，并说明为什么。<br><span class="hl">数据来自本院套餐库（400 个在用套餐）</span>。'));
+  if (!skipAsk) askStep();
+}
+function askStep(){
+  const q = state.quiz;
+  const st = STEPS[q.step];
+  if (st === 'sex'){
+    push(bubble('<b>① 体检人性别</b><div class="opts">' +
+      ['m:男','f:女'].map(x=>{const [v,t]=x.split(':');return `<button class="opt" data-q="sex" data-v="${v}">${t}</button>`}).join('') + '</div>'));
+  }
+  if (st === 'purpose'){
+    const opts = [['entry','入职 / 招工'],['gov','公务员'],['normal','年度常规'],['marry','婚育前'],['deep','深度筛查 40+'],['top','高端（含胃肠镜）']];
+    push(bubble('<b>② 这次体检主要为了什么？</b><div class="opts">' +
+      opts.map(([v,t])=>`<button class="opt" data-q="purpose" data-v="${v}">${t}</button>`).join('') + '</div>'));
+  }
+  if (st === 'age'){
+    push(bubble('<b>③ 年龄</b>（决定是否加入影像与肿瘤筛查）<div class="iform"><input id="ageIn" type="number" placeholder="如 42" min="10" max="90"><button id="ageOk">下一步</button></div>'));
+    $('#ageOk').onclick = () => {
+      const v = $('#ageIn').value.trim();
+      if (!v || +v < 10 || +v > 90){ $('#ageIn').style.borderColor = '#dc2626'; return; }
+      state.quiz.age = v; push(bubble('年龄：<b>' + esc(v) + ' 岁</b>', true));
+      next();
+    };
+  }
+  if (st === 'budget'){
+    push(bubble('<b>④ 预算范围</b><div class="opts">' +
+      Object.entries(BUDGETS).map(([k,b])=>`<button class="opt" data-q="budget" data-v="${k}">${b.label}</button>`).join('') + '</div>'));
+  }
+  if (st === 'gyn'){
+    if (state.quiz.sex !== 'f'){ state.quiz.gyn = 'na'; q.step++; return askStep(); }
+    push(bubble('<b>⑤ 是否做妇科检查</b>（未婚/无性生活史通常不做妇科与宫颈刮片）<div class="opts">' +
+      `<button class="opt" data-q="gyn" data-v="yes">做妇科（含 TCT/HPV 时更全面）</button>
+       <button class="opt" data-q="gyn" data-v="no">暂不做妇科</button></div>`));
+  }
+  if (st === 'risks'){
+    push(bubble('<b>⑥ 有没有这些情况？</b>（可多选，直接影响加项）<div class="opts">' +
+      Object.entries(RISK_MAP).map(([k,v])=>`<button class="opt plain" data-multi="risks" data-v="${k}">${v.label}</button>`).join('') +
+      '</div><div class="opts"><button class="opt" data-next="risks">下一步 ›</button></div>'));
+  }
+  if (st === 'symptoms'){
+    push(bubble('<b>⑦ 最近有没有不适？</b>（可多选，也可选「没有明显不适」）<div class="opts">' +
+      Object.entries(SYMP_MAP).map(([k,v])=>`<button class="opt plain" data-multi="symptoms" data-v="${k}">${v.label}</button>`).join('') +
+      '</div><div class="opts"><button class="opt" data-next="symptoms">生成推荐 ›</button></div>'));
+  }
+}
+function next(){ state.quiz.step++; if (state.quiz.step >= STEPS.length) finishQuiz(); else askStep(); }
+
+async function finishQuiz(){
+  const q = state.quiz;
+  push(bubble('<span class="hl">正在按套餐库匹配…</span>'));
+  let remote = null;
+  try{
+    const budget = BUDGETS[q.budget] ? BUDGETS[q.budget].max : null;
+    const data = await apiPost('/admin/assistant/package/recommend', {
+      sex: q.sex === 'm' ? '1' : q.sex === 'f' ? '2' : '',
+      age: q.age ? Number(q.age) : null,
+      budget: budget,
+      purpose: q.purpose || 'normal',
+      gynOk: q.gyn === 'no' ? 'no' : 'yes',
+      risks: (q.risks || []).map(k => (RISK_MAP[k] && RISK_MAP[k].label) || k),
+      symptoms: (q.symptoms || []).map(k => (SYMP_MAP[k] && SYMP_MAP[k].label) || k)
+    });
+    if (data && data.best){
+      const best = card2pkg(data.best);
+      remote = {
+        best, alts: (data.alts || []).map(card2pkg),
+        hits: best.hit, gaps: [],
+        reasons: (best.reasons && best.reasons.length) ? best.reasons : ['按已启用的 ' + (data.poolSize || 0) + ' 个匹配套餐打分'],
+        remote: true, text: data.text || ''
+      };
+    }
+  }catch(e){ remote = null; }
+  renderResult(remote || recommend(q), q);
+}
+function pcardHTML(p, best){
+  return `<div class="pcard ${best?'best':''}">
+    <div class="h">
+      <b>${esc(p.n)}</b>
+      ${best?'<span class="tagx">最匹配</span>':''}
+      <span class="price">${money(p.p)}</span>
+    </div>
+    <div class="meta">
+      <span>${esc(p.cat)}</span><span>·</span><span>${p.level}</span><span>·</span>
+      <span>编码 ${p.c}</span><span>·</span><span>${p.items.length} 个组合</span>
+    </div>
+  </div>`;
+}
+function renderResult(r, q){
+  const p = r.best;
+  const remote = !!r.remote;
+  const need = remote ? (p.hit || []) : [...needSet(q)];
+  const hitOf = pk => remote ? (pk.hit || []) : need.filter(kw => pk.items.some(i=>i.includes(kw)));
+  const itemCount = pk => remote ? (pk.total || pk.items.length) : pk.items.length;
+  const hitTags = hitOf(p).slice(0,6)
+    .map(k=>`<span class="tagx">✓ ${esc(k)}</span>`).join('');
+  const metaLine = [p.cat, p.level !== p.cat ? p.level : null, itemCount(p) + ' 个组合', '编码 ' + p.c].filter(Boolean).join(' · ');
+  const altTags = r.alts.map(a =>
+    `<div class="pcard"><div class="h"><b>${esc(a.n)}</b><span class="price">${money(a.p)}</span></div>
+     <div class="meta"><span>${esc(a.cat)}</span><span>·</span><span>${itemCount(a)} 个组合</span><span>·</span><span>编码 ${a.c}</span></div>
+     <div class="why">${hitOf(a).slice(0,3).map(k=>`<span class="tagx">✓ ${esc(k)}</span>`).join('') || '<span class="tagx gray">基础覆盖</span>'}</div></div>`
+  ).join('');
+
+  push(bubble(
+    `<div class="pcard best">
+       <div class="h"><b>${esc(p.n)}</b><span class="tagx">最匹配</span><span class="price">${money(p.p)}</span></div>
+       <div class="meta"><span>${esc(metaLine)}</span></div>
+       <div class="why">${hitTags || '<span class="tagx gray">常规覆盖</span>'}</div>
+     </div>
+     <ul>${r.reasons.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`));
+
+  if (r.gaps.length){
+    push(bubble(`<b>建议加做（套餐未覆盖）</b><ul>${r.gaps.map(g=>`<li>${esc(g)}</li>`).join('')}</ul>
+      <div class="note">加项在现场登记「浏览全部项目 (F2)」里勾选，会与套餐一起计入合计金额；与已有组合明细重复时系统会拦截。</div>`));
+  }
+  if (q.sex === 'f' && q.gyn !== 'no'){
+    push(bubble('<div class="note warn">女性提示：做妇科/TCT/HPV 请避开经期；未婚或无性生活史请告知医生，改为经腹超声。</div>'));
+  }
+  push(bubble('<div class="note danger">孕妇、备孕、哺乳期请提前告知——放射类（胸片、CT、骨密度）与碳 14 呼气试验需更换或延期。</div>'));
+
+  if (r.alts.length){
+    push(bubble(`<b>另外两个可选</b>${altTags}`));
+  }
+  push(bubble(`<b>下一步</b>：确认套餐后，在现场登记里选该套餐 → 加项 → 收费。<div class="opts">
+      <button class="opt" data-act="again">重新问卷</button>
+      <button class="opt plain" data-act="guide">看登记操作步骤</button>
+    </div>
+    <div class="note">${remote ? '数据源：后端真实套餐库（pe_package 已启用套餐）' : '数据源：本地内置样例（后端未连接，仅演示）'}</div>`));
+}
+
+/* ---------- 操作指南 ---------- */
+function guideHome(demo){
+  chat.innerHTML = '';
+  push(bubble('我可以按模块给<b>操作步骤</b>（都是本系统的真实路径）。选一个模块，或直接说问题。'));
+  push(`<div class="bubble"><div class="opts">${GUIDE.map(g=>`<button class="opt" data-guide="${esc(g.k)}">${esc(g.k)}</button>`).join('')}</div></div>`);
+  if (demo) guideSearch('组合项目维护', true);
+}
+/* 这一轮「照着做」要代填的人：后端从问句里抽出来（证号+姓名+手机+套餐） */
+let fillData = null;
+function guideShow(g, fill){
+  const route = String(g.route || '').replace(/^入口[：:]\s*/, '');
+  // 有些条目 route 就是第一步的复述，这种情况不再单独显示「路径」行，避免同一句话出现两遍
+  const s0 = String((g.steps && g.steps[0]) || '').replace(/^入口[：:]\s*/, '');
+  const dup = !route || s0.startsWith(route.replace(/[。；;]$/, '').slice(0, 16));
+  const person = fill || (/示范（李四）/.test(String(g.k || '')) ? { name:'李四', idCardNo:'330424197710208035', phone:'18934556677', pkgKeyword:'优选套餐B', pkgCode:'000322' } : null);
+  if (person) fillData = person;
+  // 从「路径」或第一步里抠出界面路由（/md/dept、/unit-register 这种），有就给一个「打开这个界面」
+  const pathSrc = route + ' ' + s0;
+  const pm = pathSrc.match(/\/(?!\/)[A-Za-z][A-Za-z0-9\-\/]{1,40}/);
+  const pagePath = pm ? pm[0].replace(/[\/,。；;、）)]+$/, '') : '';
+  const openBtn = pagePath ? `<button class="opt open" data-open="${esc(pagePath)}">▶ 打开这个界面</button>` : '';
+  const runBtns = person
+    ? `<button class="opt run" data-run="fill">▶ 打开个人登记并按这条填好</button><button class="opt plain" data-run="fill-onsite">现场登记</button>`
+    : '';
+  push(bubble(`<b>${esc(g.k)}</b>${(!dup && route)?`<div class="kvline"><em>路径</em>${esc(route)}</div>`:''}<ol class="steps">${g.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>
+    ${(g.tips&&g.tips.length)?`<div class="note">${g.tips.map(esc).join('<br>')}</div>`:''}
+    <div class="opts">${runBtns || openBtn}${runBtns && openBtn ? openBtn : ''}<button class="opt plain" data-act="guidehome">其他模块</button></div>`));
+}
+/* 只跳界面、不代填：把路由交给系统主框架 */
+function openPage(path){
+  const inFrame = !!(window.parent && window.parent !== window);
+  if (!inFrame) {
+    push(bubble('点按钮直接打开界面要在体检系统里用：右下角<b>智能客服</b>悬浮球打开助手，再点这个按钮。'));
+    return;
+  }
+  try { window.parent.postMessage({ type:'hms-assistant-open', path }, '*'); } catch(e){}
+  push(bubble(`已经打开 <b>${esc(path)}</b>，照着上面的步骤点就行。`));
+}
+/* 「照着做」：把这条人的数据交给系统主框架，由它跳到登记界面并代填 */
+function runDemo(payload, act, doneTip){
+  const inFrame = !!(window.parent && window.parent !== window);
+  if (!inFrame) {
+    push(bubble('「照着做」要在体检系统里用：点右下角<b>智能客服</b>悬浮球打开助手，再点这个按钮，就会直接跳到界面并代填。'));
+    return;
+  }
+  try { window.parent.postMessage({ type:'hms-assistant-run', act, payload }, '*'); } catch(e){}
+  push(bubble(doneTip));
+}
+async function guideSearch(text, silent){
+  if (!silent) push(bubble(esc(text), true));
+  let ranked = null, fill = null;
+  try{
+    const d = await apiGet('/admin/assistant/guide?q=' + encodeURIComponent(text));
+    if (d && d.all && d.all.length){
+      ranked = d.all.map(g => ({k:g.title, route:g.route, steps:g.steps||[], tips:g.tips||[], kw:g.kw||[]}));
+      fill = d.fill && d.fill.idCardNo && d.fill.name ? d.fill : null;
+    }
+  }catch(e){ ranked = null; }
+  if (!ranked){
+    ranked = GUIDE.filter(g => g.k.includes(text) || g.steps.join(' ').includes(text) || (g.kw||[]).some(k=>text.includes(k)||k.includes(text)));
+  }
+  if (!ranked.length){ push(bubble('没有匹配到操作条目，换个说法试试，比如「打印」「收费」「单位套餐」「复检」。')); return; }
+  /* 只完整展开最匹配的一条；其余命中降级为按钮，避免一次刷出几段长步骤 */
+  guideShow(ranked[0], fill);
+  const rest = ranked.slice(1, 4);
+  if (rest.length){
+    push(`<div class="bubble"><div class="note">也相关：</div><div class="opts">${rest.map(g=>`<button class="opt plain" data-guide="${esc(g.k)}">${esc(g.k)}</button>`).join('')}</div></div>`);
+  }
+}
+
+/* ---------- 主检医生助手 ---------- */
+function doctorHome(demo){
+  chat.innerHTML = '';
+  push(bubble('把<b>异常结果</b>发我，我给分级（A–D）和处理建议。可以直接输入数值，例如：<span class="hl">血压 152/96</span>、<span class="hl">空腹血糖 7.2</span>、<span class="hl">甲状腺结节 TI-RADS 3 类 6mm</span>。'));
+  push(`<div class="bubble"><div class="opts">
+    ${RULES.slice(0,8).map(r=>`<button class="opt plain" data-doc="${r.k}">${esc(r.name)}</button>`).join('')}
+  </div>
+  <div class="note">分级参考：A 正常 · B 轻微异常/随访 · C 需复查或专科 · D 建议尽快专科处理。结论需医生结合病史确认。</div></div>`);
+  if (demo) doctorAnalyze('血压 152/96');
+}
+function doctorAnalyzeLocal(text){
+  let matched = null, val = null;
+  for (const r of RULES){
+    if (text.includes(r.name.replace(/[（(].*$/,'')) || (r.kw||[]).some(k=>text.includes(k))){ matched = r; break; }
+  }
+  if (!matched){
+    // 关键词兜底
+    const map = {'血压':'bp','血糖':'glu','转氨酶':'alt','谷丙':'alt','甘油三酯':'tg','胆固醇':'ldl','尿酸':'ua','甲功':'tsh','TSH':'tsh','BMI':'bmi','结节':'thyroid','幽门':'hp','心电图':'ecg','脂肪肝':'fatty'};
+    for (const k in map){ if (text.includes(k)){ matched = RULES.find(r=>r.k===map[k]); break; } }
+  }
+  const num = /(-?\d+(\.\d+)?)/.exec(text);
+  return {r:matched, v: num ? parseFloat(num[1]) : null};
+}
+/** 优先走后端判读（统一口径），失败或识别不出再回落本地规则 */
+async function doctorAnalyze(text){
+  push(bubble(esc(text), true));
+  let d = null;
+  try{ d = await apiPost('/admin/assistant/doctor/interpret', {text: text}); }catch(e){ d = null; }
+  if (d && d.matched === true){
+    const cls = d.grade || 'B';
+    push(bubble(`<b>${esc(d.item)}</b>　<span class="grade ${cls}">${cls}</span>
+      <div class="kvline"><em>本次</em>${esc(d.value)}${d.unit ? ' ' + esc(d.unit) : ''}</div>
+      <div class="kvline"><em>判读</em>${esc(d.say)}</div>
+      ${(d.advice && d.advice.length) ? `<div class="note">${d.advice.map(esc).join('<br>')}</div>` : ''}
+      <div class="note">报告结论建议写法：「${esc(d.item)}${cls === 'A' ? '未见异常' : '异常'}」<br>以上为规则判读，最终以主检医生意见为准。</div>`));
+    return;
+  }
+  if (d && d.matched === false && d.say){
+    push(bubble(esc(d.say)));
+    return;
+  }
+  const local = doctorAnalyzeLocal(text);
+  if (local.r){ doctorShow(local.r.k, text); return; }
+  push(bubble('没识别出具体指标。可以这样发我：「血压 152/96」「空腹血糖 7.2」「甘油三酯 3.1」「甲状腺结节 TI-RADS 3 类 6mm」。'));
+}
+function doctorShow(key, text){
+  const r = RULES.find(x=>x.k===key);
+  if (!r) return;
+  const raw = text || r.hint;
+  const nums = (raw.match(/-?\d+(\.\d+)?/g)||[]).map(Number);
+  let v = nums.length ? nums[0] : null;
+  if (r.k === 'bp' && nums.length >= 2) v = null;
+  let out = null;
+  try { out = r.test(v, raw); } catch(e){ out = null; }
+  if (!out) out = {g:'B', msg:'信息不足以判定，建议补充具体数值。'};
+  const cls = out.g;
+  push(bubble(`<b>${esc(r.name)}</b>　<span class="grade ${cls}">${cls}</span>
+    <div class="kvline"><em>本次</em>${esc(raw)}</div>
+    <div class="kvline"><em>判读</em>${esc(out.msg)}</div>
+    <div class="note">报告结论建议写法：「${esc(r.name)}${cls==='A'?'未见异常':'异常'}，${esc(out.msg.replace(/^建议/,'建议'))}」<br>以上为规则判读，最终以主检医生意见为准。</div>`));
+}
+
+/* ---------- 报告排障 ---------- */
+function reportHome(demo){
+  chat.innerHTML = '';
+  push(bubble('报告相关问题我按「原因 → 检查点 → 处理」给你。这里是高频 8 类，点一个：'));
+  push(`<div class="bubble"><div class="opts">${TROUBLE.map((t,i)=>`<button class="opt plain" data-tro="${i}">${esc(t.q)}</button>`).join('')}</div></div>`);
+  if (demo) reportShow(0);
+}
+function pushTrouble(t){
+  if (!t) return;
+  push(bubble(`<b>${esc(t.q)}</b>
+    <div class="kvline" style="margin-top:6px"><em>可能原因</em></div>
+    <ul style="margin:0;padding-left:16px">${(t.cause||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>
+    <div class="kvline" style="margin-top:7px"><em>先查什么</em></div>
+    <ul style="margin:0;padding-left:16px">${(t.check||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>
+    <div class="kvline" style="margin-top:7px"><em>怎么处理</em></div>
+    <ul style="margin:0;padding-left:16px">${(t.fix||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>
+    <div class="opts"><button class="opt plain" data-act="reporthome">其他问题</button></div>`));
+}
+function reportShow(i){ pushTrouble(TROUBLE[i]); }
+async function reportSearch(text){
+  push(bubble(esc(text), true));
+  let items = null;
+  try{
+    const d = await apiGet('/admin/assistant/report/trouble?q=' + encodeURIComponent(text));
+    if (d && d.all && d.all.length) items = d.all.slice(0,2);
+  }catch(e){ items = null; }
+  if (!items){
+    items = TROUBLE.filter(t => t.q.includes(text) || t.kw.some(k=>text.includes(k)) || t.cause.join('').includes(text)).slice(0,2);
+  }
+  if (!items.length){ push(bubble('没匹配到，试试「打印」「空白」「条码」「金额」「状态」这些词。')); return; }
+  items.forEach(t=>pushTrouble(t));
+}
+
+/* ============================================================
+   切 Tab / 事件
+   ============================================================ */
+const QUICK = {
+  quiz:['帮我选套餐','男 45 岁想查心脑血管','入职体检选哪个','预算 2000 左右'],
+  guide:['现场登记怎么弄','收费和结算的区别','单位套餐怎么配','复检流程'],
+  doctor:['血压 152/96','空腹血糖 7.2','甲状腺结节 TI-RADS 3 类 6mm','ALT 68'],
+  report:['报告查不到人','报告空白','打印不出来','导检单条码扫不出']
+};
+function switchTab(t, quiet){
+  state.tab = t;
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on', b.dataset.tab===t));
+  $('#quick').innerHTML = QUICK[t].map(q=>`<button data-qk="${esc(q)}">${esc(q)}</button>`).join('');
+  $('#inp').placeholder = t==='doctor' ? '输入异常项和数值，如：尿酸 486' : '输入问题，我来查';
+  // quiet=true：由「自然语言自动切 tab」触发，不要先跑一遍演示，避免答非所问
+  if (t === 'quiz') quizReset(quiet);
+  if (t === 'guide') guideHome(!quiet);
+  if (t === 'doctor') doctorHome(!quiet);
+  if (t === 'report') reportHome(!quiet);
+}
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-tab],[data-q],[data-multi],[data-next],[data-guide],[data-doc],[data-tro],[data-act],[data-qk],[data-run],[data-open]');
+  if (!t) return;
+
+  if (t.dataset.open){ openPage(t.dataset.open); return; }
+
+  if (t.dataset.run === 'fill' || t.dataset.run === 'fill-onsite'){
+    const p = fillData;
+    if (!p || !p.idCardNo){
+      push(bubble('这条没有可代填的人员数据，换个说法：把<b>姓名 + 18 位身份证号 + 手机号 + 套餐名</b>一起发我。'));
+      return;
+    }
+    const act = t.dataset.run === 'fill-onsite' ? 'onsite-register' : 'personal-register';
+    const where = act === 'onsite-register' ? '现场登记（三步式）' : '个人登记';
+    const bits = [`姓名 <b>${esc(p.name || '')}</b>`, `证件号码 <b>${esc(p.idCardNo)}</b>`];
+    if (p.phone) bits.push(`手机 <b>${esc(p.phone)}</b>`);
+    if (p.pkgKeyword) bits.push(`套餐按「${esc(p.pkgKeyword)}」检索`);
+    push(bubble(`已打开<b>登记管理 → ${where}</b>：${bits.join('、')}，性别 / 出生日期 / 年龄按证件号自动带出。核对后选套餐或点保存。`));
+    try { window.parent.postMessage({ type:'hms-assistant-run', act, payload:p }, '*'); } catch(e){}
+    return;
+  }
+
+  if (t.dataset.tab){ switchTab(t.dataset.tab); return; }
+  if (t.dataset.qk){ submit(t.dataset.qk); return; }
+
+  if (t.dataset.q){
+    const k = t.dataset.q, v = t.dataset.v;
+    state.quiz[k] = v;
+    t.parentNode.querySelectorAll('.opt').forEach(b=>b.classList.remove('on'));
+    t.classList.add('on');
+    const label = t.innerText.trim();
+    push(bubble(esc(label), true));
+    setTimeout(next, 260);
+    return;
+  }
+  if (t.dataset.multi){
+    const k = t.dataset.multi, v = t.dataset.v;
+    const arr = state.quiz[k];
+    const i = arr.indexOf(v);
+    if (i >= 0){ arr.splice(i,1); t.classList.remove('on'); }
+    else { arr.push(v); t.classList.add('on'); }
+    return;
+  }
+  if (t.dataset.next){
+    const k = t.dataset.next;
+    const arr = state.quiz[k];
+    const names = arr.map(v => (k==='risks'?RISK_MAP:SYMP_MAP)[v]?.label).filter(Boolean);
+    push(bubble(names.length ? '已选：' + esc(names.join('、')) : '无', true));
+    setTimeout(next, 240);
+    return;
+  }
+  if (t.dataset.guide){ const _nm = t.dataset.guide; const _hit = GUIDE.find(x=>x.k===_nm); if (_hit) guideShow(_hit); else guideSearch(_nm); return; }
+  if (t.dataset.doc){
+    const r = RULES.find(x=>x.k===t.dataset.doc);
+    push(bubble(esc(r.name) + '（点击后请输入具体数值，或直接发送带数值的文字）', true));
+    // 用该指标的示例值走一次判读（走后端规则，失败回落本地）
+    doctorAnalyze(r.hint);
+    return;
+  }
+  if (t.dataset.tro){ reportShow(+t.dataset.tro); return; }
+
+  const act = t.dataset.act;
+  if (act === 'again'){ quizReset(); return; }
+  if (act === 'guide'){ guideShow(GUIDE[0]); return; }
+  if (act === 'guidehome'){ guideHome(); return; }
+  if (act === 'reporthome'){ reportHome(); return; }
+});
+
+/* 意图 → tab：后端（Rasa NLU）判出来的意图，决定这句话该在哪一类里答 */
+const INTENT_TAB = {
+  ask_package_recommend:'quiz', ask_package:'quiz', recommend_package:'quiz',
+  ask_guide:'guide',
+  ask_doctor_interpret:'doctor', ask_doctor:'doctor',
+  ask_report_trouble:'report', ask_report:'report',
+  // 问卷槽位句（"男 45 岁，预算 3000"）也归到套餐推荐，由问卷去抽槽
+  inform_gender:'quiz', inform_age:'quiz', inform_budget:'quiz',
+  inform_purpose:'quiz', inform_symptom:'quiz'
+};
+const TAB_NAME = { quiz:'套餐推荐', guide:'操作指南', doctor:'主检助手', report:'报告排障' };
+
+/** 底部引擎状态：让人一眼看到这句话是 Rasa 判的还是本地规则判的 */
+function setEngine(src, intent, switchedTo){
+  const el = $('#eng');
+  if (!el) return;
+  const tail = (intent ? ' · ' + esc(intent) : '') + (switchedTo ? ' · 已切到' + esc(switchedTo) : '');
+  if (src === 'rasa'){
+    el.className = 'eng ok';
+    el.innerHTML = '<i></i><span>意图引擎：Rasa 3.6（本机 5005）' + tail + '</span>';
+  } else if (src === 'rule-over-rasa'){
+    // 操作型问句（怎么加/在哪配）本地规则直接压过 Rasa 的推荐判断
+    el.className = 'eng ok';
+    el.innerHTML = '<i></i><span>意图引擎：本地规则优先（Rasa 在线）' + tail + '</span>';
+  } else if (src === 'local'){
+    el.className = 'eng off';
+    el.innerHTML = '<i></i><span>意图引擎：本地规则（Rasa 未连）' + tail + '</span>';
+  } else {
+    el.className = 'eng';
+    el.innerHTML = '<i></i><span>意图引擎：检测中…</span>';
+  }
+}
+
+/** 打开面板时探一次，确认后端 + Rasa 通不通 */
+async function probeEngine(){
+  try{
+    const c = await apiPost('/admin/assistant/chat', { text:'你好', sessionId:'panel' });
+    setEngine(c && c.intentSource === 'rasa' ? 'rasa' : 'local', c && c.intent);
+  } catch(e){
+    setEngine('local', '');
+  }
+}
+
+async function submit(text){
+  if (!text) return;
+  $('#inp').value = '';
+
+  // ① 先让后端（Rasa NLU）判意图：这一步决定「在哪一类里回答」，用户不用管当前停在哪个 tab
+  let intent = '', src = 'local';
+  try{
+    const c = await apiPost('/admin/assistant/chat', { text, sessionId:'panel' });
+    if (c && c.intent){ intent = c.intent; src = c.intentSource || 'local'; }
+  } catch(e){ src = 'local'; }
+
+  // ② 判到别的 tab 就先切过去（quiet 不跑演示；switchTab 会重画会话区，所以必须排在发气泡之前）
+  const target = INTENT_TAB[intent];
+  const switched = !!target && target !== state.tab;
+  if (switched) switchTab(target, true);
+  // 「已自动切到哪一类」只写在底部引擎行，不额外占一条气泡
+  setEngine(src || 'local', intent, switched ? TAB_NAME[target] : '');
+
+  if (state.tab === 'quiz'){
+    push(bubble(esc(text), true));
+    // 从自然语言里抽性别、年龄、目的
+    const q = state.quiz;
+    if (/男/.test(text)) q.sex = 'm';
+    if (/女/.test(text)) q.sex = 'f';
+    const age = /(\d{2})\s*(岁|周岁)/.exec(text);
+    if (age) q.age = age[1];
+    if (/入职|招工/.test(text)) q.purpose = 'entry';
+    else if (/公务员/.test(text)) q.purpose = 'gov';
+    else if (/婚育|婚前|备孕/.test(text)) q.purpose = 'marry';
+    else if (/心脑血管|血压|血脂|心脏/.test(text)) { q.purpose = 'deep'; q.risks.push('cardio'); }
+    else if (/胃肠镜|深度/.test(text)) q.purpose = 'top';
+    if (/预算|元左右|以内|块/.test(text)) q.budget = q.budget || 'b3';
+    if (q.sex && q.age && q.purpose && q.budget){
+      push(bubble('信息够了，直接出结果 →'));
+      setTimeout(finishQuiz, 300);
+      return;
+    }
+    // 跳到缺的步骤
+    q.step = !q.sex ? 0 : !q.purpose ? 1 : !q.age ? 2 : !q.budget ? 3 : 4;
+    push(bubble('我再确认几个信息：'));
+    askStep();
+    return;
+  }
+  if (state.tab === 'guide'){ guideSearch(text); return; }
+  if (state.tab === 'doctor'){ doctorAnalyze(text); return; }
+  if (state.tab === 'report'){ reportSearch(text); return; }
+}
+
+$('#send').onclick = () => submit($('#inp').value.trim());
+$('#inp').addEventListener('keydown', e => { if (e.key === 'Enter') submit($('#inp').value.trim()); });
+
+/* 面板开关 */
+const bot = $('#bot'), fab = $('#fab');
+function openBot(){ bot.classList.add('on'); fab.classList.add('hide'); state.open = true; }
+function closeBot(){ bot.classList.remove('on'); fab.classList.remove('hide'); state.open = false; }
+fab.onclick = () => { openBot(); probeEngine(); };
+$('#close').onclick = closeBot;
+$('#min').onclick = closeBot;
+
+/* 初始 */
+switchTab('quiz');
+openBot();
+probeEngine();
+
+/* 便于评审：地址栏 #guide / #doctor / #report / #rec 直达 */
+(function(){
+  const h = location.hash.replace('#','');
+  if (h){ document.documentElement.classList.add('no-anim'); }
+  if (h === 'guide') switchTab('guide');
+  if (h === 'doctor') switchTab('doctor');
+  if (h === 'report') switchTab('report');
+  if (h === 'rec'){
+    state.quiz = {step:6, sex:'m', age:'46', purpose:'deep', budget:'b3', gyn:'na', risks:['cardio','smoke'], symptoms:['dizzy']};
+    chat.innerHTML = '';
+    push(bubble('你好，我是体检助手。先帮你<b>选套餐</b>：回答 5 个问题（约 40 秒）…'));
+    push(bubble('男', true)); push(bubble('深度筛查 40+', true)); push(bubble('46 岁', true));
+    push(bubble('1600–3500 元', true)); push(bubble('已选：高血压/心血管、吸烟', true)); push(bubble('已选：头晕头痛', true));
+    setTimeout(finishQuiz, 400);
+  }
+})();
+</script>
+</body>
+</html>

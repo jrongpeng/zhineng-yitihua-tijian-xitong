@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>支付方确认弹窗 · 五版排版</title>
+<style>
+  :root{
+    --accent:#0f766e; --accent-2:#0b6b61; --accent-soft:#eefaf7; --accent-line:#b6e0d9;
+    --ink:#1b2a38; --ink-2:#3d5162; --sub:#7b8794; --line:#e2eaf1; --line-2:#eef2f6;
+    --bg:#eef2f6; --white:#fff; --danger:#dd4a3a; --ok:#12936a; --warn-bg:#fff8e8; --warn-line:#f0d69a;
+    --shadow:0 18px 48px rgba(21,42,60,.16), 0 2px 6px rgba(21,42,60,.06);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei","Hiragino Sans GB",sans-serif;
+    background:#dfe6ec; color:var(--ink); padding:20px; display:flex; flex-direction:column; align-items:center; gap:12px;
+  }
+  /* ---------- 顶部切换条 ---------- */
+  .topbar{width:1560px;display:flex;align-items:center;gap:14px}
+  .topbar h1{font-size:15px;margin:0;font-weight:700;letter-spacing:.2px}
+  .topbar .sub{font-size:11.5px;color:#5c7085}
+  .switch{margin-left:auto;display:flex;gap:6px;background:#fff;padding:4px;border-radius:10px;box-shadow:0 1px 3px rgba(20,40,60,.08)}
+  .switch button{
+    border:0;background:transparent;color:#5c7085;font-size:12px;font-weight:600;padding:6px 12px;border-radius:7px;cursor:pointer;
+    font-family:inherit;transition:.15s;
+  }
+  .switch button:hover{background:#f1f6f9;color:var(--ink)}
+  .switch button.on{background:var(--accent);color:#fff;box-shadow:0 2px 8px rgba(15,118,110,.28)}
+
+  /* ---------- 舞台 ---------- */
+  .stage{
+    position:relative; width:1560px; height:836px; border-radius:14px; overflow:hidden;
+    background:linear-gradient(#f7f9fb,#eef2f6); box-shadow:0 2px 10px rgba(20,40,60,.08);
+  }
+  /* 背景：假的登记表，用于还原遮罩感 */
+  .mock{position:absolute;inset:0;padding:18px 22px;filter:saturate(.9)}
+  .mock .crumb{font-size:11.5px;color:#8b9aa9;margin-bottom:10px}
+  .mock .title{font-size:15px;font-weight:700;margin-bottom:12px}
+  .mock table{width:100%;border-collapse:collapse;font-size:12px;color:#4b5f70}
+  .mock th{text-align:left;font-weight:600;color:#7b8794;font-size:11px;padding:9px 10px;background:#f2f6f9;border-bottom:1px solid #e6edf3}
+  .mock td{padding:9px 10px;border-bottom:1px solid #f0f4f8;background:#fff}
+  .mock .money{text-align:right;font-variant-numeric:tabular-nums}
+  .dim{position:absolute;inset:0;background:rgba(16,32,46,.34);backdrop-filter:blur(1.2px)}
+
+  .ver{position:absolute;inset:0;display:none}
+  .ver.on{display:block}
+
+  /* 通用控件 */
+  .dlg{background:#fff;border-radius:12px;box-shadow:var(--shadow);position:absolute}
+  .dh{display:flex;align-items:flex-start;gap:10px;padding:16px 18px 0}
+  .dh h2{font-size:14.5px;margin:0;letter-spacing:.2px}
+  .dh .x{margin-left:auto;border:0;background:transparent;color:#a2b0bd;font-size:16px;line-height:1;cursor:pointer;padding:2px 4px;border-radius:6px}
+  .dh .x:hover{background:#f3f6f9;color:#6b7c8c}
+  .unitline{display:flex;align-items:center;gap:8px;padding:10px 18px 0;flex-wrap:wrap}
+  .u-chip{display:inline-flex;align-items:center;gap:6px;background:var(--accent-soft);border:1px solid var(--accent-line);color:#0b6b61;
+    font-size:11.5px;font-weight:600;padding:3px 8px;border-radius:7px}
+  .c-chip{display:inline-flex;align-items:center;gap:6px;background:#f5f8fa;border:1px solid var(--line);color:#5c7085;font-size:11px;padding:3px 8px;border-radius:7px}
+  .note{font-size:11.5px;color:#6b7c8c;line-height:1.6}
+  .amount{font-variant-numeric:tabular-nums;font-weight:700}
+  .btn{border:1px solid var(--line);background:#fff;color:var(--ink-2);font-size:12.5px;font-weight:600;border-radius:8px;
+    padding:9px 16px;cursor:pointer;font-family:inherit;transition:.15s}
+  .btn:hover{border-color:#cddae4;background:#fafcfd}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn.primary:hover{background:var(--accent-2)}
+  .btn.ghost{background:transparent;border-color:transparent;color:#8b9aa9}
+  .btn.ghost:hover{color:var(--danger);background:#fdf1ef}
+  .toast{position:absolute;left:50%;bottom:22px;transform:translateX(-50%) translateY(10px);opacity:0;transition:.2s;
+    background:#102a36;color:#fff;font-size:12px;padding:8px 14px;border-radius:999px;pointer-events:none;z-index:9}
+  .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  /* ============ 版一：极简二选一 ============ */
+  #v1 .dlg{width:470px;left:50%;top:50%;transform:translate(-50%,-50%)}
+  #v1 .desc{padding:12px 18px 0;font-size:12.5px;color:#42576a;line-height:1.65}
+  #v1 .choices{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px 18px 0}
+  #v1 .choice{border:1px solid var(--line);border-radius:10px;padding:12px 12px 11px;cursor:pointer;transition:.15s;background:#fff;text-align:left}
+  #v1 .choice:hover{border-color:var(--accent-line);background:#fbfefd}
+  #v1 .choice .t{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700}
+  #v1 .choice .s{font-size:10.5px;color:var(--sub);margin-top:4px;line-height:1.5}
+  #v1 .choice.unit{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 6px 16px rgba(15,118,110,.22)}
+  #v1 .choice.unit .s{color:#d6f0eb}
+  #v1 .choice .dot{width:8px;height:8px;border-radius:50%;background:#cfdbe5}
+  #v1 .choice.unit .dot{background:#9fe3d8}
+  #v1 .foot{display:flex;align-items:center;padding:14px 18px 16px}
+  #v1 .foot .hint{font-size:10.5px;color:#a2b0bd;margin-left:auto}
+
+  /* ============ 版二：摘要 + 单选确认 ============ */
+  #v2 .dlg{width:600px;left:50%;top:50%;transform:translate(-50%,-50%)}
+  #v2 .body{display:grid;grid-template-columns:236px 1fr;gap:0;padding:12px 18px 0}
+  #v2 .sum{background:#f7fafc;border:1px solid var(--line-2);border-radius:10px;padding:10px 12px}
+  #v2 .sum .kv{display:flex;justify-content:space-between;gap:10px;font-size:11.5px;color:#6b7c8c;padding:4px 0}
+  #v2 .sum .kv b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+  #v2 .sum .kv.total{border-top:1px dashed #dbe5ee;margin-top:6px;padding-top:8px}
+  #v2 .sum .kv.total b{font-size:15px;color:#0b6b61}
+  #v2 .opts{padding-left:14px;display:flex;flex-direction:column;gap:8px}
+  #v2 .opt{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;transition:.15s}
+  #v2 .opt:hover{border-color:#cfdae4}
+  #v2 .opt.on{border-color:var(--accent);background:var(--accent-soft);box-shadow:0 0 0 3px rgba(15,118,110,.08)}
+  #v2 .opt .radio{width:15px;height:15px;border-radius:50%;border:1.5px solid #c3d1dc;margin-top:1px;flex:none;position:relative;background:#fff}
+  #v2 .opt.on .radio{border-color:var(--accent)}
+  #v2 .opt.on .radio::after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--accent)}
+  #v2 .opt .tt{font-size:12.5px;font-weight:700}
+  #v2 .opt .ss{font-size:10.5px;color:var(--sub);margin-top:3px;line-height:1.5}
+  #v2 .foot{display:flex;justify-content:flex-end;gap:8px;padding:16px 18px 18px}
+
+  /* ============ 版三：项目清单 + 底部分段 ============ */
+  #v3 .dlg{width:700px;left:50%;top:50%;transform:translate(-50%,-50%)}
+  #v3 .tb{margin:12px 18px 0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  #v3 table{width:100%;border-collapse:collapse;font-size:12px}
+  #v3 thead th{background:#f4f8fa;color:#7b8794;font-size:11px;font-weight:600;text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+  #v3 tbody td{padding:8px 10px;border-bottom:1px solid #f2f6f9;color:#3d5162}
+  #v3 tbody tr:last-child td{border-bottom:0}
+  #v3 .amt{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+  #v3 .dept{color:var(--sub);font-size:11px}
+  #v3 .sumrow{display:flex;align-items:center;justify-content:space-between;padding:9px 18px 0;font-size:12px;color:#5c7085}
+  #v3 .sumrow b{font-size:16px;color:#0b6b61;font-variant-numeric:tabular-nums}
+  #v3 .foot{display:flex;align-items:center;gap:10px;padding:12px 18px 16px}
+  #v3 .seg{display:flex;background:#f1f6f9;border-radius:9px;padding:3px;gap:3px}
+  #v3 .seg button{border:0;background:transparent;font-family:inherit;font-size:12.5px;font-weight:600;color:#5c7085;
+    padding:8px 20px;border-radius:7px;cursor:pointer;transition:.15s}
+  #v3 .seg button.on{background:var(--accent);color:#fff;box-shadow:0 2px 8px rgba(15,118,110,.25)}
+  #v3 .foot .hint{font-size:10.5px;color:#a2b0bd;margin-left:auto}
+
+  /* ============ 版四：逐项分账 ============ */
+  #v4 .dlg{width:760px;left:50%;top:50%;transform:translate(-50%,-50%)}
+  #v4 .tb{margin:12px 18px 0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  #v4 table{width:100%;border-collapse:collapse;font-size:12px}
+  #v4 thead th{background:#f4f8fa;color:#7b8794;font-size:11px;font-weight:600;text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+  #v4 thead th.r{text-align:right}
+  #v4 tbody td{padding:7px 10px;border-bottom:1px solid #f2f6f9;color:#3d5162}
+  #v4 tbody tr:last-child td{border-bottom:0}
+  #v4 .amt{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+  #v4 .mini{display:inline-flex;background:#f1f6f9;border-radius:8px;padding:2px;gap:2px}
+  #v4 .mini button{border:0;background:transparent;font-family:inherit;font-size:11.5px;font-weight:600;color:#6b7c8c;
+    padding:5px 12px;border-radius:6px;cursor:pointer}
+  #v4 .mini button.on{background:#fff;color:#0b6b61;box-shadow:0 1px 4px rgba(20,40,60,.14)}
+  #v4 .mini button.on.self{color:#b4690e}
+  #v4 .bars{display:flex;align-items:center;gap:16px;padding:12px 18px 0}
+  #v4 .bar{flex:1;background:#f7fafc;border:1px solid var(--line-2);border-radius:9px;padding:8px 12px;display:flex;align-items:center;justify-content:space-between}
+  #v4 .bar .lb{font-size:11px;color:#6b7c8c}
+  #v4 .bar b{font-size:14px;font-variant-numeric:tabular-nums}
+  #v4 .bar.u b{color:#0b6b61} #v4 .bar.s b{color:#b4690e}
+  #v4 .foot{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:14px 18px 16px}
+  #v4 .foot .hint{margin-right:auto;font-size:10.5px;color:#a2b0bd}
+
+  /* ============ 版五：右侧抽屉 ============ */
+  #v5 .drawer{position:absolute;right:0;top:0;bottom:0;width:452px;background:#fff;box-shadow:-18px 0 48px rgba(16,32,46,.22);
+    display:flex;flex-direction:column}
+  #v5 .drawer .dh{padding:18px 20px 0}
+  #v5 .bigamt{margin:12px 20px 0;background:linear-gradient(135deg,#0f766e,#0c8b7d);border-radius:12px;color:#fff;padding:14px 16px}
+  #v5 .bigamt .l{font-size:11px;color:#cdece7}
+  #v5 .bigamt .v{font-size:26px;font-weight:800;letter-spacing:.5px;font-variant-numeric:tabular-nums;margin-top:2px}
+  #v5 .bigamt .s{font-size:10.5px;color:#cdece7;margin-top:4px}
+  #v5 .info{margin:12px 20px 0;border:1px solid var(--line-2);border-radius:10px;padding:10px 12px;background:#f9fbfc}
+  #v5 .info .kv{display:flex;justify-content:space-between;font-size:11.5px;color:#6b7c8c;padding:3px 0;gap:10px}
+  #v5 .info .kv b{color:var(--ink);font-weight:600}
+  #v5 .itlist{margin:12px 20px 0;font-size:11.5px;color:#5c7085;line-height:1.9}
+  #v5 .itlist i{font-style:normal;color:#9aa8b6}
+  #v5 .drawer .foot{margin-top:auto;border-top:1px solid var(--line-2);padding:14px 20px 18px;display:flex;flex-direction:column;gap:8px}
+  #v5 .big-btn{display:flex;align-items:center;gap:10px;border-radius:10px;padding:11px 14px;border:1px solid var(--line);
+    background:#fff;cursor:pointer;font-family:inherit;text-align:left;transition:.15s}
+  #v5 .big-btn:hover{border-color:#cfdae4;background:#fbfdfe}
+  #v5 .big-btn .ico{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;flex:none;background:#f1f6f9;color:#5c7085;font-size:13px}
+  #v5 .big-btn .tt{display:block;font-size:13px;font-weight:700}
+  #v5 .big-btn .ss{display:block;font-size:10.5px;color:var(--sub);margin-top:2px}
+  #v5 .big-btn .txt{display:block;min-width:0}
+  #v5 .tipbox{margin:14px 20px 0;background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:9px;padding:9px 11px;
+    font-size:10.5px;color:#8a6a1f;line-height:1.6}
+  #v5 .big-btn.unit{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 6px 16px rgba(15,118,110,.22)}
+  #v5 .big-btn.unit .ico{background:rgba(255,255,255,.18);color:#fff}
+  #v5 .big-btn.unit .ss{color:#d6f0eb}
+  #v5 .drawer .cancel{align-self:center;margin-top:2px}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <h1>支付方确认弹窗 · 五版排版</h1>
+  <span class="sub">场景：单位人员现场登记「单独新增组合项目」时，确认这批费用由单位支付还是个人支付</span>
+  <div class="switch" id="switch">
+    <button data-v="1" class="on">版一 二选一大按钮</button>
+    <button data-v="2">版二 摘要+单选</button>
+    <button data-v="3">版三 清单+分段</button>
+    <button data-v="4">版四 逐项分账</button>
+    <button data-v="5">版五 右侧抽屉</button>
+  </div>
+</div>
+
+<div class="stage" id="stage">
+  <!-- 背景模拟：现场登记明细表 -->
+  <div class="mock">
+    <div class="crumb">登记管理 / 现场登记</div>
+    <div class="title">现场登记（联调测试单位）</div>
+    <table>
+      <thead><tr><th style="width:40px">#</th><th>组合项目名称</th><th style="width:130px">科室</th><th class="money" style="width:90px">单价</th><th class="money" style="width:90px">折扣价</th><th style="width:110px">支付方</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>血常规</td><td>检验科</td><td class="money">¥15.00</td><td class="money">¥15.00</td><td>单位支付</td></tr>
+        <tr><td>2</td><td>尿常规</td><td>检验科</td><td class="money">¥20.00</td><td class="money">¥20.00</td><td>个人支付</td></tr>
+        <tr><td>3</td><td>肝功三项</td><td>检验科</td><td class="money">¥45.00</td><td class="money">¥45.00</td><td>单位支付</td></tr>
+        <tr><td>4</td><td>胸部正位片</td><td>放射科</td><td class="money">¥80.00</td><td class="money">¥80.00</td><td>单位支付</td></tr>
+        <tr><td>5</td><td>腹部彩超</td><td>超声科</td><td class="money">¥120.00</td><td class="money">¥120.00</td><td>单位支付</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="dim"></div>
+
+  <!-- ================= 版一：极简二选一 ================= -->
+  <div class="ver on" id="v1">
+    <div class="dlg">
+      <div class="dh">
+        <h2>支付方确认</h2>
+        <button class="x" data-act="cancel">×</button>
+      </div>
+      <div class="unitline">
+        <span class="u-chip">联调测试单位</span>
+        <span class="c-chip">合同 HT2026-1000</span>
+      </div>
+      <div class="desc">
+        本次<strong>单独新增 2 项</strong>：「甲状腺彩超」、「心电图」，合计
+        <span class="amount" style="color:#0b6b61">¥150.00</span>。<br />请选择这笔费用的支付方：
+      </div>
+      <div class="choices">
+        <button class="choice unit" data-act="unit">
+          <div class="t"><span class="dot"></span>单位支付</div>
+          <div class="s">挂单位合同账户，月末统一结算</div>
+        </button>
+        <button class="choice" data-act="self">
+          <div class="t"><span class="dot"></span>个人支付</div>
+          <div class="s">受检人现场自付，进个人收款流水</div>
+        </button>
+      </div>
+      <div class="foot">
+        <button class="btn ghost" data-act="cancel">取消本次添加</button>
+        <span class="hint">关闭窗口视为取消，不会默认落成某个支付方</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 版二：摘要 + 单选确认 ================= -->
+  <div class="ver" id="v2">
+    <div class="dlg">
+      <div class="dh">
+        <h2>请确认本次新增项目的支付方</h2>
+        <button class="x" data-act="cancel">×</button>
+      </div>
+      <div class="body">
+        <div class="sum">
+          <div class="kv"><span>单位</span><b>联调测试单位</b></div>
+          <div class="kv"><span>合同编号</span><b>HT2026-1000</b></div>
+          <div class="kv"><span>新增项目</span><b>2 项</b></div>
+          <div class="kv"><span>项目</span><b style="font-weight:500;color:#5c7085">甲状腺彩超、心电图</b></div>
+          <div class="kv total"><span>合计</span><b>¥150.00</b></div>
+        </div>
+        <div class="opts" id="v2opts">
+          <div class="opt on" data-act="unit">
+            <span class="radio"></span>
+            <div>
+              <div class="tt">单位支付</div>
+              <div class="ss">计入单位合同挂账，现场不向受检人收款</div>
+            </div>
+          </div>
+          <div class="opt" data-act="self">
+            <span class="radio"></span>
+            <div>
+              <div class="tt">个人支付</div>
+              <div class="ss">计入个人自付，第 3 步实收金额包含这笔</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="foot">
+        <button class="btn" data-act="cancel">取消</button>
+        <button class="btn primary" data-act="ok">确定并添加</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 版三：项目清单 + 底部分段 ================= -->
+  <div class="ver" id="v3">
+    <div class="dlg">
+      <div class="dh">
+        <h2>支付方确认</h2>
+        <span class="c-chip" style="margin-left:6px">单独新增 · 2 项</span>
+        <button class="x" data-act="cancel">×</button>
+      </div>
+      <div class="unitline">
+        <span class="u-chip">联调测试单位</span>
+        <span class="c-chip">合同 HT2026-1000</span>
+        <span class="note" style="margin-left:auto">操作员选择后整批生效，明细行仍可单独改</span>
+      </div>
+      <div class="tb">
+        <table>
+          <thead><tr><th>项目</th><th style="width:130px">科室</th><th style="width:90px" class="amt">单价</th></tr></thead>
+          <tbody>
+            <tr><td>甲状腺彩超</td><td class="dept">超声科</td><td class="amt">¥120.00</td></tr>
+            <tr><td>心电图</td><td class="dept">心电图室</td><td class="amt">¥30.00</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="sumrow"><span>合计 2 项</span><b>¥150.00</b></div>
+      <div class="foot">
+        <div class="seg" id="v3seg">
+          <button class="on" data-payer="1">单位支付</button>
+          <button data-payer="2">个人支付</button>
+        </div>
+        <button class="btn" data-act="cancel">取消</button>
+        <button class="btn primary" data-act="ok">确定</button>
+        <span class="hint" id="v3hint">当前：单位支付（单位支付 ¥150.00 / 个人 ¥0.00）</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 版四：逐项分账 ================= -->
+  <div class="ver" id="v4">
+    <div class="dlg">
+      <div class="dh">
+        <h2>支付方确认 · 可逐项指定</h2>
+        <button class="x" data-act="cancel">×</button>
+      </div>
+      <div class="unitline">
+        <span class="u-chip">联调测试单位</span>
+        <span class="c-chip">合同 HT2026-1000</span>
+        <span class="note" style="margin-left:auto">同一批里既有单位付也有个人付时，逐行指定</span>
+      </div>
+      <div class="tb">
+        <table>
+          <thead><tr><th>项目</th><th style="width:120px">科室</th><th style="width:90px" class="r">单价</th><th style="width:190px">支付方</th></tr></thead>
+          <tbody id="v4rows">
+            <tr data-price="120"><td>甲状腺彩超</td><td class="dept">超声科</td><td class="amt">¥120.00</td>
+              <td><span class="mini"><button class="on" data-p="1">单位支付</button><button data-p="2">个人支付</button></span></td></tr>
+            <tr data-price="30"><td>心电图</td><td class="dept">心电图室</td><td class="amt">¥30.00</td>
+              <td><span class="mini"><button class="on" data-p="1">单位支付</button><button data-p="2">个人支付</button></span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="bars">
+        <div class="bar u"><span class="lb">单位支付（挂账）</span><b id="v4u">¥150.00</b></div>
+        <div class="bar s"><span class="lb">个人自付</span><b id="v4s">¥0.00</b></div>
+      </div>
+      <div class="foot">
+        <span class="hint">按行落库到 pe_order_item.pay_way（1 单位 / 2 个人）</span>
+        <button class="btn" data-act="cancel">取消</button>
+        <button class="btn primary" data-act="ok">确定并添加</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 版五：右侧抽屉 ================= -->
+  <div class="ver" id="v5">
+    <div class="drawer">
+      <div class="dh">
+        <h2>支付方确认</h2>
+        <button class="x" data-act="cancel">×</button>
+      </div>
+      <div class="bigamt">
+        <div class="l">本次单独新增 2 项 · 合计</div>
+        <div class="v">¥150.00</div>
+        <div class="s">联调测试单位 · 合同 HT2026-1000</div>
+      </div>
+      <div class="info">
+        <div class="kv"><span>单位编号</span><b>U0001</b></div>
+        <div class="kv"><span>合同名称</span><b>2026 年度职工体检</b></div>
+        <div class="kv"><span>合同状态</span><b style="color:#12936a">执行中</b></div>
+      </div>
+      <div class="itlist">
+        甲状腺彩超 <i>超声科 · ¥120.00</i><br />
+        心电图 <i>心电图室 · ¥30.00</i>
+      </div>
+      <div class="tipbox">合同只承担套餐费用的单位，加项一般走「个人支付」；选择结果会写入明细支付方，可在第 2 步表格里再改。</div>
+      <div class="foot">
+        <button class="big-btn unit" data-act="unit">
+          <span class="ico">单</span>
+          <span class="txt"><span class="tt">单位支付</span><span class="ss">计入单位挂账 ¥150.00，现场不收个人款</span></span>
+        </button>
+        <button class="big-btn" data-act="self">
+          <span class="ico">个</span>
+          <span class="txt"><span class="tt">个人支付</span><span class="ss">转入个人自付，第 3 步实收 ¥150.00</span></span>
+        </button>
+        <button class="btn ghost cancel" data-act="cancel">取消本次添加</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+(function () {
+  var cur = '1';
+  var toastEl = document.getElementById('toast');
+  var timer = null;
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('on');
+    clearTimeout(timer);
+    timer = setTimeout(function () { toastEl.classList.remove('on'); }, 2200);
+  }
+  function switchVer(v) {
+    cur = String(v);
+    document.querySelectorAll('.ver').forEach(function (n) { n.classList.toggle('on', n.id === 'v' + cur); });
+    document.querySelectorAll('#switch button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === cur); });
+  }
+  document.getElementById('switch').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-v]');
+    if (b) switchVer(b.dataset.v);
+  });
+
+  // 版二：单选切换
+  var v2sel = 'unit';
+  document.getElementById('v2opts').addEventListener('click', function (e) {
+    var o = e.target.closest('.opt');
+    if (!o) return;
+    v2sel = o.dataset.act;
+    document.querySelectorAll('#v2opts .opt').forEach(function (n) { n.classList.toggle('on', n.dataset.act === v2sel); });
+  });
+
+  // 版三：分段选择
+  var v3sel = '1';
+  document.getElementById('v3seg').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-payer]');
+    if (!b) return;
+    v3sel = b.dataset.payer;
+    document.querySelectorAll('#v3seg button').forEach(function (n) { n.classList.toggle('on', n.dataset.payer === v3sel); });
+    document.getElementById('v3hint').textContent = v3sel === '1'
+      ? '当前：单位支付（单位支付 ¥150.00 / 个人 ¥0.00）'
+      : '当前：个人支付（单位支付 ¥0.00 / 个人 ¥150.00）';
+  });
+
+  // 版四：逐项分账
+  var v4 = [1, 1];
+  function money(n) { return '¥' + n.toFixed(2); }
+  function v4calc() {
+    var u = 0, s = 0;
+    document.querySelectorAll('#v4rows tr').forEach(function (tr, i) {
+      var p = Number(tr.dataset.price);
+      if (v4[i] === 1) u += p; else s += p;
+    });
+    document.getElementById('v4u').textContent = money(u);
+    document.getElementById('v4s').textContent = money(s);
+  }
+  document.getElementById('v4rows').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-p]');
+    if (!b) return;
+    var tr = b.closest('tr');
+    var idx = Array.prototype.indexOf.call(document.querySelectorAll('#v4rows tr'), tr);
+    v4[idx] = Number(b.dataset.p);
+    tr.querySelectorAll('.mini button').forEach(function (x) {
+      x.classList.toggle('on', x.dataset.p === b.dataset.p);
+      x.classList.toggle('self', x.dataset.p === '2' && x.classList.contains('on'));
+    });
+    v4calc();
+  });
+
+  // 统一动作
+  document.getElementById('stage').addEventListener('click', function (e) {
+    var el = e.target.closest('[data-act]');
+    if (!el) return;
+    var act = el.dataset.act;
+    if (act === 'cancel') { toast('已取消本次添加（不落任何支付方）'); return; }
+    if (act === 'unit') { toast('已选：单位支付 · payWay=1 · 本批 2 项 ¥150.00'); return; }
+    if (act === 'self') { toast('已选：个人支付 · payWay=2 · 本批 2 项 ¥150.00'); return; }
+    if (act === 'ok') {
+      if (cur === '2') toast('确定并添加：' + (v2sel === 'unit' ? '单位支付 payWay=1' : '个人支付 payWay=2'));
+      else if (cur === '3') toast('确定并添加：' + (v3sel === '1' ? '整批单位支付 payWay=1' : '整批个人支付 payWay=2'));
+      else if (cur === '4') toast('确定并添加：按行落库 → ' + v4.map(function (p) { return 'payWay=' + p; }).join(' / '));
+      else toast('确定并添加');
+    }
+  });
+
+  window.__show = switchVer;
+  window.__cur = function () { return cur; };
+})();
+</script>
+</body>
+</html>

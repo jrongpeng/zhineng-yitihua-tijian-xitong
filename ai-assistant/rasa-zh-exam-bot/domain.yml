@@ -1,0 +1,180 @@
+version: "3.1"
+
+# ============================================================
+# 体检助手 · 意图
+# 四大能力：①问卷推荐套餐 ②操作指南 ③主检判读 ④报告排障
+# ============================================================
+intents:
+  - greet
+  - goodbye
+  - thanks
+  - ask_package_recommend
+  - inform_gender
+  - inform_age
+  - inform_budget
+  - inform_purpose
+  - inform_symptom
+  - inform_gyn_ok
+  - inform_gyn_skip
+  - ask_guide
+  - ask_doctor_interpret
+  - ask_report_trouble
+  - affirm
+  - deny
+  - out_of_scope
+
+entities:
+  - gender
+  - age
+  - budget
+  - purpose
+  - symptom
+  - guide_topic
+  - result_item
+  - result_value
+
+# ============================================================
+# 槽位
+# ============================================================
+slots:
+  gender:
+    type: categorical
+    values:
+      - male
+      - female
+    influence_conversation: true
+    mappings:
+      - type: from_entity
+        entity: gender
+  purpose:
+    type: categorical
+    values:
+      - entry        # 入职 / 招工
+      - civil        # 公务员
+      - marriage     # 婚育 / 备孕
+      - deep         # 深度筛查
+      - premium      # 高端（含胃肠镜）
+      - routine      # 年度常规
+    influence_conversation: true
+    mappings:
+      - type: from_entity
+        entity: purpose
+  age:
+    type: float
+    influence_conversation: true
+    mappings:
+      - type: from_entity
+        entity: age
+  budget:
+    type: float
+    influence_conversation: true
+    mappings:
+      - type: from_entity
+        entity: budget
+  symptoms:
+    type: list
+    influence_conversation: false
+    mappings:
+      - type: from_entity
+        entity: symptom
+  gyn_ok:
+    type: categorical
+    values:
+      - "yes"
+      - "no"
+    influence_conversation: true
+    mappings:
+      - type: from_intent
+        value: "yes"
+        intent: inform_gyn_ok
+      - type: from_intent
+        value: "no"
+        intent: inform_gyn_skip
+  guide_topic:
+    type: categorical
+    values:
+      - register      # 现场登记
+      - combo         # 组合项目维护
+      - unit_pkg      # 单位登记与套餐
+      - charge        # 收费与结算
+      - dept_exam     # 科室体检
+      - chief         # 总检与复检
+      - report        # 报告与打印
+      - setting       # 系统参数
+    influence_conversation: false
+    mappings:
+      - type: from_entity
+        entity: guide_topic
+  result_text:
+    type: text
+    influence_conversation: false
+    mappings:
+      - type: from_text
+        intent: ask_doctor_interpret
+  last_recommend:
+    type: text
+    influence_conversation: false
+    mappings:
+      - type: custom
+
+# ============================================================
+# 问卷表单：性别 → 目的 → 年龄 → 预算（女性再追加 gyn_ok）
+# ============================================================
+forms:
+  package_quiz:
+    required_slots:
+      - gender
+      - purpose
+      - age
+      - budget
+
+# ============================================================
+# 回复
+# ============================================================
+responses:
+  utter_greet:
+    - text: "你好，我是体检助手。可以帮你做四件事：\n① 按问卷推荐套餐\n② 查操作步骤\n③ 判读体检异常值\n④ 排查报告/打印问题\n直接说需求就行。"
+
+  utter_ask_gender:
+    - text: "先问一下，受检人是**男性**还是**女性**？"
+
+  utter_ask_purpose:
+    - text: "这次体检主要是为了什么？入职招工 / 公务员 / 婚育备孕 / 深度筛查 / 高端含胃肠镜 / 年度常规"
+
+  utter_ask_age:
+    - text: "受检人多大年龄？（填数字即可，如 46）"
+
+  utter_ask_budget:
+    - text: "预算大概多少？可以直接说金额，比如 2000，或 1500 到 3000。"
+
+  utter_ask_gyn_ok:
+    - text: "女性项目里包含妇科检查（妇科彩超 / TCT / HPV），本次要做吗？做就回“做”，不做回“暂不做”。"
+
+  utter_quiz_submitting:
+    - text: "收到，正在按院内套餐库匹配…"
+
+  utter_ask_doctor_input:
+    - text: "把异常项和数值发我，例如：血压 152/96、空腹血糖 7.2、甲状腺结节 TI-RADS 3 类 6mm。"
+
+  utter_thanks:
+    - text: "不客气。还有别的要查可以继续说。"
+
+  utter_goodbye:
+    - text: "好，随时找我。祝顺利。"
+
+  utter_out_of_scope:
+    - text: "这个我还答不了。我能做的是：套餐推荐、操作步骤查询、异常值判读、报告/打印排障。换个说法试试？"
+
+  utter_default:
+    - text: "没太听明白。你可以说“帮我推荐套餐”“组合项目怎么加”“血压 152/96 怎么判”“报告打不出来”。"
+
+session_config:
+  session_expiration_time: 60
+  carry_over_slots_to_new_session: false
+
+actions:
+  - action_recommend_package
+  - action_guide_answer
+  - action_doctor_interpret
+  - action_report_trouble
+  - validate_package_quiz

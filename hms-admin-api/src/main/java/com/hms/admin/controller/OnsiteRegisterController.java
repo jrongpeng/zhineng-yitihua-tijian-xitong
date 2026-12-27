@@ -232,7 +232,8 @@ public class OnsiteRegisterController {
                 + "c.id AS combo_id, c.combo_name, c.short_code, c.pinyin_code, c.exec_dept_id, c.exec_dept_name, "
                 + "c.combo_price, c.allow_discount, c.sex_flag, c.marriage_flag "
                 + "FROM pe_package_combo pc LEFT JOIN pe_combo c ON c.combo_code=pc.combo_code "
-                + "WHERE pc.package_code=? ORDER BY pc.sort_no, pc.id", code);
+                + "WHERE pc.package_code=? ORDER BY CONVERT(IFNULL(c.exec_dept_name,'') USING gbk),"
+                + " CONVERT(IFNULL(c.combo_name,'') USING gbk), pc.sort_no, pc.id", code);
         List<Map<String, Object>> comboList = new ArrayList<>();
         for (Map<String, Object> c : cs) {
             comboList.add(comboRow(c, s(c.get("combo_code")), s(c.get("combo_id"))));
@@ -265,7 +266,8 @@ public class OnsiteRegisterController {
                 + "IFNULL(i.exec_dept_name, IFNULL(i.dept_name,'')) AS dept_name "
                 + "FROM pe_combo_item ci LEFT JOIN pe_exam_item i ON i.item_code=ci.item_code "
                 + "WHERE ci.combo_code=? ORDER BY ci.sort_no, ci.id LIMIT 100", code);
-        return rs.stream().map(r -> map("subName", s(r.get("item_name")).isEmpty() ? s(r.get("item_code")) : s(r.get("item_name")),
+        return rs.stream().map(r -> map("subCode", s(r.get("item_code")),
+                "subName", s(r.get("item_name")).isEmpty() ? s(r.get("item_code")) : s(r.get("item_name")),
                 "deptName", s(r.get("dept_name")), "price", bd(r.get("unit_price")),
                 "barcode", "", "execStatus", "0")).collect(Collectors.toList());
     }
@@ -287,11 +289,12 @@ public class OnsiteRegisterController {
         int lim = Math.min(Math.max(size, 1), 100);
         int off = Math.max(0, (current - 1) * lim);
         Long total = jdbc.queryForObject("SELECT COUNT(*) FROM pe_combo c" + w, Long.class, args.toArray());
-        // 排序：先按科室排序号升序，再按组合项目排序号升序（科室编码取最小排序号，防重复关联导致行重复）
+        // 排序：科室升序（按 GBK 序≈拼音），再按组合项目名称升序，最后用排序号/ID 兜底保证稳定分页
         List<Map<String, Object>> rs = rows("SELECT c.* FROM pe_combo c "
                 + "LEFT JOIN (SELECT dept_code, MIN(sort_no) AS dept_sort_no FROM pe_exam_dept GROUP BY dept_code) d "
                 + "ON d.dept_code=c.exec_dept_id " + w
-                + " ORDER BY IFNULL(d.dept_sort_no,9999), c.exec_dept_id, IFNULL(c.sort_no,9999), c.id LIMIT " + lim + " OFFSET " + off,
+                + " ORDER BY CONVERT(IFNULL(c.exec_dept_name,'') USING gbk), CONVERT(IFNULL(c.combo_name,'') USING gbk),"
+                + " IFNULL(c.sort_no,9999), c.id LIMIT " + lim + " OFFSET " + off,
                 args.toArray());
         List<Map<String, Object>> records = rs.stream().map(c -> {
             Map<String, Object> m = comboRow(c, s(c.get("combo_code")), s(c.get("id")));
@@ -555,7 +558,9 @@ public class OnsiteRegisterController {
                         + "WHERE order_id=?", Long.parseLong(srcOrderId));
             }
         } else {
-            peNo = nextPeNo();
+            // 单位名单在导入/分配套餐时已预生成体检号：同一证件号来现场办登记时沿用该号，避免名单与单据两个号
+            peNo = preassignedPeNo(idCard);
+            if (peNo.isEmpty()) peNo = nextPeNo();
         }
         Long personId = insert("INSERT INTO pe_person (pe_no,name,en_name,pinyin_code,id_type_flag,id_card_no,sex_flag, "
                         + "birthday,age,phone,family_phone,nationality_flag,nation_flag,culture_flag,occupation_flag,marriage_flag, "
@@ -624,6 +629,18 @@ public class OnsiteRegisterController {
                 sourceChannel, nullIfEmpty(s(order.get("voiceText"))),
                 s(order.get("voiceConfidence")).isEmpty() ? null : bd(order.get("voiceConfidence")),
                 printFlag ? 1 : 0, printFlag ? new java.sql.Timestamp(System.currentTimeMillis()) : null);
+
+        // 单位名单联动：此人来自单位名单时，把名单行标成「登记」并回填体检号，名单与单据保持同一个号
+        if (!idCard.isEmpty()) {
+            try {
+                jdbc.update("UPDATE pe_org_roster SET exam_no=?, roster_status=1, roster_status_name='登记',"
+                                + " register_time=COALESCE(register_time,?)"
+                                + " WHERE id_card=? AND IFNULL(roster_status,0) NOT IN (-1,9,2)",
+                        peNo, new java.sql.Timestamp(System.currentTimeMillis()), idCard);
+            } catch (Exception e) {
+                log.warn("[现场登记] 回填单位名单体检号失败：peNo={}, {}", peNo, e.getMessage());
+            }
+        }
 
         // tempId -> 真实 item_id，供 parent_item_id 自关联解析
         Map<String, Long> idMap = new LinkedHashMap<>();
@@ -788,6 +805,23 @@ public class OnsiteRegisterController {
                 chargeTogether ? "BOTH" : "SEPARATE");
     }
 
+    /**
+     * 名单预分配体检号：同一证件号在单位名单里已有体检号且该号未被任何体检单/档案占用时，现场登记直接沿用。
+     * 这样单位登记里看到的体检号，就是这个人真正办登记后落在体检单上的号。
+     */
+    private String preassignedPeNo(String idCard) {
+        if (idCard == null || idCard.isBlank()) return "";
+        List<Map<String, Object>> rs = rows("SELECT IFNULL(exam_no,'') AS exam_no FROM pe_org_roster"
+                + " WHERE id_card=? AND IFNULL(exam_no,'')<>'' AND IFNULL(roster_status,0) NOT IN (-1,9)"
+                + " ORDER BY roster_id DESC LIMIT 1", idCard);
+        if (rs.isEmpty()) return "";
+        String no = s(rs.get(0).get("exam_no"));
+        if (no.isBlank()) return "";
+        Long used = jdbc.queryForObject("SELECT (SELECT COUNT(*) FROM pe_exam_order WHERE pe_no=?)"
+                + " + (SELECT COUNT(*) FROM pe_person WHERE pe_no=?)", Long.class, no, no);
+        return used != null && used > 0 ? "" : no;
+    }
+
     private String nextPeNo() {
         String prefix = "TJ" + LocalDate.now().format(DAY);
         // 取当天已用最大流水 +1（不能按 COUNT 算：删除/回滚过单据会重号）
@@ -796,9 +830,10 @@ public class OnsiteRegisterController {
                 Long.class, prefix.length() + 1, prefix + "%");
         int seq = (maxSeq == null ? 0 : maxSeq.intValue()) + 1;
         String no = prefix + String.format("%04d", seq);
-        // 兜底：万一仍撞号（并发/异常数据），顺延到第一个未占用的号
-        for (int i = 0; i < 200; i++) {
-            Long cnt = jdbc.queryForObject("SELECT COUNT(*) FROM pe_exam_order WHERE pe_no=?", Long.class, no);
+        // 兜底：万一仍撞号（并发/异常数据/单位名单已预占该号），顺延到第一个未占用的号
+        for (int i = 0; i < 2000; i++) {
+            Long cnt = jdbc.queryForObject("SELECT (SELECT COUNT(*) FROM pe_exam_order WHERE pe_no=?)"
+                    + " + (SELECT COUNT(*) FROM pe_org_roster WHERE exam_no=?)", Long.class, no, no);
             if (cnt == null || cnt == 0) break;
             seq++;
             no = prefix + String.format("%04d", seq);
@@ -1000,8 +1035,8 @@ public class OnsiteRegisterController {
                         + "THEN TIMESTAMPDIFF(YEAR,STR_TO_DATE(SUBSTRING(r.id_card,7,8),'%Y%m%d'),CURDATE()) ELSE NULL END AS age, "
                         + "IFNULL(r.phone,'') AS phone, IFNULL(r.id_card,'') AS idCard, IFNULL(r.org_name,'') AS orgName, "
                         + "IFNULL(r.combo_name,'') AS packageName, NULL AS campusId, NULL AS examDate, NULL AS registerDate, "
-                        + "r.register_time AS checkinTime, '0' AS status, '待登记' AS statusText, '#86909C' AS statusColor, "
-                        + "'10' AS personStatus, NULL AS personId, NULL AS totalReceivable "
+                        + "r.register_time AS checkinTime, '0' AS status, '登记' AS statusText, '#86909C' AS statusColor, "
+                        + "'10' AS personStatus, NULL AS personId, NULL AS totalReceivable, '1' AS rosterPending "
                         + "FROM pe_org_roster r WHERE r.org_combo_id IS NOT NULL AND r.org_combo_id<>'' "
                         + "AND NOT EXISTS (SELECT 1 FROM pe_exam_order o2 WHERE CAST(o2.person_id AS CHAR)=CAST(r.roster_id AS CHAR) "
                         + "OR (r.exam_no<>'' AND o2.pe_no=r.exam_no)) ");
@@ -1017,7 +1052,8 @@ public class OnsiteRegisterController {
             if (code.isEmpty()) rsql.append(" AND 1=0 ");
             else { rsql.append(" AND r.sex=? "); ra.add(Integer.parseInt(code)); }
         }
-        if (!s(statusText).isEmpty() && !"待登记".equals(s(statusText).trim())) rsql.append(" AND 1=0 ");
+        if (!s(statusText).isEmpty() && !"待登记".equals(s(statusText).trim())
+                && !"登记".equals(s(statusText).trim())) rsql.append(" AND 1=0 ");
         // 待登记名单没有院区信息，按院区筛选时排除这部分数据
         if (!s(campusName).isEmpty()) rsql.append(" AND 1=0 ");
         // 待登记人员没有体检日期/登记日期，一旦按这两个维度筛选就应排除，避免淹没有日期的结果
@@ -1031,10 +1067,10 @@ public class OnsiteRegisterController {
         } catch (Exception e) {
             log.warn("[在检管理] 合并单位名单待登记人员失败：{}", e.getMessage());
         }
-        // 已登记在前、待登记在后；同组按到检时间倒序
+        // 已有体检单的（真正登记过）在前，只有名单没有单据的在后；同组按到检时间倒序
         rs.sort((x, y) -> {
-            int a = "待登记".equals(s(x.get("statusText"))) ? 1 : 0;
-            int b = "待登记".equals(s(y.get("statusText"))) ? 1 : 0;
+            int a = "1".equals(s(x.get("rosterPending"))) ? 1 : 0;
+            int b = "1".equals(s(y.get("rosterPending"))) ? 1 : 0;
             if (a != b) return Integer.compare(a, b);
             String ta = s(x.get("checkinTime")), tb = s(y.get("checkinTime"));
             return tb.compareTo(ta);

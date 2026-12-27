@@ -1,0 +1,41 @@
+import fs from 'fs';
+const PORT = 9333;
+const tabs = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
+const target = tabs.find((t) => t.type === 'page');
+const ws = new WebSocket(target.webSocketDebuggerUrl);
+let seq = 0; const pending = new Map();
+function send(m, p = {}) { return new Promise((res, rej) => { const id = ++seq; pending.set(id, { res, rej }); ws.send(JSON.stringify({ id, method: m, params: p })); }); }
+ws.onmessage = (ev) => { const m = JSON.parse(ev.data); if (m.id && pending.has(m.id)) { const p = pending.get(m.id); pending.delete(m.id); m.error ? p.rej(new Error(JSON.stringify(m.error))) : p.res(m.result); } };
+await new Promise((r) => (ws.onopen = r));
+await send('Page.enable'); await send('Runtime.enable'); await send('Network.enable');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const ev2 = (e) => send('Runtime.evaluate', { expression: e, returnByValue: true, awaitPromise: true }).then((r) => r.result.value ?? r.result.description ?? (r.exceptionDetails ? JSON.stringify(r.exceptionDetails).slice(0, 400) : ''));
+const shot = async (p) => { const s = await send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(p, Buffer.from(s.data, 'base64')); };
+await send('Emulation.setDeviceMetricsOverride', { width: 1600, height: 1000, deviceScaleFactor: 1, mobile: false });
+const reqs = [];
+ws.addEventListener('message', (ev) => { const m = JSON.parse(ev.data); if (m.method === 'Network.requestWillBeSent' && /md\/combo\/page/.test(m.params.request.url)) reqs.push(decodeURIComponent(m.params.request.url)); });
+await send('Page.reload', { ignoreCache: false });
+await sleep(6500);
+console.log('ROUTE', await ev2(`(function(){var r=document.querySelector('#app').__vue_app__.config.globalProperties.$router; r.push('/md/combo'); return location.hash})()`));
+await sleep(6000);
+// 打开执行科室列头筛选
+console.log('OPEN', await ev2(`(function(){var ths=[...document.querySelectorAll('.md-page .el-table__header th')]; var th=ths.find(function(x){return x.innerText.indexOf('执行科室')>=0}); if(!th) return 'noth'; th.querySelector('.th-wrap').click(); return 'ok'})()`));
+await sleep(900);
+console.log('PANEL', await ev2(`(function(){var p=document.querySelector('.column-filter'); if(!p) return 'nopanel'; return JSON.stringify({items:p.querySelectorAll('.cf-single-item').length, hasInput: !!p.querySelector('input')})})()`));
+await shot('D:/DownLoad/hms-parent/_design/md-dept-filter-panel.png');
+// 输入关键字「检验」过滤后点选
+console.log('KW', await ev2(`(function(){var i=document.querySelector('.column-filter input'); i.value='检验'; i.dispatchEvent(new Event('input',{bubbles:true})); return 'ok'})()`));
+await sleep(700);
+console.log('ITEMS', await ev2(`JSON.stringify([...document.querySelectorAll('.cf-single-item')].map(function(x){return x.innerText.trim()}))`));
+console.log('PICK', await ev2(`(function(){var it=[...document.querySelectorAll('.cf-single-item')].find(function(x){return x.innerText.indexOf('检验科')>=0}); if(!it) return 'noitem'; it.click(); return 'ok'})()`));
+await sleep(500);
+await shot('D:/DownLoad/hms-parent/_design/md-dept-filter-panel.png');
+console.log('APPLY', await ev2(`(function(){var b=[...document.querySelectorAll('.column-filter .cf-foot button')].find(function(x){return x.innerText.trim()==='筛选'}); if(!b) return 'nobtn'; b.click(); return 'ok'})()`));
+await sleep(3000);
+console.log('REQS', JSON.stringify(reqs.slice(-2), null, 1));
+console.log('PAGER', await ev2(`(function(){var p=document.querySelector('.el-pagination__total'); return p?p.innerText:'?'})()`));
+console.log('DATA', await ev2(`(function(){var t=document.querySelector('.md-page'); var trs=[...t.querySelectorAll('.el-table__body tbody tr')]; return JSON.stringify(trs.slice(0,6).map(function(tr){var tds=[...tr.querySelectorAll('td')]; return tds.map(function(d){return d.innerText.trim()}).filter(Boolean).slice(1,6).join(' | ')}))})()`));
+console.log('CHIP', await ev2(`(function(){var a=document.querySelector('.active-filters'); return a? a.innerText.replace(/\\s+/g,' ').slice(0,80):'nochip'})()`));
+await sleep(600);
+await shot('D:/DownLoad/hms-parent/_design/md-dept-filter-result.png');
+process.exit(0);

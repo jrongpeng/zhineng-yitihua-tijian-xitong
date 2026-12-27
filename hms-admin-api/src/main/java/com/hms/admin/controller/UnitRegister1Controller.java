@@ -1,5 +1,6 @@
 package com.hms.admin.controller;
 
+import com.hms.admin.service.BizCodeService;
 import com.hms.common.core.BizCode;
 import com.hms.common.core.R;
 import com.hms.security.context.LoginUser;
@@ -41,9 +42,13 @@ public class UnitRegister1Controller {
     private static final Logger log = LoggerFactory.getLogger(UnitRegister1Controller.class);
 
     private final JdbcTemplate jdbc;
+    private final BizCodeService codeService;
     private final AtomicLong idSeq = new AtomicLong(System.currentTimeMillis() + 2_000_000L);
 
-    public UnitRegister1Controller(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    public UnitRegister1Controller(JdbcTemplate jdbc, BizCodeService codeService) {
+        this.jdbc = jdbc;
+        this.codeService = codeService;
+    }
 
     @PostConstruct
     public void bootstrap() {
@@ -98,10 +103,19 @@ public class UnitRegister1Controller {
         }
         if (!type.isBlank()) { where.append(" AND a.organization_type_name=?"); args.add(type); }
 
+        // 单位人数/已检：导入名单（pe_org_roster）+ 未进名单的已建档人员，避免导入后单位仍显示 0 人
         String joins = " FROM organization_archives a"
-                + " LEFT JOIN (SELECT unit_id, COUNT(*) people,"
-                + "   SUM(CASE WHEN EXISTS(SELECT 1 FROM pe_exam_order e WHERE e.person_id=p.person_id AND e.status='2') THEN 1 ELSE 0 END) examined"
-                + "   FROM pe_person p WHERE IFNULL(p.is_deleted,0)=0 GROUP BY unit_id) r ON r.unit_id=a.organization_archives_id"
+                + " LEFT JOIN (SELECT x.unit_id, SUM(x.n) people, SUM(x.ex) examined FROM ("
+                + "   SELECT org_id AS unit_id, COUNT(*) n, 0 ex FROM pe_org_roster"
+                + "     WHERE IFNULL(roster_status,0)<>-1 GROUP BY org_id"
+                + "   UNION ALL"
+                + "   SELECT p.unit_id, COUNT(*) n,"
+                + "     SUM(CASE WHEN EXISTS(SELECT 1 FROM pe_exam_order e WHERE e.person_id=p.person_id AND e.status='2') THEN 1 ELSE 0 END) ex"
+                + "     FROM pe_person p WHERE IFNULL(p.is_deleted,0)=0"
+                + "     AND (IFNULL(p.id_card_no,'')='' OR NOT EXISTS (SELECT 1 FROM pe_org_roster r2"
+                + "       WHERE r2.org_id=p.unit_id AND r2.id_card=p.id_card_no AND IFNULL(r2.roster_status,0)<>-1))"
+                + "     GROUP BY p.unit_id"
+                + " ) x GROUP BY x.unit_id) r ON r.unit_id=a.organization_archives_id"
                 + " LEFT JOIN (SELECT company_id, COUNT(*) cnt, SUM(CASE WHEN status=1 THEN 1 ELSE 0 END) active"
                 + "   FROM grp_contract WHERE is_deleted=0 GROUP BY company_id) c ON c.company_id=a.organization_archives_id"
                 + " LEFT JOIN (SELECT p.unit_id, SUM(IFNULL(e.total_receivable,0)) amount,"
@@ -157,14 +171,19 @@ public class UnitRegister1Controller {
     @Operation(summary = "单位合同列表")
     @GetMapping("/contracts")
     public R<?> contracts(@RequestParam String unitId) {
+        // 人数按「该合同名下的导入名单人数」统计（导入时选哪份合同就挂哪份），没有名单时退回合同上手工维护的人数
         List<Map<String, Object>> list = rows("SELECT c.id AS contractId, c.contract_no AS contractNo,"
                 + " c.contract_name AS contractName, c.exam_type AS examType,"
                 + " DATE_FORMAT(c.start_date,'%Y-%m-%d') AS startDate, DATE_FORMAT(c.end_date,'%Y-%m-%d') AS endDate,"
-                + " c.status, IFNULL(c.contract_amount,0) AS amount, IFNULL(c.contract_people,0) AS people,"
+                + " c.status, IFNULL(c.contract_amount,0) AS amount, IFNULL(c.contract_people,0) AS contractPeople,"
+                + " (SELECT COUNT(*) FROM pe_org_roster r WHERE r.contract_id=c.id AND IFNULL(r.roster_status,0)<>-1) AS rosterPeople,"
                 + " IFNULL(c.received_amount,0) AS received, c.contact_name AS contactName, c.contact_phone AS contactPhone"
                 + " FROM grp_contract c WHERE c.is_deleted=0 AND c.company_id=?"
                 + " ORDER BY c.start_date DESC, c.id DESC", unitId);
         for (Map<String, Object> m : list) {
+            int rosterPeople = i(m.get("rosterPeople"), 0);
+            int contractPeople = i(m.get("contractPeople"), 0);
+            m.put("people", rosterPeople > 0 ? rosterPeople : contractPeople);
             m.put("statusName", i(m.get("status"), 1) == 1 ? "执行中" : (i(m.get("status"), 1) == 2 ? "已结束" : "已作废"));
             m.put("examined", examinedOf(unitId));
         }
@@ -189,21 +208,36 @@ public class UnitRegister1Controller {
         // 1) 导入名单（pe_org_roster），按身份证左连已建档人员
         all.addAll(rows("SELECT p.person_id AS personId, r.roster_id AS rosterId,"
                 + " IFNULL(NULLIF(p.pe_no,''), r.exam_no) AS no, r.person_name AS name,"
+                + " IFNULL(NULLIF(r.id_card,''), p.id_card_no) AS idCard,"
                 + " CASE WHEN IFNULL(p.sex_flag,'')='2' OR r.sex=2 THEN '女' ELSE '男' END AS sex,"
                 + " IFNULL(NULLIF(p.age,0), TIMESTAMPDIFF(YEAR, r.birthday, CURDATE())) AS age,"
                 + " IFNULL(NULLIF(p.dept_name,''), r.department) AS dept, IFNULL(NULLIF(p.phone,''), r.phone) AS phone,"
                 + " IFNULL(NULLIF(r.combo_name,''), (SELECT e.package_name FROM pe_exam_order e WHERE e.person_id=p.person_id ORDER BY e.order_id DESC LIMIT 1)) AS pkgName,"
-                + " CASE IFNULL(r.roster_status,0) WHEN 1 THEN '在检' WHEN 2 THEN '已检' ELSE '待检' END AS examStatus"
+                + " r.contract_id AS contractId, r.contract_name AS contractName, r.contract_no AS contractNo,"
+                // 状态优先取人员档案状态（登记/在检/已检…），无档案时回退名单状态（登记/待检/已检）
+                + " IFNULL(pd.status_name, CASE IFNULL(r.roster_status,0) WHEN 2 THEN '已检' WHEN 1 THEN '登记' ELSE '待检' END) AS examStatus,"
+                + " (CASE WHEN p.person_id IS NOT NULL AND EXISTS(SELECT 1 FROM pe_exam_order e2 WHERE e2.person_id=p.person_id) THEN 1"
+                + "   WHEN IFNULL(r.exam_no,'')<>'' AND EXISTS(SELECT 1 FROM pe_exam_order e3 WHERE e3.pe_no=r.exam_no) THEN 1 ELSE 0 END) AS hasOrder"
                 + " FROM pe_org_roster r LEFT JOIN pe_person p ON p.id_card_no=r.id_card AND IFNULL(p.is_deleted,0)=0"
-                + " WHERE r.org_id=? AND IFNULL(r.roster_status,0)<>-1 ORDER BY r.roster_id DESC", unitId));
+                + " LEFT JOIN pe_person_status_dict pd ON pd.status_code=p.person_status"
+                + " WHERE r.org_id=? AND IFNULL(r.roster_status,0) NOT IN (-1,9) ORDER BY r.roster_id DESC", unitId));
         // 2) 已在 pe_person 建档但不在名单里的人员
         all.addAll(rows("SELECT p.person_id AS personId, NULL AS rosterId, p.pe_no AS no, p.name,"
+                + " p.id_card_no AS idCard,"
                 + " CASE p.sex_flag WHEN '2' THEN '女' ELSE '男' END AS sex, p.age, p.dept_name AS dept, p.phone,"
                 + " (SELECT e.package_name FROM pe_exam_order e WHERE e.person_id=p.person_id ORDER BY e.order_id DESC LIMIT 1) AS pkgName,"
-                + " (SELECT CASE WHEN e.status='2' THEN '已检' WHEN e.status='1' THEN '在检' ELSE '待检' END"
-                + "    FROM pe_exam_order e WHERE e.person_id=p.person_id ORDER BY e.order_id DESC LIMIT 1) AS examStatus"
-                + " FROM pe_person p WHERE p.unit_id=? AND IFNULL(p.is_deleted,0)=0"
-                + " AND (IFNULL(p.id_card_no,'')='' OR NOT EXISTS (SELECT 1 FROM pe_org_roster r2 WHERE r2.org_id=? AND r2.id_card=p.id_card_no AND IFNULL(r2.roster_status,0)<>-1))",
+                + " IFNULL(pd.status_name, (SELECT CASE WHEN e.status='2' THEN '已检' WHEN e.status='1' THEN '在检' ELSE '待检' END"
+                + "    FROM pe_exam_order e WHERE e.person_id=p.person_id ORDER BY e.order_id DESC LIMIT 1)) AS examStatus,"
+                + " (CASE WHEN EXISTS(SELECT 1 FROM pe_exam_order e4 WHERE e4.person_id=p.person_id) THEN 1 ELSE 0 END) AS hasOrder,"
+                + " (SELECT c.id FROM grp_contract c WHERE c.company_id=p.unit_id AND c.is_deleted=0"
+                + "    ORDER BY c.start_date DESC, c.id DESC LIMIT 1) AS contractId,"
+                + " (SELECT c.contract_name FROM grp_contract c WHERE c.company_id=p.unit_id AND c.is_deleted=0"
+                + "    ORDER BY c.start_date DESC, c.id DESC LIMIT 1) AS contractName,"
+                + " (SELECT c.contract_no FROM grp_contract c WHERE c.company_id=p.unit_id AND c.is_deleted=0"
+                + "    ORDER BY c.start_date DESC, c.id DESC LIMIT 1) AS contractNo"
+                + " FROM pe_person p LEFT JOIN pe_person_status_dict pd ON pd.status_code=p.person_status"
+                + " WHERE p.unit_id=? AND IFNULL(p.is_deleted,0)=0"
+                + " AND (IFNULL(p.id_card_no,'')='' OR NOT EXISTS (SELECT 1 FROM pe_org_roster r2 WHERE r2.org_id=? AND r2.id_card=p.id_card_no))",
                 unitId, unitId));
         int from = Math.max(0, (current - 1) * size);
         int to = Math.min(all.size(), from + Math.min(200, Math.max(1, size)));
@@ -233,12 +267,95 @@ public class UnitRegister1Controller {
     @Operation(summary = "单位套餐选项")
     @GetMapping("/combo-options")
     public R<?> comboOptions(@RequestParam String unitId) {
-        return R.ok(rows("SELECT org_combo_id AS comboId, combo_code AS code, combo_name AS name,"
+        List<Map<String, Object>> combos = rows("SELECT org_combo_id AS comboId, combo_code AS code, combo_name AS name,"
                 + " original_price AS originalPrice, agreement_price AS price, discount,"
                 + " IFNULL(used_count,0) AS usedCount, active_flag AS activeFlag,"
                 + " (SELECT COUNT(*) FROM pe_org_combo_item i WHERE i.org_combo_id=pe_org_combo.org_combo_id) AS itemCount,"
                 + " (SELECT GROUP_CONCAT(i.ref_name ORDER BY i.sort, i.org_combo_item_id) FROM pe_org_combo_item i WHERE i.org_combo_id=pe_org_combo.org_combo_id) AS itemNames"
-                + " FROM pe_org_combo WHERE org_id=? ORDER BY org_combo_id", unitId));
+                + " FROM pe_org_combo WHERE org_id=? ORDER BY org_combo_id", unitId);
+        // 套餐里的项目明细（ref_code/ref_name/单价/行类型），供「编辑套餐」回显与结算核对
+        // item_type 1=组合项目 2=体检项目：组合行名称/科室取组合项目表 pe_combo
+        List<Map<String, Object>> its = rows("SELECT i.org_combo_id AS comboId, i.ref_code AS code, i.ref_name AS name,"
+                + " IFNULL(i.item_type,2) AS itemType,"
+                + " IFNULL(NULLIF(i.price,0), IFNULL(e.price,0)) AS price,"
+                + " IFNULL(NULLIF(e.dept_name,''), IFNULL(cb.exec_dept_name,'')) AS dept"
+                + " FROM pe_org_combo_item i JOIN pe_org_combo c ON c.org_combo_id=i.org_combo_id"
+                + " LEFT JOIN pe_exam_item e ON e.item_code=i.ref_code"
+                + " LEFT JOIN pe_combo cb ON cb.combo_code=i.ref_code"
+                + " WHERE c.org_id=? ORDER BY i.org_combo_id, i.sort, i.org_combo_item_id", unitId);
+        Map<String, List<Map<String, Object>>> byCombo = new LinkedHashMap<>();
+        for (Map<String, Object> it : its) byCombo.computeIfAbsent(s(it.get("comboId")), k -> new ArrayList<>()).add(it);
+        for (Map<String, Object> c : combos) c.put("itemList", byCombo.getOrDefault(s(c.get("comboId")), new ArrayList<>()));
+        return R.ok(combos);
+    }
+
+    /** 体检项目库选项：真实 pe_exam_item，供单位套餐「包含项目」与结算明细使用。 */
+    @Operation(summary = "体检项目选项")
+    @GetMapping("/item-options")
+    public R<?> itemOptions(@RequestParam(defaultValue = "") String keyword,
+                            @RequestParam(defaultValue = "300") int limit) {
+        StringBuilder sql = new StringBuilder("SELECT item_code AS code, item_name AS name,"
+                + " IFNULL(dept_name,'其他') AS dept, IFNULL(price,0) AS price"
+                + " FROM pe_exam_item WHERE IFNULL(status_flag,1)=1");
+        List<Object> args = new ArrayList<>();
+        if (keyword != null && !keyword.isBlank()) {
+            sql.append(" AND (item_name LIKE ? OR item_code LIKE ? OR IFNULL(pinyin_code,'') LIKE ?)");
+            String like = "%" + keyword.trim() + "%";
+            args.add(like); args.add(like); args.add(like);
+        }
+        sql.append(" ORDER BY CONVERT(IFNULL(dept_name,'') USING gbk), CONVERT(IFNULL(item_name,'') USING gbk), IFNULL(sort_no,9999), item_code LIMIT ").append(Math.min(2000, Math.max(20, limit)));
+        return R.ok(rows(sql.toString(), args.toArray()));
+    }
+
+    /** 按项目结算明细：该合同人员已分配套餐里的明细 × 该合同人数（组合行按组合项目计一次，单价取套餐项目价，0 则回退组合价）。 */
+    @Operation(summary = "合同按项目结算明细")
+    @GetMapping("/settle/items")
+    public R<?> settleItems(@RequestParam String unitId,
+                            @RequestParam(defaultValue = "") String contractId) {
+        boolean byContract = contractId != null && !contractId.isBlank();
+        List<Object> args = new ArrayList<>();
+        args.add(unitId);
+        String sql = "SELECT i.ref_code AS code, i.ref_name AS name, IFNULL(i.item_type,2) AS itemType,"
+                + " IFNULL(NULLIF(i.price,0), IFNULL(NULLIF(e.price,0), IFNULL(cb.combo_price,0))) AS price,"
+                + " IFNULL(NULLIF(e.dept_name,''), IFNULL(cb.exec_dept_name,'')) AS dept, COUNT(DISTINCT r.roster_id) AS cnt"
+                + " FROM pe_org_roster r"
+                + " JOIN pe_org_combo c ON c.org_id=r.org_id AND IFNULL(c.active_flag,1)=1 AND c.combo_name=r.combo_name"
+                + " JOIN pe_org_combo_item i ON i.org_combo_id=c.org_combo_id"
+                + " LEFT JOIN pe_exam_item e ON e.item_code=i.ref_code"
+                + " LEFT JOIN pe_combo cb ON cb.combo_code=i.ref_code"
+                + " WHERE r.org_id=? AND IFNULL(r.roster_status,0)<>-1";
+        if (byContract) { sql += " AND r.contract_id=?"; args.add(contractId); }
+        sql += " GROUP BY i.ref_code, i.ref_name, itemType, price, dept ORDER BY MIN(i.sort), i.ref_name";
+        List<Map<String, Object>> raw = rows(sql, args.toArray());
+        List<Map<String, Object>> items = new ArrayList<>();
+        BigDecimal total = BigDecimal.ZERO;
+        for (Map<String, Object> m : raw) {
+            BigDecimal price = bd(m.get("price"));
+            int cnt = i(m.get("cnt"), 0);
+            BigDecimal amount = money(price.multiply(BigDecimal.valueOf(cnt)));
+            total = total.add(amount);
+            m.put("price", money(price));
+            m.put("count", cnt);
+            m.put("amount", amount);
+            items.add(m);
+        }
+        Object[] countArgs = byContract ? new Object[]{unitId, contractId} : new Object[]{unitId};
+        String cntWhere = " FROM pe_org_roster WHERE org_id=? AND IFNULL(roster_status,0)<>-1"
+                + (byContract ? " AND contract_id=?" : "");
+        int contractPeople = 0;
+        int pkgPeople = 0;
+        try {
+            Integer a = jdbc.queryForObject("SELECT COUNT(*)" + cntWhere, Integer.class, countArgs);
+            Integer b = jdbc.queryForObject("SELECT COUNT(*)" + cntWhere + " AND IFNULL(combo_name,'')<>''", Integer.class, countArgs);
+            contractPeople = a == null ? 0 : a;
+            pkgPeople = b == null ? 0 : b;
+        } catch (Exception e) { log.warn("结算人数统计失败: {}", e.getMessage()); }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("items", items);
+        out.put("total", money(total));
+        out.put("personCount", contractPeople);
+        out.put("pkgPeople", pkgPeople);
+        return R.ok(out);
     }
 
     /**
@@ -309,11 +426,27 @@ public class UnitRegister1Controller {
             default -> { return R.fail(BizCode.PARAM_ERROR, "未知结算口径：" + mode); }
         }
 
+        // 折扣（几折，可空）与手填应付金额（可空）：四种口径通用，手填金额优先于折扣
+        BigDecimal gross = money(total);
+        BigDecimal discount = BigDecimal.TEN;
+        if (body.get("discount") != null && !s(body.get("discount")).isBlank()) {
+            discount = bd(body.get("discount"));
+            if (discount.signum() <= 0) discount = BigDecimal.TEN;
+            if (discount.compareTo(BigDecimal.TEN) > 0) discount = BigDecimal.TEN;
+            total = money(total.multiply(discount).divide(BigDecimal.TEN, 2, RoundingMode.HALF_UP));
+        }
+        if (body.get("finalAmount") != null && !s(body.get("finalAmount")).isBlank()) {
+            BigDecimal manual = bd(body.get("finalAmount"));
+            if (manual.signum() >= 0) total = money(manual);
+        }
+
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("mode", mode);
         out.put("modeName", modeName(mode));
         out.put("items", items);
         out.put("personCount", personCount);
+        out.put("gross", gross);
+        out.put("discount", discount.setScale(2, RoundingMode.HALF_UP));
         out.put("total", money(total));
         out.put("contractAmount", money(contractAmount));
         out.put("diff", money(total.subtract(contractAmount)));
@@ -382,6 +515,9 @@ public class UnitRegister1Controller {
         Map<String, Object> pv = (Map<String, Object>) previewR.getData();
         BigDecimal total = bd(pv.get("total"));
         if (total.compareTo(BigDecimal.ZERO) <= 0) return R.fail(BizCode.BIZ_ERROR, "本次结算金额为 0，无法生成结算单");
+        BigDecimal gross = bd(pv.get("gross"));
+        if (gross.compareTo(total) < 0) gross = total;
+        BigDecimal discountAmount = money(gross.subtract(total));
 
         String unitName = "";
         List<Map<String, Object>> us = rows("SELECT name FROM organization_archives WHERE organization_archives_id=?", unitId);
@@ -400,7 +536,7 @@ public class UnitRegister1Controller {
                         + " adjust_amount, mode_detail, memo, operator_name)"
                         + " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 id, no, unitId, unitName, periodStart, periodEnd,
-                personCount, total, BigDecimal.ZERO, total, BigDecimal.ZERO, total,
+                personCount, total, discountAmount, total, BigDecimal.ZERO, total,
                 0, "待结算", mode, s(body.get("contractId")), bd(pv.get("contractAmount")),
                 body.get("fixedPrice") == null ? null : bd(body.get("fixedPrice")),
                 body.get("fixedPeople") == null ? null : i(body.get("fixedPeople"), 0),
@@ -459,10 +595,8 @@ public class UnitRegister1Controller {
         String id = s(body.get("contractId"));
         String no = s(body.get("contractNo")).trim();
         if (no.isEmpty()) {
-            String year = new SimpleDateFormat("yyyy").format(new Date());
-            int cnt = 0;
-            try { cnt = rows("SELECT id FROM grp_contract WHERE contract_no LIKE ?", "HT" + year + "-%").size(); } catch (Exception ignored) { }
-            no = "HT" + year + "-" + String.format("%03d", cnt + 1);
+            // 规则：HT + 年份后两位 + 4 位流水，例如 HT260001
+            no = codeService.nextContractNo();
         }
         String start = body.get("startDate") == null ? today() : s(body.get("startDate"));
         String end = body.get("endDate") == null ? today() : s(body.get("endDate"));
@@ -512,9 +646,8 @@ public class UnitRegister1Controller {
         if (id.isBlank() || "0".equals(id)) {
             List<Map<String, Object>> dup = rows("SELECT organization_archives_id FROM organization_archives WHERE name=?", name);
             if (!dup.isEmpty()) return R.fail(BizCode.CONFLICT, "单位名称已存在：" + name);
-            int cnt = 0;
-            try { cnt = rows("SELECT organization_archives_id FROM organization_archives").size(); } catch (Exception ignored) { }
-            String code = "DW" + String.format("%06d", cnt + 1);
+            // 规则：DW + 6 位流水（统一走 sys_no_seq 流水表，避免按条数生成撞号）
+            String code = codeService.nextUnitCode();
             long pk = idSeq.incrementAndGet();
             jdbc.update("INSERT INTO organization_archives (organization_archives_id, organization_code, name,"
                             + " organization_type_name, area, industry_category, enterprise_scale, credit_code, legal_person,"

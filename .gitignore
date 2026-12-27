@@ -48,3 +48,33 @@ desktop.ini
 0).length
 window.__mockCheck
 x.innerText*
+
+# ================= Rasa 本地环境与训练产物（体积大，不入库） =================
+ai-assistant/rasa-zh-exam-bot/.venv/
+ai-assistant/rasa-zh-exam-bot/models/
+ai-assistant/rasa-zh-exam-bot/**/__pycache__/
+ai-assistant/rasa-zh-exam-bot/cache/
+rasa-run.log
+rasa-run.err.log
+rasa-train.log
+rasa-install.log
+rasa-train.err.log
+admin-assistant.log
+admin-assistant.err.log
+build-assistant.log
+
+# ================= 浏览器调试 profile 与运行残留 =================
+_run/cdp-profile*/
+_run/*.err
+_run/*.pid
+
+# ================= 数据库备份（含真实业务数据，不入库） =================
+**/backup-*.sql
+**/*_backup_*.sql
+_run/*backup*.sql
+
+# ================= 压缩包（源码目录已在库内） =================
+*.zip
+
+# ================= Rasa 训练缓存 =================
+ai-assistant/rasa-zh-exam-bot/.rasa/

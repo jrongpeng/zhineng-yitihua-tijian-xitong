@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>单位四界面 · 网页原型（10 版可选）</title>
+<style>
+  :root{--primary:#0D7C85;--primary-dk:#0A646C;--line:#E3EAED;--ink:#12262D;--ink2:#3D5A65;--faint:#8AA0A8;--bg:#F4F7FB}
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;background:var(--bg);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+  .wrap{height:100%;display:flex;flex-direction:column}
+  .bar{flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:9px 14px 6px;background:#fff;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .bar>b{font-size:14px}
+  .bar .sub{font-size:11.5px;color:var(--faint)}
+  .bar .sp{flex:1}
+  .bar a{font-size:12px;color:var(--primary);text-decoration:none}
+  .bar a:hover{text-decoration:underline}
+  .g{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:5px 14px;background:#fff;flex-wrap:wrap}
+  .g:last-of-type{padding-bottom:9px;border-bottom:1px solid var(--line)}
+  .g>span.gl{flex:0 0 auto;font-size:11px;color:#93A7AE;letter-spacing:.4px}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap}
+  .tab{height:28px;padding:0 11px;border:1px solid var(--line);background:#fff;border-radius:8px;font-size:12.5px;color:var(--ink2);cursor:pointer;transition:.12s}
+  .tab:hover{border-color:#BFD5D9;background:#F7FCFC}
+  .tab.on{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:600;box-shadow:0 2px 6px rgba(13,124,133,.25)}
+  .tab i{font-style:normal;opacity:.72;margin-right:5px;font-size:11px}
+  .desc{flex:0 0 auto;padding:7px 14px;background:#FBFDFD;border-bottom:1px solid var(--line);font-size:12px;color:var(--ink2);line-height:1.55}
+  .desc b{color:var(--primary-dk)}
+  .desc em{font-style:normal;color:#93A7AE}
+  iframe{flex:1;width:100%;border:0;display:block;background:#fff}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <b>单位登记 / 单位结算 / 单位人员导入 / 单位套餐 · 网页原型</b>
+    <span class="sub">10 版可选 · 每版四张表都能「新增 / 修改 / 删除」· 结算含「结算 / 反结算 + 按套餐 · 按人员 · 按项目」· ← → 键切换</span>
+    <span class="sp"></span>
+    <a id="open" href="unit-center-v1.html" target="_blank">新标签打开当前版 ↗</a>
+  </div>
+  <div class="g"><span class="gl">第一批</span><div class="tabs" id="tabs1"></div></div>
+  <div class="g"><span class="gl">第二批</span><div class="tabs" id="tabs2"></div></div>
+  <div class="desc" id="desc"></div>
+  <iframe id="fr" src="unit-center-v1.html"></iframe>
+</div>
+<script>
+var V=[
+  {f:'unit-center-v1.html',t:'主从四页签',g:1,d:'<b>主从四页签</b>：左侧常驻单位列表（搜索 + 全部/有合同/待结算筛选），右侧单位头部 + 四个页签「单位登记 / 单位结算 / 人员导入 / 单位套餐」。最常见、学习成本最低，四个界面共用同一个「当前单位」上下文。'},
+  {f:'unit-center-v2.html',t:'四步向导',g:1,d:'<b>四步向导</b>：把四件事串成办理流程——登记单位 → 导入人员 → 分配套餐 → 结算收费，顶部大步骤条，每步一张卡、底部上一步/下一步。新手按流程走不会漏项，办理一个单位像填一张单子。'},
+  {f:'unit-center-v3.html',t:'卡片工作台',g:1,d:'<b>卡片工作台</b>：顶部 5 个统计卡 + 合作单位卡片网格（在册/合同/待结算/完成率进度条），点卡片右侧滑出抽屉做四件事。单位多时按卡片扫一眼就能看出谁欠款、谁没建名单。'},
+  {f:'unit-center-v4.html',t:'表格行内展开',g:1,d:'<b>表格行内展开</b>：单位一行、全宽表格，点行首「＋」在行内展开 2×2 四块——单位登记、人员导入、套餐、结算都在展开区里直接办，不跳页、不弹窗。适合只看一个单位的连续操作。'},
+  {f:'unit-center-v5.html',t:'双左栏模块化',g:1,d:'<b>双左栏模块化</b>：最左图标栏切「登记 / 结算 / 导入 / 套餐」四个模块，第二栏是该模块下的单位列表，右侧整页内容随模块变化。四块彻底平级，谁找哪个功能一目了然。'},
+  {f:'unit-center-v6.html',t:'四象限看板',g:2,d:'<b>四象限看板</b>：2×2 四张卡并排（登记 / 结算 / 导入 / 套餐），每张卡内显示该块的关键几条，「查看全部」弹出大面板看完整内容。一屏看全四块状态，适合管理者巡看。'},
+  {f:'unit-center-v7.html',t:'合同办理单',g:2,d:'<b>合同办理单</b>：以合同为主线的横向流程带（合同 → 名单 → 套餐 → 结算）+ 左侧办理单摘要（单位、合同、经办人、应收/已收/待收）+ 右侧纸张式单据。像纸质办理单一样，打印出来就是一份凭证。'},
+  {f:'unit-center-v8.html',t:'树表密集',g:2,d:'<b>树表密集</b>：单位作为分组行、合同作为子行的一张树表，一屏能看到所有单位的所有合同与金额；点「详情」在表格下方弹出四栏紧凑面板（登记 / 导入 / 套餐 / 结算并排）。信息密度最高，老会计最爱。'},
+  {f:'unit-center-v9.html',t:'深色侧栏+操作面板',g:2,d:'<b>深色侧栏 + 操作面板</b>：深色左栏放模块入口与单位列表，中间是当前模块页面，右侧固定操作面板常驻（单位摘要、常用操作、待办提醒「2 人未分配套餐 / 1 人身份证缺失」）。掌上提醒，不会漏事。'},
+  {f:'unit-center-v10.html',t:'单列移动优先',g:2,d:'<b>单列移动优先</b>：最大 820 宽单列到底、卡片堆叠、粘底操作条，手机上直接能办四件事。同一个页面前台自助机、平板、手机都能用。'}
+];
+function pick(i){
+  document.querySelectorAll('.tab').forEach(function(t,j){t.classList.toggle('on',i===j)});
+  document.getElementById('fr').src=V[i].f;
+  document.getElementById('open').href=V[i].f;
+  document.getElementById('desc').innerHTML=V[i].d
+    + ' <em>｜四张表（单位档案 / 单位合同 / 人员名单 / 单位套餐）均可新增、修改、删除；结算可结算与反结算，并按套餐 / 按人员 / 按项目三种口径出明细。右下角「⚙ 操作台」任何版随时可调出全部操作。</em>'
+    + ' <em>（当前：'+V[i].t+'）</em>';
+  try{localStorage.setItem('uc_ver',i)}catch(e){}
+}
+[1,2].forEach(function(g){
+  var box=document.getElementById('tabs'+g);
+  box.innerHTML=V.map(function(v,i){
+    return v.g===g?'<button class="tab" onclick="pick('+i+')"><i>'+(i+1)+'</i>'+v.t+'</button>':'';
+  }).join('');
+});
+var init=0;
+try{init=Number(localStorage.getItem('uc_ver')||0)||0}catch(e){}
+pick(Math.min(init,V.length-1));
+document.addEventListener('keydown',function(e){
+  var c=V.findIndex(function(v){return document.getElementById('fr').src.indexOf(v.f)>=0});
+  if(e.key==='ArrowRight')pick(Math.min(c+1,V.length-1));
+  if(e.key==='ArrowLeft')pick(Math.max(c-1,0));
+});
+</script>
+</body>
+</html>

@@ -89,7 +89,8 @@ public class CheckSheetRefOptionController {
                 sql.append("AND c.exec_dept_id = ? ");
                 args.add(deptId.trim());
             }
-            sql.append("ORDER BY IFNULL(c.sort_no, 9999), c.id LIMIT 500");
+            // 科室升序 → 组合项目名称升序（GBK 序≈拼音），排序号只做兜底
+            sql.append("ORDER BY CONVERT(IFNULL(c.exec_dept_name,'') USING gbk), CONVERT(IFNULL(c.combo_name,'') USING gbk), IFNULL(c.sort_no, 9999), c.id LIMIT 500");
             for (Map<String, Object> r : jdbc.queryForList(sql.toString(), args.toArray())) {
                 out.add(optionRow(r, "combo_code", "combo_name", "exec_dept_id", "exec_dept_name", "sex_flag"));
             }

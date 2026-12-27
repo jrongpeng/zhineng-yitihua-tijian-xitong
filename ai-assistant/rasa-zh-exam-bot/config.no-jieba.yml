@@ -1,0 +1,39 @@
+# 同 config.yml，但完全不依赖 jieba（纯字符级特征）
+# 适用：镜像里装不了 jieba、或想先跑通再优化中文分词时
+recipe: default.v1
+language: zh
+
+pipeline:
+  - name: RegexEntityExtractor
+    use_lookup_tables: true
+    use_regexes: true
+    use_word_boundaries: false
+  - name: RegexFeaturizer
+  - name: LexicalSyntacticFeaturizer
+  - name: CountVectorsFeaturizer
+    analyzer: char_wb
+    min_ngram: 1
+    max_ngram: 4
+  - name: DIETClassifier
+    epochs: 150
+    constrain_similarities: true
+    entity_recognition: true
+    use_lookup_tables: true
+  - name: EntitySynonymMapper
+  - name: FallbackClassifier
+    threshold: 0.55
+    ambiguity_threshold: 0.1
+
+policies:
+  - name: RulePolicy
+    core_fallback_threshold: 0.35
+    core_fallback_action_name: action_default_fallback
+    enable_fallback_prediction: true
+  - name: MemoizationPolicy
+    max_history: 5
+  - name: TEDPolicy
+    max_history: 5
+    epochs: 60
+    constrain_similarities: true
+
+assistant_id: exam_assistant_zh_nojieba

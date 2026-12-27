@@ -1,0 +1,50 @@
+version: "3.1"
+
+stories:
+
+# 男性：完整问卷 → 出推荐
+- story: 男性问卷推荐套餐
+  steps:
+    - intent: greet
+    - action: utter_greet
+    - intent: ask_package_recommend
+    - action: package_quiz
+    - active_loop: package_quiz
+    - active_loop: null
+    - slot_was_set:
+        - requested_slot: null
+    - action: action_recommend_package
+    - intent: thanks
+    - action: utter_thanks
+
+# 女性：问卷中追加妇科选择
+- story: 女性问卷（含妇科选择）
+  steps:
+    - intent: ask_package_recommend
+    - action: package_quiz
+    - active_loop: package_quiz
+    - active_loop: null
+    - slot_was_set:
+        - requested_slot: null
+    - action: action_recommend_package
+
+# 先问步骤，再走问卷
+- story: 先查步骤再做问卷
+  steps:
+    - intent: ask_guide
+    - action: action_guide_answer
+    - intent: ask_package_recommend
+    - action: package_quiz
+    - active_loop: package_quiz
+    - active_loop: null
+    - slot_was_set:
+        - requested_slot: null
+    - action: action_recommend_package
+
+# 直接问判读
+- story: 直接判读异常值
+  steps:
+    - intent: ask_doctor_interpret
+    - action: action_doctor_interpret
+    - intent: goodbye
+    - action: utter_goodbye

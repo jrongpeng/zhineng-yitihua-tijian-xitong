@@ -125,7 +125,7 @@ public class V3Controller {
     @Operation(summary = "导检单与条码单模板列表")
     public R<List<Map<String, Object>>> slipTemplates() {
         List<Map<String, Object>> out = new ArrayList<>();
-        for (String type : List.of("GUIDE", "BARCODE")) {
+        for (String type : List.of("GUIDE", "BARCODE", "SETTLEMENT")) {
             out.add(loadTemplate(type));
         }
         return R.ok(out);
@@ -148,18 +148,23 @@ public class V3Controller {
         } catch (Exception e) {
             return R.fail(BizCode.PARAM_ERROR, "字段布局不是合法结构");
         }
+        boolean settle = "SETTLEMENT".equals(type);
         Map<String, Object> row = new LinkedHashMap<>();
         row.put("templateType", type);
-        row.put("templateName", str(body.get("templateName"), type.equals("GUIDE") ? "标准导检单" : "标准条码单"));
-        row.put("pageWidth", dec(body.get("pageWidth"), type.equals("GUIDE") ? 210 : 80));
-        row.put("pageHeight", dec(body.get("pageHeight"), type.equals("GUIDE") ? 297 : 50));
-        row.put("pageOrientation", str(body.get("pageOrientation"), "portrait"));
-        row.put("title", str(body.get("title"), type.equals("GUIDE") ? "体检导检单" : "体检条码单"));
-        row.put("fontSize", intVal(body.get("fontSize"), 13));
+        row.put("templateName", str(body.get("templateName"), settle ? "标准体检结算单（V2）"
+                : type.equals("GUIDE") ? "标准导检单" : "标准条码单"));
+        row.put("pageWidth", dec(body.get("pageWidth"), settle ? 210 : type.equals("GUIDE") ? 210 : 80));
+        row.put("pageHeight", dec(body.get("pageHeight"), settle ? 297 : type.equals("GUIDE") ? 297 : 50));
+        row.put("pageOrientation", str(body.get("pageOrientation"), settle ? "portrait"
+                : type.equals("GUIDE") ? "portrait" : "landscape"));
+        row.put("title", str(body.get("title"), settle ? "体 检 结 算 单"
+                : type.equals("GUIDE") ? "体检导检单" : "体检条码单"));
+        row.put("fontSize", intVal(body.get("fontSize"), settle ? 9 : type.equals("GUIDE") ? 13 : 12));
         row.put("fieldsJson", fieldsJson);
         row.put("barcodeStyle", str(body.get("barcodeStyle"), "CODE128"));
-        row.put("barcodeHeight", intVal(body.get("barcodeHeight"), 40));
-        row.put("barcodeShowText", bool(body.get("barcodeShowText")) ? 1 : 0);
+        row.put("barcodeHeight", intVal(body.get("barcodeHeight"), settle ? 34 : type.equals("GUIDE") ? 40 : 36));
+        // 结算单条码下方不再打印文字（用户口径：条码下面的字去掉）
+        row.put("barcodeShowText", settle ? 0 : bool(body.get("barcodeShowText")) ? 1 : 0);
         try {
             Object parsed = MAPPER.readValue(fieldsJson, Object.class);
             row.put("fields", parsed);
@@ -245,7 +250,7 @@ public class V3Controller {
                             + "page_height=VALUES(page_height),page_orientation=VALUES(page_orientation),title=VALUES(title),"
                             + "font_size=VALUES(font_size),fields_json=VALUES(fields_json),barcode_style=VALUES(barcode_style),"
                             + "barcode_height=VALUES(barcode_height),barcode_show_text=VALUES(barcode_show_text)",
-                    type.equals("GUIDE") ? 1L : 2L, type, row.get("templateName"), row.get("pageWidth"),
+                    "GUIDE".equals(type) ? 1L : "BARCODE".equals(type) ? 2L : 3L, type, row.get("templateName"), row.get("pageWidth"),
                     row.get("pageHeight"), row.get("pageOrientation"), row.get("title"), row.get("fontSize"),
                     fieldsJson, row.get("barcodeStyle"), row.get("barcodeHeight"), row.get("barcodeShowText"));
             return true;
@@ -326,26 +331,14 @@ public class V3Controller {
     @Operation(summary = "体检科室列表（含三项病史与全科体检标记）")
     public R<List<Map<String, Object>>> examDeptList() {
         List<Map<String, Object>> out = new ArrayList<>();
-        Set<String> dbNames = new HashSet<>();
-        boolean dbReady = false;
         try {
             for (Map<String, Object> r : jdbc.queryForList(
                     "SELECT * FROM sys_exam_dept WHERE is_deleted=0 ORDER BY sort_no,id")) {
                 out.add(examDeptRow(r));
-                dbNames.add(str(r.get("dept_name"), ""));
             }
-            dbReady = true;
-        } catch (Exception ignored) {
-            // 表未就绪：完全回落内存态
-        }
-        if (!dbReady) return R.ok(new ArrayList<>(store.examDepartments));
-        // DB 已就绪但未导入默认科室时，用内存态演示数据按名称补齐下拉选项（不重复、不覆盖 DB 记录）
-        for (Map<String, Object> m : store.examDepartments) {
-            String n = str(m.get("deptName"), "");
-            if (!n.isBlank() && !dbNames.contains(n)) {
-                out.add(new LinkedHashMap<>(m));
-                dbNames.add(n);
-            }
+        } catch (Exception e) {
+            // 表未就绪：返回空列表由前端显示空态，不再回落内存演示科室
+            return R.ok(new ArrayList<>());
         }
         out.sort(Comparator.comparingInt(m -> intVal(m.get("sortNo"), 0)));
         return R.ok(out);
@@ -1147,7 +1140,11 @@ public class V3Controller {
     // ==================== 内部工具 ====================
 
     private static String normalizeType(String t) {
-        return "BARCODE".equalsIgnoreCase(t) ? "BARCODE" : "GUIDE";
+        if (t == null) return "GUIDE";
+        String v = t.trim().toUpperCase();
+        if ("BARCODE".equals(v) || "条码单".equals(t) || "2".equals(v)) return "BARCODE";
+        if ("SETTLEMENT".equals(v) || "结算单".equals(t) || "体检结算单".equals(t) || "10".equals(v)) return "SETTLEMENT";
+        return "GUIDE";
     }
 
     private static String history(Object o) {

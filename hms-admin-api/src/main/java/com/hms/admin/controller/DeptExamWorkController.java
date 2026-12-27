@@ -77,10 +77,14 @@ public class DeptExamWorkController {
                     var claims = jwtTokenService.parse(auth.substring(7));
                     String name = claims.get("username", String.class);
                     if (name != null && !name.isBlank()) return name;
+                } else {
+                    log.warn("[DEPT-EXAM] 请求未携带 Authorization: Bearer，按匿名处理（页面里的 localStorage.hms_token 为空？）uri={}",
+                            attrs.getRequest().getRequestURI());
                 }
             }
-        } catch (Exception ignored) {
-            // 解析失败按匿名处理
+        } catch (Exception e) {
+            // 解析失败（最常见：token 已过期，access token 有效期 7200s）按匿名处理
+            log.warn("[DEPT-EXAM] token 解析失败，按匿名处理：{}", e.getMessage());
         }
         return "系统";
     }
@@ -90,6 +94,11 @@ public class DeptExamWorkController {
     @Operation(summary = "当前操作人员可检科室")
     @GetMapping("/allowed-depts")
     public R<?> allowedDepts() {
+        // 匿名（没带 token 或 token 已过期）时不再返回空表：明确报「未登录」，避免界面显示成「无可检科室」误导成权限没配
+        if ("系统".equals(operator())) {
+            throw new com.hms.common.exception.BizException(BizCode.NO_LOGIN,
+                    "未登录或登录已过期，请重新登录后在系统内打开科室体检1");
+        }
         List<Map<String, Object>> depts = resolveAllowedDepts();
         String current = depts.isEmpty() ? "" : s(depts.get(0).get("name"));
         return R.ok(Map.of("records", depts, "current", current));
@@ -269,14 +278,15 @@ public class DeptExamWorkController {
                         if (nm.isBlank()) continue;
                         Map<String, Object> it = pickExamItem(nm, dept, tplCodes);
                         Object sortNo = sb.get("sort_no");
+                        String subCode = it == null ? null : s(it.get("item_code"));
                         jdbc.update("INSERT INTO pe_dept_combo_item (combo_id, visit_no, dept_name, item_code, item_name,"
                                         + " unit, ref_range, templates, sort_no) VALUES (?,?,?,?,?,?,?,?,?)",
                                 comboId, c.get("visit"), dept,
-                                it == null ? null : s(it.get("item_code")),
+                                subCode,
                                 nm,
                                 it == null ? null : it.get("unit"),
                                 it == null ? null : it.get("ref_range"),
-                                (it == null ? "" : s(it.get("default_result"))) + "|正常范围",
+                                null,   /* 结果模板不落快照，读取时按 item_code 实时取 dept_result_template */
                                 sortNo == null ? 10 : sortNo);
                     }
                 }
@@ -289,7 +299,7 @@ public class DeptExamWorkController {
                     jdbc.update("INSERT INTO pe_dept_combo_item (combo_id, visit_no, dept_name, item_code, item_name,"
                             + " unit, ref_range, templates, sort_no)"
                             + " SELECT ?, ?, ?, ci.item_code, i.item_name, i.unit, i.ref_range,"
-                            + "   CONCAT(IFNULL(i.default_result,''),'|正常范围'), ci.sort_no*10"
+                            + "   NULL, ci.sort_no*10"
                             + " FROM pe_combo_item ci LEFT JOIN pe_exam_item i ON i.item_code=ci.item_code"
                             + " WHERE ci.combo_code=? AND NOT EXISTS (SELECT 1 FROM pe_dept_combo_item d"
                             + "   WHERE d.combo_id=? AND d.item_code=ci.item_code)"
@@ -308,6 +318,33 @@ public class DeptExamWorkController {
         } catch (Exception e) {
             log.warn("科室工作项物化失败 {} / {}: {}", visitNo, dept, e.getMessage());
         }
+    }
+
+    /**
+     * 批量取项目结果模板：item_code → "a|b"（多条用 | 连接）。
+     * 数据源只有一处 —— 「主数据 · 体检项目」维护的 dept_result_template（status_flag=1）；
+     * 项目没维护就没有，绝不再拼造「正常范围」之类的假模板。
+     */
+    private Map<String, String> tplMap(Collection<String> itemCodes) {
+        Map<String, String> out = new HashMap<>();
+        if (itemCodes == null || itemCodes.isEmpty()) return out;
+        String placeholders = String.join(",", Collections.nCopies(itemCodes.size(), "?"));
+        try {
+            List<Map<String, Object>> list = jdbc.queryForList(
+                    "SELECT item_code, template_text FROM dept_result_template"
+                            + " WHERE status_flag=1 AND IFNULL(template_text,'')<>''"
+                            + " AND item_code IN (" + placeholders + ")"
+                            + " ORDER BY item_code, sort_no, id", itemCodes.toArray());
+            for (Map<String, Object> r : list) {
+                String code = s(r.get("item_code"));
+                String txt = s(r.get("template_text"));
+                if (code.isBlank() || txt.isBlank()) continue;
+                out.merge(code, txt, (a, b) -> a + "|" + b);
+            }
+        } catch (Exception e) {
+            log.warn("读取结果模板失败: {}", e.getMessage());
+        }
+        return out;
     }
 
     /**
@@ -469,7 +506,8 @@ public class DeptExamWorkController {
                 + " IFNULL(discard_reason,'') AS discardReason, synced_flag AS syncedFlag"
                 + " FROM pe_dept_combo WHERE visit_no=? AND IFNULL(round_no,1)=?"
                 + (queryDept.isBlank() ? "" : " AND dept_name=?")
-                + " AND IFNULL(is_deleted,0)=0 ORDER BY dept_name, id",
+                + " AND IFNULL(is_deleted,0)=0 ORDER BY CONVERT(IFNULL(dept_name,'') USING gbk),"
+                + " CONVERT(IFNULL(combo_name,'') USING gbk), id",
                 queryDept.isBlank() ? new Object[]{no, rn} : new Object[]{no, rn, queryDept});
         for (Map<String, Object> c : combos) {
             c.put("statusText", statusText(s(c.get("examStatus"))));
@@ -479,8 +517,30 @@ public class DeptExamWorkController {
                     + " IFNULL(origin_value,'') AS originValue, IFNULL(origin_unit,'') AS originUnit,"
                     + " IFNULL(origin_ref,'') AS originRef, IFNULL(origin_hint,'') AS originHint,"
                     + " IFNULL(change_flag,'') AS changeFlag,"
-                    + " IFNULL(templates,'') AS templates, sort_no AS sortNo"
+                    + " sort_no AS sortNo"
                     + " FROM pe_dept_combo_item WHERE combo_id=? ORDER BY sort_no, id", c.get("comboId")));
+        }
+        // 结果模板只认「主数据 · 体检项目」里维护过的（dept_result_template），没维护就是空，前端不弹下拉
+        Set<String> tplItemCodes = new LinkedHashSet<>();
+        for (Map<String, Object> c : combos) {
+            Object its = c.get("items");
+            if (!(its instanceof List)) continue;
+            for (Object o : (List<?>) its) {
+                if (!(o instanceof Map)) continue;
+                String code = s(((Map<?, ?>) o).get("code"));
+                if (!code.isBlank()) tplItemCodes.add(code);
+            }
+        }
+        Map<String, String> tplByCode = tplMap(tplItemCodes);
+        for (Map<String, Object> c : combos) {
+            Object its = c.get("items");
+            if (!(its instanceof List)) continue;
+            for (Object o : (List<?>) its) {
+                if (!(o instanceof Map)) continue;
+                @SuppressWarnings("unchecked")
+                Map<String, Object> item = (Map<String, Object>) o;
+                item.put("templates", tplByCode.getOrDefault(s(item.get("code")), ""));
+            }
         }
         // 同一轮次内「同科室 + 同组合编码」只保留一条，避免脏数据把同一组合渲染成多张卡
         Map<String, Map<String, Object>> uniq = new LinkedHashMap<>();
@@ -507,6 +567,44 @@ public class DeptExamWorkController {
                 + " ORDER BY sort_no, id LIMIT 50", "%" + dept + "%");
         person.put("diagLib", diag);
         return R.ok(person);
+    }
+
+    /**
+     * 按诊断生成科室小结：把「医生建议」里的诊断交给后端，
+     * 只按诊断名称拼出可直接写进报告「科室小结」章节的文本（不带诊断库的建议文，避免小结过长）。
+     */
+    @Operation(summary = "按诊断生成科室小结")
+    @PostMapping("/summary/by-diagnosis")
+    public R<Map<String, Object>> summaryByDiagnosis(@RequestBody Map<String, Object> body) {
+        String no = s(body.get("no")).trim();
+        String dept = s(body.get("dept")).trim();
+        String label = dept.isEmpty() ? "本科室" : dept;
+        List<?> raw = body.get("diags") instanceof List<?> l ? l : Collections.emptyList();
+
+        List<String> names = new ArrayList<>();
+        for (Object o : raw) {
+            if (!(o instanceof Map<?, ?> m)) continue;
+            String code = s(m.get("code")).trim();
+            String txt = s(m.get("txt")).trim();
+            if (code.isEmpty() && txt.isEmpty()) continue;
+            // 「未见明显异常」这类占位诊断不参与生成，避免小结自相矛盾
+            if (txt.contains("未见明显异常")) continue;
+            if (!txt.isEmpty() && !names.contains(txt)) names.add(txt);
+        }
+        if (names.isEmpty()) {
+            Map<String, Object> empty = new LinkedHashMap<>();
+            empty.put("summary", label + "：本次检查未见明显异常。");
+            empty.put("diagCount", 0);
+            return R.ok(empty);
+        }
+
+        String summary = label + "：" + String.join("、", names) + "。";
+        log.info("[DEPT-EXAM] summary-by-diag no={} dept={} diags={} len={}", no, dept, names.size(), summary.length());
+
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("summary", summary);
+        out.put("diagCount", names.size());
+        return R.ok(out);
     }
 
     private static String statusText(String st) {

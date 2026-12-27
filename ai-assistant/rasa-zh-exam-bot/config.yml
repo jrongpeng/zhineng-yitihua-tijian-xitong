@@ -1,0 +1,58 @@
+# Rasa 3.6.x 中文配置（体检客服机器人）
+# 说明：本文件依赖 jieba（中文分词）。镜像 rasa/rasa:3.6.20-full 默认不带 jieba，
+#      首次使用请先执行 `pip install jieba`，或直接用同目录 config.no-jieba.yml。
+recipe: default.v1
+language: zh
+
+pipeline:
+  # 1) 中文分词：jieba（官方内置组件，需安装 jieba 包）
+  - name: JiebaTokenizer
+    dictionary_path: null
+
+  # 2) 正则/查表实体：用于科室、项目、指南主题、性别等封闭词表
+  - name: RegexEntityExtractor
+    use_lookup_tables: true
+    use_regexes: true
+    use_word_boundaries: false
+
+  - name: RegexFeaturizer
+  - name: LexicalSyntacticFeaturizer
+
+  # 3) 字符级 + 词级双特征，中文短句在字符级 char_wb 上最稳
+  - name: CountVectorsFeaturizer
+    analyzer: char_wb
+    min_ngram: 1
+    max_ngram: 4
+  # 词级特征：jieba 已在上游切好词，这里直接用 tokens（analyzer 只能是 word/char/char_wb）
+  - name: CountVectorsFeaturizer
+    analyzer: word
+    min_ngram: 1
+    max_ngram: 2
+
+  # 4) 意图分类 + 实体抽取（合并模型，小语料 CPU 可训）
+  - name: DIETClassifier
+    epochs: 120
+    constrain_similarities: true
+    entity_recognition: true
+    use_lookup_tables: true
+
+  - name: EntitySynonymMapper
+
+  # 5) 低置信度兜底：低于 0.55 走 fallback，不让机器人乱答
+  - name: FallbackClassifier
+    threshold: 0.55
+    ambiguity_threshold: 0.1
+
+policies:
+  - name: RulePolicy
+    core_fallback_threshold: 0.35
+    core_fallback_action_name: action_default_fallback
+    enable_fallback_prediction: true
+  - name: MemoizationPolicy
+    max_history: 5
+  - name: TEDPolicy
+    max_history: 5
+    epochs: 60
+    constrain_similarities: true
+
+assistant_id: exam_assistant_zh

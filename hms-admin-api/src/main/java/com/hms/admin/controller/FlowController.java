@@ -211,6 +211,90 @@ public class FlowController {
         return R.ok(map("visitNo", visitNo, "status", 3, "ok", true));
     }
 
+    /**
+     * 控制台看板：全部由业务表实时聚合，前端不再内置任何示例数字。
+     *
+     * <p>数据口径：今日 = 当天 00:00 起；状态按 pe_person.person_status 分组；
+     * 科室负载与阳性提示取 dept_result_record 当日已录结果。</p>
+     */
+    @GetMapping("/dashboard")
+    @RequiresPerm("exam:register:list")
+    @Operation(summary = "控制台看板统计")
+    public R<Map<String, Object>> dashboard() {
+        Map<String, Object> out = new LinkedHashMap<>();
+        long todayRegister = num("SELECT COUNT(*) FROM pe_exam_order WHERE DATE(register_time)=CURDATE()");
+        long todayArrived = num("SELECT COUNT(*) FROM pe_exam_order o LEFT JOIN pe_person p ON p.person_id=o.person_id "
+                + "WHERE DATE(o.register_time)=CURDATE() AND IFNULL(p.person_status,'10') NOT IN ('10','20')");
+        Map<String, Long> st = new LinkedHashMap<>();
+        for (Map<String, Object> row : jdbc.queryForList(
+                "SELECT IFNULL(p.person_status,'10') AS s, COUNT(*) AS c FROM pe_person p "
+                        + "JOIN pe_exam_order o ON o.person_id=p.person_id GROUP BY s")) {
+            st.put(str(row.get("s")), ((Number) row.get("c")).longValue());
+        }
+        long registered = st.getOrDefault("10", 0L) + st.getOrDefault("20", 0L);
+        long inExam = st.getOrDefault("30", 0L);
+        long preChief = st.getOrDefault("40", 0L);
+        long chief = st.getOrDefault("50", 0L) + st.getOrDefault("60", 0L);
+        long audit = st.getOrDefault("70", 0L);
+        long reportReady = st.getOrDefault("80", 0L) + st.getOrDefault("90", 0L);
+        long reportIssued = st.getOrDefault("100", 0L) + st.getOrDefault("110", 0L);
+
+        out.put("todayRegister", todayRegister);
+        out.put("todayArrived", todayArrived);
+        out.put("registered", registered);
+        out.put("inExam", inExam);
+        out.put("waitChief", preChief + chief + audit);
+        out.put("preChief", preChief);
+        out.put("chief", chief);
+        out.put("audit", audit);
+        out.put("reportReady", reportReady);
+        out.put("reportIssued", reportIssued);
+        out.put("statusCounts", st);
+
+        // 近 7 日登记 / 到检
+        List<Map<String, Object>> trend = new ArrayList<>();
+        for (Map<String, Object> row : jdbc.queryForList(
+                "SELECT DATE(o.register_time) AS d, COUNT(*) AS reg, "
+                        + "SUM(CASE WHEN IFNULL(p.person_status,'10') NOT IN ('10','20') THEN 1 ELSE 0 END) AS arr "
+                        + "FROM pe_exam_order o LEFT JOIN pe_person p ON p.person_id=o.person_id "
+                        + "WHERE o.register_time >= DATE_SUB(CURDATE(), INTERVAL 6 DAY) "
+                        + "GROUP BY d ORDER BY d")) {
+            trend.add(map("date", String.valueOf(row.get("d")), "reg", row.get("reg"), "arr", row.get("arr")));
+        }
+        out.put("trend", trend);
+
+        // 科室负载：当日各科室已录结果人数
+        List<Map<String, Object>> deptLoad = new ArrayList<>();
+        for (Map<String, Object> row : jdbc.queryForList(
+                "SELECT dept_name AS n, COUNT(DISTINCT visit_no) AS c FROM dept_result_record "
+                        + "WHERE DATE(created_at)=CURDATE() AND dept_name IS NOT NULL "
+                        + "GROUP BY dept_name ORDER BY c DESC LIMIT 8")) {
+            deptLoad.add(map("name", str(row.get("n")), "done", row.get("c")));
+        }
+        out.put("deptLoad", deptLoad);
+
+        // 各科室当日阳性提示数
+        List<Map<String, Object>> positiveByDept = new ArrayList<>();
+        for (Map<String, Object> row : jdbc.queryForList(
+                "SELECT dept_name AS n, COUNT(DISTINCT visit_no) AS c FROM dept_result_record "
+                        + "WHERE DATE(created_at)=CURDATE() AND positive_flag='阳性' AND dept_name IS NOT NULL "
+                        + "GROUP BY dept_name ORDER BY c DESC LIMIT 8")) {
+            positiveByDept.add(map("name", str(row.get("n")), "count", row.get("c")));
+        }
+        out.put("positiveByDept", positiveByDept);
+
+        // 异常与风险：最近 5 条需确认的阳性
+        List<Map<String, Object>> risks = new ArrayList<>();
+        for (Map<String, Object> row : jdbc.queryForList(
+                "SELECT visit_no, item_name, abnormal FROM dept_result_record "
+                        + "WHERE positive_flag='阳性' ORDER BY created_at DESC LIMIT 5")) {
+            risks.add(map("visitNo", str(row.get("visit_no")), "item", str(row.get("item_name")), "lv", str(row.get("abnormal"))));
+        }
+        out.put("risks", risks);
+
+        return R.ok(out);
+    }
+
     /** 报告预览数据：按体检号聚合人员 + 组合项目结果，供前端渲染报告。 */
     @GetMapping("/report/detail")
     @RequiresPerm("report:export")
@@ -259,8 +343,12 @@ public class FlowController {
         return k == null ? 0 : k.longValue();
     }
 
-    private static boolean has(String v) { return v != null && !v.trim().isEmpty(); }
-    private static String str(Object v) { return v == null ? "" : String.valueOf(v).trim(); }
+    private long num(String sql, Object... args) {
+        Long v = jdbc.queryForObject(sql, Long.class, args);
+        return v == null ? 0L : v;
+    }
+
+    private static boolean has(String v) { return v != null && !v.trim().isEmpty(); }    private static String str(Object v) { return v == null ? "" : String.valueOf(v).trim(); }
     private static Map<String, Object> map(Object... kv) {
         Map<String, Object> m = new LinkedHashMap<>();
         for (int i = 0; i < kv.length; i += 2) m.put(String.valueOf(kv[i]), kv[i + 1]);

@@ -63,7 +63,40 @@ public class AuthController {
         data.put("accessToken", access);
         data.put("refreshToken", refresh);
         data.put("tokenType", "Bearer");
-        data.put("expiresIn", 7200);
+        data.put("expiresIn", 43200);
+        data.put("userInfo", user);
+        return R.ok(data);
+    }
+
+    /**
+     * 用 refresh token 换新的 access token（前端 access token 过期后自动续期，避免打断操作）。
+     *
+     * @param body 参数 refreshToken
+     * @return 新 accessToken、refreshToken、用户信息
+     */
+    @PostMapping("/refresh")
+    @Operation(summary = "刷新令牌", description = "refresh token 有效期内换取新的 access token，权限重新加载")
+    public R<Map<String, Object>> refresh(@RequestBody Map<String, Object> body) {
+        String refresh = String.valueOf(body.getOrDefault("refreshToken", ""));
+        if (refresh.isEmpty()) {
+            throw new BizException(BizCode.NO_LOGIN, "缺少 refreshToken，请重新登录");
+        }
+        var claims = jwtTokenService.parse(refresh);
+        if (!Constants.REFRESH_TOKEN_TYPE.equals(claims.get("tokenType", String.class))) {
+            throw new BizException(BizCode.NO_LOGIN, "令牌类型不正确，请重新登录");
+        }
+        long userId = Long.parseLong(claims.get("userId", String.class));
+        int userType = claims.get("userType", Integer.class) == null ? 1 : claims.get("userType", Integer.class);
+        LoginUser user = loginService.reload(userId, userType);
+        String access = jwtTokenService.issueAdminAccessToken(
+                user.getUserId(), user.getUsername(), user.getInstitutionId(),
+                user.getUserType(), user.getPermissions(), user.getDataLevel(),
+                user.getCampusId(), user.getCompanyId());
+        Map<String, Object> data = new HashMap<>();
+        data.put("accessToken", access);
+        data.put("refreshToken", jwtTokenService.issueAdminRefreshToken(user.getUserId(), user.getInstitutionId()));
+        data.put("tokenType", "Bearer");
+        data.put("expiresIn", 43200);
         data.put("userInfo", user);
         return R.ok(data);
     }

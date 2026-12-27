@@ -77,7 +77,6 @@ public class V2DataStore {
         initContracts();
         initFilterConfig();
         initSlipTemplates();
-        initExamDepartments();
         initV5Relations();
     }
 
@@ -238,31 +237,6 @@ public class V2DataStore {
         barcode.put("fontSize", 12);
         barcode.put("barcodeHeight", 36);
         slipTemplates.put("BARCODE", barcode);
-    }
-
-    /** V3：体检科室（图一「编辑科室」字段：含三项病史与全科体检标记）。 */
-    private void initExamDepartments() {
-        examDepartments.add(examDept("ED-001", "一般检查", 1, "身高体重血压等基础检查", "否", "无", "无", "无"));
-        examDepartments.add(examDept("ED-002", "内科", 2, "内科常规查体", "否", "有", "有", "有"));
-        examDepartments.add(examDept("ED-003", "外科", 3, "外科常规查体", "否", "有", "无", "有"));
-        examDepartments.add(examDept("ED-004", "检验科", 4, "采血与生化检验", "是", "无", "无", "无"));
-        examDepartments.add(examDept("ED-005", "影像科", 5, "DR / CT / 超声", "是", "无", "无", "无"));
-    }
-
-    private Map<String, Object> examDept(String id, String name, int sortNo, String remark,
-                                         String generalFlag, String disease, String family, String surgery) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("id", id);
-        m.put("deptCode", String.format("KS%06d", 900000 + sortNo));  // 演示数据编码，避开自动生成序列
-        m.put("deptName", name);
-        m.put("sortNo", sortNo);
-        m.put("remark", remark);
-        m.put("generalFlag", generalFlag);
-        m.put("diseaseHistory", disease);
-        m.put("familyHistory", family);
-        m.put("surgeryHistory", surgery);
-        m.put("status", 1);
-        return m;
     }
 
     private void initContracts() {

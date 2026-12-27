@@ -1,0 +1,91 @@
+version: "3.1"
+
+rules:
+
+# ---------- 基础对话 ----------
+- rule: 打招呼
+  steps:
+    - intent: greet
+    - action: utter_greet
+
+- rule: 道谢
+  steps:
+    - intent: thanks
+    - action: utter_thanks
+
+- rule: 结束
+  steps:
+    - intent: goodbye
+    - action: utter_goodbye
+
+- rule: 超出范围
+  steps:
+    - intent: out_of_scope
+    - action: utter_out_of_scope
+
+- rule: 低置信度兜底
+  steps:
+    - intent: nlu_fallback
+    - action: utter_default
+
+# ---------- 能力①：问卷推荐套餐 ----------
+- rule: 启动套餐问卷
+  steps:
+    - intent: ask_package_recommend
+    - action: package_quiz
+    - active_loop: package_quiz
+
+- rule: 问卷填完出推荐
+  condition:
+    - active_loop: package_quiz
+  steps:
+    - action: package_quiz
+    - active_loop: null
+    - slot_was_set:
+        - requested_slot: null
+    - action: action_recommend_package
+
+# ---------- 能力②：操作指南（任何时候可打断） ----------
+- rule: 查操作步骤
+  steps:
+    - intent: ask_guide
+    - action: action_guide_answer
+
+- rule: 问卷中查操作步骤，答完继续问卷
+  condition:
+    - active_loop: package_quiz
+  steps:
+    - intent: ask_guide
+    - action: action_guide_answer
+    - action: package_quiz
+    - active_loop: package_quiz
+
+# ---------- 能力③：主检判读 ----------
+- rule: 判读异常值
+  steps:
+    - intent: ask_doctor_interpret
+    - action: action_doctor_interpret
+
+- rule: 问卷中判读异常值，答完继续问卷
+  condition:
+    - active_loop: package_quiz
+  steps:
+    - intent: ask_doctor_interpret
+    - action: action_doctor_interpret
+    - action: package_quiz
+    - active_loop: package_quiz
+
+# ---------- 能力④：报告排障 ----------
+- rule: 报告排障
+  steps:
+    - intent: ask_report_trouble
+    - action: action_report_trouble
+
+- rule: 问卷中报告排障，答完继续问卷
+  condition:
+    - active_loop: package_quiz
+  steps:
+    - intent: ask_report_trouble
+    - action: action_report_trouble
+    - action: package_quiz
+    - active_loop: package_quiz

@@ -1,0 +1,28 @@
+import fs from 'fs';
+const PORT = 9333;
+const tabs = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
+const target = tabs.find((t) => t.type === 'page');
+const ws = new WebSocket(target.webSocketDebuggerUrl);
+let seq = 0; const pending = new Map();
+function send(m, p = {}) { return new Promise((res, rej) => { const id = ++seq; pending.set(id, { res, rej }); ws.send(JSON.stringify({ id, method: m, params: p })); }); }
+ws.onmessage = (ev) => { const m = JSON.parse(ev.data); if (m.id && pending.has(m.id)) { const p = pending.get(m.id); pending.delete(m.id); m.error ? p.rej(new Error(JSON.stringify(m.error))) : p.res(m.result); } };
+await new Promise((r) => (ws.onopen = r));
+await send('Page.enable'); await send('Runtime.enable');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const ev2 = (e) => send('Runtime.evaluate', { expression: e, returnByValue: true, awaitPromise: true }).then((r) => r.result.value ?? r.result.description ?? '');
+const shot = async (p) => { const s = await send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(p, Buffer.from(s.data, 'base64')); };
+await send('Emulation.setDeviceMetricsOverride', { width: 1600, height: 1000, deviceScaleFactor: 1, mobile: false });
+await send('Page.reload', { ignoreCache: false });
+await sleep(6000);
+const S = `document.querySelector('.ur1').__vueParentComponent.setupState`;
+console.log('SET', await ev2(`(function(){var el=document.querySelector('.ur1'); if(!el) return 'nopage'; const s=el.__vueParentComponent.setupState; const u=s.units.find(function(x){return x.name.indexOf('测试单位2')>=0}); s.selId=u.id; s.openId=u.id; s.subTab='roster'; return 'ok'})()`));
+await sleep(1500);
+console.log('MG', await ev2(`(function(){const s=${S}; var c=(s.current.contracts||[])[0]; s.openPkgMgr(c); return 'ok'})()`));
+await sleep(1800);
+console.log('ED', await ev2(`(function(){const s=${S}; s.editPkg((s.current.pkgList||[])[0]); return 'ok'})()`));
+await sleep(2500);
+console.log('FORM', await ev2(`(function(){const s=${S}; return JSON.stringify({n:(s.pkgForm.items||[]).length, btns:[...document.querySelectorAll('.pickbar button')].map(function(b){return b.innerText.trim()})})})()`));
+await ev2(`document.querySelector('.pickbar').scrollIntoView({block:'center'})`);
+await sleep(600);
+await shot('D:/DownLoad/hms-parent/_design/unit-pkg-buttons.png');
+process.exit(0);

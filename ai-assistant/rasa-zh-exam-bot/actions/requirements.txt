@@ -1,0 +1,4 @@
+# Action Server 依赖
+# rasa-sdk 版本必须与 rasa 训练镜像主版本一致
+rasa-sdk==3.6.2
+requests==2.31.0

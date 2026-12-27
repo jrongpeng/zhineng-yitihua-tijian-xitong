@@ -1,0 +1,37 @@
+{
+  "type": "SETTLEMENT",
+  "visitNo": "TJDEMO20261224009",
+  "person": {
+    "visitNo": "TJDEMO20261224009",
+    "name": "王小娟",
+    "gender": "女",
+    "age": "38",
+    "registerDate": "2026-12-24 09:12",
+    "packageName": "女性健康套餐B（升级版）",
+    "companyName": "安庆市迎江区城东街道办事处"
+  },
+  "items": [
+    { "itemName": "一般检查", "deptName": "一般检查室", "unitPrice": 15, "discount": 1 },
+    { "itemName": "内科", "deptName": "内科", "unitPrice": 15, "discount": 1 },
+    { "itemName": "外科", "deptName": "外科", "unitPrice": 15, "discount": 1 },
+    { "itemName": "眼科", "deptName": "眼科", "unitPrice": 18, "discount": 1 },
+    { "itemName": "血常规（22项）", "deptName": "检验科", "unitPrice": 28, "discount": 1 },
+    { "itemName": "尿常规（11项）", "deptName": "检验科", "unitPrice": 15, "discount": 1 },
+    { "itemName": "肝功能（9项）", "deptName": "检验科", "unitPrice": 68, "discount": 1 },
+    { "itemName": "肾功能（4项）", "deptName": "检验科", "unitPrice": 56, "discount": 1 },
+    { "itemName": "血脂（4项）", "deptName": "检验科", "unitPrice": 48, "discount": 1 },
+    { "itemName": "空腹血糖", "deptName": "检验科", "unitPrice": 10, "discount": 1 },
+    { "itemName": "胸部正位片（DR）", "deptName": "放射科", "unitPrice": 75, "discount": 1 },
+    { "itemName": "腹部彩超（肝胆胰脾肾）", "deptName": "超声科", "unitPrice": 120, "discount": 0.9 },
+    { "itemName": "心电图（十二导）", "deptName": "心电图室", "unitPrice": 25, "discount": 1 }
+  ],
+  "totals": { "origin": 508, "discount": 12, "reduce": 0, "receivable": 496 },
+  "pay": { "mode": "PAY", "cash": 496, "change": 0, "payerLabel": "个人支付", "cashier": "admin" },
+  "invoice": {
+    "title": "安庆市迎江区城东街道办事处",
+    "taxNo": "12340802MB1A2C3D4E",
+    "tel": "0556-5512345",
+    "email": ""
+  },
+  "remark": ""
+}

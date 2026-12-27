@@ -8,7 +8,9 @@ import com.google.zxing.common.BitMatrix;
 import com.google.zxing.client.j2se.MatrixToImageWriter;
 import com.itextpdf.io.font.PdfEncodings;
 import com.itextpdf.io.image.ImageDataFactory;
+import com.itextpdf.kernel.colors.Color;
 import com.itextpdf.kernel.colors.ColorConstants;
+import com.itextpdf.kernel.colors.DeviceRgb;
 import com.itextpdf.kernel.font.PdfFont;
 import com.itextpdf.kernel.font.PdfFontFactory;
 import com.itextpdf.kernel.geom.PageSize;
@@ -151,6 +153,18 @@ public class PdfTemplateService {
                 case "PERSONAL_REPORT": return renderPersonalReport(body);
                 case "PERSONAL_REPORT_YZ": return renderPersonalReportYuzhong(body);
                 case "GROUP_REPORT": return renderGroupReport(body);
+                case "SETTLEMENT": {
+                    String style = s(body, "style").toUpperCase(Locale.ROOT);
+                    switch (style) {
+                        case "V1": return renderSettlement(body);
+                        case "V3": return renderSettlement3(body);
+                        case "V4": return renderSettlement4(body);
+                        case "V5": return renderSettlement5(body);
+                        case "V6": return renderSettlement6(body);
+                        case "V7": return renderSettlement7(body);
+                        default: return renderSettlement2(body);
+                    }
+                }
                 default: throw new IllegalArgumentException("不支持的 PDF 模板类型：" + type);
             }
         } finally {
@@ -173,6 +187,10 @@ public class PdfTemplateService {
             case "6": return "ELECTRONIC_REQUEST";
             case "7": return "ELECTRONIC_REQUEST";
             case "8": return "GROUP_REPORT";
+            case "10": return "SETTLEMENT";
+            case "SETTLEMENT": return "SETTLEMENT";
+            case "结算单": return "SETTLEMENT";
+            case "体检结算单": return "SETTLEMENT";
             case "导检单": return "GUIDE";
             case "条码单": return "BARCODE";
             case "检查单": return "CHECK_SHEET";
@@ -504,6 +522,1111 @@ public class PdfTemplateService {
         return baos.toByteArray();
     }
 
+    // ==================== 模板 8：体检结算单 ====================
+
+    /**
+     * 体检结算单（A4）：与导检单同一条打印通道出纸，不做浏览器预览。
+     *
+     * <p>amounts 由现场登记传入（项目明细 / 原价 / 优惠 / 减免 / 应收 / 实收 / 找零 / 支付方式），
+     * 结算收费分开模式下实收与找零为 0，只显示「收费台收款」。</p>
+     */
+    private byte[] renderSettlement(Map<String, Object> body) throws Exception {
+        Map<String, Object> p = person(body);
+        List<Map<String, Object>> rows = itemRows(body);
+        Map<String, Object> totals = mapOf(body.get("totals"));
+        Map<String, Object> pay = mapOf(body.get("pay"));
+        Map<String, Object> invoice = mapOf(body.get("invoice"));
+        String visitNo = s(p, "visitNo", "peNo", "examNo");
+        boolean paid = "PAY".equalsIgnoreCase(s(pay, "mode"));
+
+        ByteArrayOutputStream baos = new ByteArrayOutputStream(64 * 1024);
+        try (PdfWriter writer = new PdfWriter(baos);
+             PdfDocument pdf = new PdfDocument(writer);
+             Document doc = new Document(pdf, PageSize.A4)) {
+            doc.setMargins(30, 30, 30, 30);
+            doc.add(p(GuidePrintCenter.from(paramService).name(), 16, TextAlignment.CENTER));
+            doc.add(p("体 检 结 算 单", 15, TextAlignment.CENTER));
+            doc.add(spacer(4));
+
+            // 抬头行：左侧时间，右侧体检号条码（只出条码图，不带条码下方说明文字）
+            Table head = new Table(UnitValue.createPercentArray(new float[]{58, 42})).useAllAvailableWidth()
+                    .setBorder(Border.NO_BORDER);
+            Cell left = new Cell().setBorder(Border.NO_BORDER)
+                    .add(p(LocalDateTime.now().format(TS), 9, TextAlignment.LEFT));
+            head.addCell(left);
+            Cell right = new Cell().setBorder(Border.NO_BORDER).setTextAlignment(TextAlignment.RIGHT);
+            byte[] png = visitNo.isEmpty() ? null : code128(visitNo, 320, 78);
+            if (png != null) right.add(new Image(ImageDataFactory.create(png)).setWidth(150).setHeight(36));
+            head.addCell(right);
+            doc.add(head);
+            doc.add(spacer(6));
+
+            Table info = new Table(UnitValue.createPercentArray(new float[]{12, 38, 12, 38})).useAllAvailableWidth();
+            info.addCell(infoCell("体检号")); info.addCell(infoCell(visitNo));
+            info.addCell(infoCell("登记日期")); info.addCell(infoCell(s(p, "registerDate", "examDate", "date")));
+            info.addCell(infoCell("姓  名")); info.addCell(infoCell(s(p, "name", "personName")));
+            info.addCell(infoCell("性别/年龄")); info.addCell(infoCell((s(p, "gender", "sexText", "sex")
+                    + (s(p, "age").isEmpty() ? "" : " / " + s(p, "age"))).trim()));
+            info.addCell(infoCell("单  位")); info.addCell(infoCell(s(p, "companyName", "orgName", "unitName")));
+            info.addCell(infoCell("套  餐")); info.addCell(infoCell(s(p, "packageName", "comboName")));
+            doc.add(info);
+            doc.add(spacer(8));
+
+            Table table = new Table(UnitValue.createPercentArray(new float[]{7, 37, 18, 13, 10, 15})).useAllAvailableWidth();
+            for (String h : new String[]{"序号", "项目名称", "科室", "单价", "折扣", "应收"}) table.addHeaderCell(headerCell(h));
+            for (int i = 0; i < rows.size(); i++) {
+                Map<String, Object> r = rows.get(i);
+                double price = d(r.get("unitPrice"));
+                double disc = d(r.get("discount"));
+                if (disc <= 0) disc = 1;
+                boolean billing = !"false".equalsIgnoreCase(String.valueOf(r.get("billing")));
+                table.addCell(bodyCell(String.valueOf(i + 1), TextAlignment.CENTER));
+                table.addCell(bodyCell(s(r, "itemName", "name")));
+                table.addCell(bodyCell(s(r, "deptName", "place")));
+                table.addCell(bodyCell(money(price), TextAlignment.RIGHT));
+                table.addCell(bodyCell(String.format(Locale.ROOT, "%.1f", disc * 10), TextAlignment.CENTER));
+                table.addCell(bodyCell(billing ? money(price * disc) : "含", TextAlignment.RIGHT));
+            }
+            if (rows.isEmpty()) {
+                table.addCell(bodyCell("本期无收费项目", TextAlignment.CENTER, 6));
+            }
+            doc.add(table);
+            doc.add(spacer(6));
+
+            // 合计
+            Table sum = new Table(UnitValue.createPercentArray(new float[]{70, 30})).useAllAvailableWidth()
+                    .setBorder(Border.NO_BORDER);
+            Cell labels = new Cell().setBorder(Border.NO_BORDER)
+                    .add(p("项目合计（原价）", 9, TextAlignment.RIGHT))
+                    .add(p("套餐 / 折扣优惠", 9, TextAlignment.RIGHT))
+                    .add(p("减免", 9, TextAlignment.RIGHT))
+                    .add(p("应  收", 11, TextAlignment.RIGHT));
+            Cell values = new Cell().setBorder(Border.NO_BORDER)
+                    .add(p(money(d(totals.get("origin"))), 9, TextAlignment.RIGHT))
+                    .add(p("-" + money(d(totals.get("discount"))), 9, TextAlignment.RIGHT))
+                    .add(p("-" + money(d(totals.get("reduce"))), 9, TextAlignment.RIGHT))
+                    .add(p(money(d(totals.get("receivable"))), 11, TextAlignment.RIGHT));
+            sum.addCell(labels);
+            sum.addCell(values);
+            doc.add(sum);
+            doc.add(spacer(6));
+
+            // 收付：支付方式按「个人支付 / 单位支付」口径显示，不再显示具体收银方式
+            String payer = s(pay, "payerLabel");
+            if (payer.isEmpty()) payer = paid ? "个人支付" : "单位支付";
+            Table payT = new Table(UnitValue.createPercentArray(new float[]{25, 25, 25, 25})).useAllAvailableWidth();
+            if (paid) {
+                payT.addCell(bodyCell("实收：" + money(d(pay.get("cash")))));
+                payT.addCell(bodyCell("找零：" + money(d(pay.get("change")))));
+                payT.addCell(bodyCell("支付方式：" + payer));
+                payT.addCell(bodyCell("收费员：" + s(pay, "cashier")));
+            } else {
+                payT.addCell(bodyCell("支付方式：" + payer + "（收费台收款）", TextAlignment.LEFT, 4));
+            }
+            doc.add(payT);
+            doc.add(spacer(4));
+            String remark = s(body, "remark");
+            if (!remark.isEmpty()) doc.add(p("收费备注：" + remark, 9, TextAlignment.LEFT));
+
+            // 开票信息（填了才出）
+            String invTitle = s(invoice, "title");
+            if (!invTitle.isEmpty()) {
+                doc.add(spacer(6));
+                doc.add(p("开票信息", 10, TextAlignment.LEFT));
+                Table inv = new Table(UnitValue.createPercentArray(new float[]{12, 38, 12, 38})).useAllAvailableWidth();
+                inv.addCell(infoCell("发票抬头")); inv.addCell(infoCell(invTitle));
+                inv.addCell(infoCell("税  号")); inv.addCell(infoCell(s(invoice, "taxNo")));
+                inv.addCell(infoCell("电  话")); inv.addCell(infoCell(s(invoice, "tel")));
+                inv.addCell(infoCell("邮  箱")); inv.addCell(infoCell(s(invoice, "email")));
+                inv.addCell(infoCell("地  址")); inv.addCell(infoCell(s(invoice, "addr"), 3));
+                inv.addCell(infoCell("开户银行")); inv.addCell(infoCell(s(invoice, "bank")));
+                inv.addCell(infoCell("银行账号")); inv.addCell(infoCell(s(invoice, "acct")));
+                doc.add(inv);
+            }
+
+            doc.add(spacer(18));
+            doc.add(p("收费员：____________________        受检人签字：____________________        日期：____________________",
+                    10, TextAlignment.RIGHT));
+        }
+        return baos.toByteArray();
+    }
+
+    // ==================== 模板 8-2：体检结算单（第二版版式） ====================
+
+    /**
+     * 体检结算单 V2：无框线信息带 + 明细表 + 合计/大写金额 + 支付卡片。
+     *
+     * <p>与 V1 的差别：去掉满幅表格线，改成「抬头带 + 6 项信息带 + 明细表 + 右对齐合计 + 支付卡片 + 签字行」，
+     * 应收金额与人民币大写放在合计区右侧，方便柜台核对。数据口径与 V1 完全一致。</p>
+     */
+    private byte[] renderSettlement2(Map<String, Object> body) throws Exception {
+        Map<String, Object> p = person(body);
+        List<Map<String, Object>> rows = itemRows(body);
+        Map<String, Object> totals = mapOf(body.get("totals"));
+        Map<String, Object> pay = mapOf(body.get("pay"));
+        Map<String, Object> invoice = mapOf(body.get("invoice"));
+        String visitNo = s(p, "visitNo", "peNo", "examNo");
+        boolean paid = "PAY".equalsIgnoreCase(s(pay, "mode"));
+        String payer = s(pay, "payerLabel");
+        if (payer.isEmpty()) payer = paid ? "个人支付" : "单位支付";
+        double receivable = d(totals.get("receivable"));
+
+        // 版式来自 sys_slip_template 中 SETTLEMENT 行（报表模板表），表里没有行时用内置默认
+        SettleSpec spec = settlementSpec();
+        DeviceRgb accent = spec.accent();
+        DeviceRgb soft = spec.soft();
+        DeviceRgb line = spec.line();
+        DeviceRgb muted = spec.muted();
+        DeviceRgb ink = spec.ink();
+        Map<String, String> L = spec.labels;
+
+        ByteArrayOutputStream baos = new ByteArrayOutputStream(64 * 1024);
+        try (PdfWriter writer = new PdfWriter(baos);
+             PdfDocument pdf = new PdfDocument(writer);
+             Document doc = new Document(pdf, PageSize.A4)) {
+            doc.setMargins(24, 34, 20, 34);
+
+            // ① 抬头带：院名 + 标题 + 副标/时间，右侧体检号条码
+            Table head = new Table(UnitValue.createPercentArray(new float[]{64, 36})).useAllAvailableWidth()
+                    .setBorder(Border.NO_BORDER);
+            Cell hl = new Cell().setBorder(Border.NO_BORDER).setPaddingBottom(2);
+            if (spec.showOrg) {
+                String orgName = spec.orgName.isEmpty() ? GuidePrintCenter.from(paramService).name() : spec.orgName;
+                hl.add(p(orgName, 14, TextAlignment.LEFT).setBold().setFontColor(ink));
+            }
+            hl.add(p(spec.title, 17, TextAlignment.LEFT).setBold().setFontColor(accent).setMarginTop(2));
+            String sub = spec.subtitle;
+            if (spec.showTime) sub = (sub.isEmpty() ? "" : sub + "  ·  ") + LocalDateTime.now().format(TS);
+            if (!sub.isEmpty()) hl.add(p(sub, 8, TextAlignment.LEFT).setFontColor(muted));
+            head.addCell(hl);
+            Cell hr = new Cell().setBorder(Border.NO_BORDER).setTextAlignment(TextAlignment.RIGHT)
+                    .setVerticalAlignment(VerticalAlignment.TOP);
+            byte[] png = (!spec.showBarcode || visitNo.isEmpty()) ? null : code128(visitNo, 320, 76);
+            if (png != null) hr.add(new Image(ImageDataFactory.create(png)).setWidth(142).setHeight(spec.barcodeHeight));
+            head.addCell(hr);
+            doc.add(head);
+            doc.add(rule(accent, 1.4f));
+
+            // ② 信息带：字段、顺序、标签全部来自模板
+            Table info = new Table(UnitValue.createPercentArray(new float[]{11, 22, 11, 22, 12, 22}))
+                    .useAllAvailableWidth().setMarginTop(6);
+            int col = 0;
+            for (Map<String, Object> f : spec.info) {
+                String key = str(f.get("key"), "");
+                if (key.isEmpty()) continue;
+                // 单位跟日期同排、套餐独占一排，长文本不折行
+                int span = "pkg".equals(key) ? 5 : "unit".equals(key) ? 3 : 1;
+                if (col + 1 + span > 6) {
+                    for (int i = col; i < 6; i++) info.addCell(new Cell().setBorder(Border.NO_BORDER));
+                    col = 0;
+                }
+                kv(info, str(f.get("label"), ""), settleInfoValue(key, p, pay, payer), muted, ink, span);
+                col += 1 + span;
+            }
+            if (col > 0 && col < 6) {
+                for (int i = col; i < 6; i++) info.addCell(new Cell().setBorder(Border.NO_BORDER));
+            }
+            doc.add(info);
+            doc.add(spacer(8));
+
+            // ③ 明细表：列定义（key/标签/列宽/对齐）来自模板
+            int colCount = Math.max(1, spec.columns.size());
+            float[] widths = new float[colCount];
+            for (int i = 0; i < colCount; i++) {
+                widths[i] = num(spec.columns.get(i).get("w"), 100f / colCount);
+            }
+            Table table = new Table(UnitValue.createPercentArray(widths)).useAllAvailableWidth();
+            for (Map<String, Object> c : spec.columns) {
+                table.addHeaderCell(new Cell().add(p(str(c.get("label"), ""), 8.5f, TextAlignment.CENTER).setFontColor(muted))
+                        .setBackgroundColor(soft).setBorder(Border.NO_BORDER)
+                        .setBorderBottom(new SolidBorder(accent, 0.9f)).setPadding(4)
+                        .setVerticalAlignment(VerticalAlignment.MIDDLE));
+            }
+            for (int i = 0; i < rows.size(); i++) {
+                Map<String, Object> r = rows.get(i);
+                double disc = rowDisc(r);
+                for (Map<String, Object> c : spec.columns) {
+                    String key = str(c.get("key"), "");
+                    DeviceRgb color = ink;
+                    if ("deptName".equals(key)) color = muted;
+                    if ("discount".equals(key)) color = disc < 1 ? accent : muted;
+                    cell(table, settleCellValue(r, key, i), alignOf(str(c.get("align"), "left")), line, color,
+                            "itemName".equals(key) ? spec.fontSize : spec.fontSize - 0.5f);
+                }
+            }
+            if (rows.isEmpty()) {
+                table.addCell(new Cell(1, colCount).add(p("本次无收费项目", 9, TextAlignment.CENTER).setFontColor(muted))
+                        .setBorder(Border.NO_BORDER).setPadding(12));
+            }
+            doc.add(table);
+            doc.add(spacer(8));
+
+            // ④ 合计区：右对齐金额 + 大写
+            Table sumWrap = new Table(UnitValue.createPercentArray(new float[]{52, 48})).useAllAvailableWidth()
+                    .setBorder(Border.NO_BORDER);
+            Cell leftBlank = new Cell().setBorder(Border.NO_BORDER);
+            if (spec.showAmountWords) {
+                leftBlank.add(p(L.getOrDefault("words", "金额大写：") + upperAmount(receivable), 9, TextAlignment.LEFT).setFontColor(muted));
+            }
+            sumWrap.addCell(leftBlank);
+
+            Cell right = new Cell().setBorder(Border.NO_BORDER).setPadding(0);
+            Table sum = new Table(UnitValue.createPercentArray(new float[]{55, 45})).useAllAvailableWidth().setBorder(Border.NO_BORDER);
+            sumLine(sum, L.getOrDefault("origin", "项目合计（原价）"), money(d(totals.get("origin"))), muted, ink, 8.5f);
+            if (d(totals.get("discount")) > 0) {
+                sumLine(sum, L.getOrDefault("discount", "套餐 / 折扣优惠"), "-" + money(d(totals.get("discount"))), muted, ink, 8.5f);
+            }
+            if (d(totals.get("reduce")) > 0) {
+                sumLine(sum, L.getOrDefault("reduce", "减免"), "-" + money(d(totals.get("reduce"))), muted, ink, 8.5f);
+            }
+            sumLine(sum, L.getOrDefault("receivable", "应　收"), money(receivable), muted, accent, 15f);
+            right.add(sum);
+            sumWrap.addCell(right);
+            doc.add(sumWrap);
+            doc.add(spacer(10));
+
+            // ⑤ 支付卡片
+            if (spec.showPayCard) {
+                Table card = new Table(UnitValue.createPercentArray(new float[]{25, 25, 25, 25})).useAllAvailableWidth();
+                payCard(card, L.getOrDefault("cash", "实收金额"), paid ? money(d(pay.get("cash"))) : "—", soft, ink, muted);
+                payCard(card, L.getOrDefault("change", "找　零"), paid ? money(d(pay.get("change"))) : "—", soft, ink, muted);
+                payCard(card, L.getOrDefault("payer", "支付方式"), paid ? payer : payer + "（收费台收款）", soft, accent, muted);
+                payCard(card, L.getOrDefault("cashier", "收费员"), s(pay, "cashier"), soft, ink, muted);
+                doc.add(card);
+                doc.add(spacer(6));
+            }
+
+            String remark = s(body, "remark");
+            if (!remark.isEmpty()) doc.add(p("备注：" + remark, 9, TextAlignment.LEFT).setFontColor(muted));
+
+            // ⑥ 开票信息（填了才出）
+            String invTitle = s(invoice, "title");
+            if (spec.showInvoice && !invTitle.isEmpty()) {
+                doc.add(spacer(6));
+                doc.add(p("开 票 信 息", 8.5f, TextAlignment.LEFT).setFontColor(muted));
+                Table inv = new Table(UnitValue.createPercentArray(new float[]{11, 39, 11, 39}))
+                        .useAllAvailableWidth().setMarginTop(2);
+                kvOpt(inv, "发票抬头", invTitle, muted, ink);
+                kvOpt(inv, "税　号", s(invoice, "taxNo"), muted, ink);
+                kvOpt(inv, "电　话", s(invoice, "tel"), muted, ink);
+                kvOpt(inv, "邮　箱", s(invoice, "email"), muted, ink);
+                kvOpt(inv, "开户银行", s(invoice, "bank"), muted, ink);
+                kvOpt(inv, "银行账号", s(invoice, "acct"), muted, ink);
+                doc.add(inv);
+            }
+
+            // ⑦ 页脚（签字行按用户要求去掉，只留一条细线与页码）
+            if (spec.showFooter) {
+                doc.add(spacer(12));
+                doc.add(rule(line, 0.7f));
+                doc.add(p(L.getOrDefault("footer", "第 1 页 · 共 1 页"), 7.5f, TextAlignment.CENTER).setFontColor(muted));
+            }
+        }
+        return baos.toByteArray();
+    }
+
+    // ==================== 结算单模板：读数 sys_slip_template(SETTLEMENT) ====================
+
+    /** 结算单版式定义；默认值即现网第二版版式，可被报表模板表里的 SETTLEMENT 行整体覆盖。 */
+    private static final class SettleSpec {
+        String title = "体 检 结 算 单";
+        String subtitle = "SETTLEMENT";
+        String orgName = "";
+        int fontSize = 9;
+        boolean showOrg = true;
+        boolean showSubtitle = true;
+        boolean showTime = true;
+        boolean showBarcode = true;
+        boolean showInvoice = true;
+        boolean showPayCard = true;
+        boolean showFooter = true;
+        boolean showAmountWords = true;
+        float barcodeHeight = 34f;
+        String accentHex = "0d7c85";
+        String softHex = "f4f7f6";
+        String lineHex = "d6dedb";
+        String mutedHex = "707c78";
+        String inkHex = "1c2623";
+        List<Map<String, Object>> info = new ArrayList<>();
+        List<Map<String, Object>> columns = new ArrayList<>();
+        Map<String, String> labels = new LinkedHashMap<>();
+
+        DeviceRgb accent() { return rgb(accentHex, new DeviceRgb(13, 124, 133)); }
+        DeviceRgb soft() { return rgb(softHex, new DeviceRgb(244, 247, 246)); }
+        DeviceRgb line() { return rgb(lineHex, new DeviceRgb(214, 222, 219)); }
+        DeviceRgb muted() { return rgb(mutedHex, new DeviceRgb(112, 124, 120)); }
+        DeviceRgb ink() { return rgb(inkHex, new DeviceRgb(28, 38, 35)); }
+    }
+
+    private static volatile SettleSpec settleSpecCache;
+    private static volatile long settleSpecAt;
+
+    private static DeviceRgb rgb(String hex, DeviceRgb fallback) {
+        if (hex == null) return fallback;
+        String v = hex.trim().replace("#", "");
+        if (v.length() != 6) return fallback;
+        try {
+            return new DeviceRgb(Integer.parseInt(v.substring(0, 2), 16),
+                    Integer.parseInt(v.substring(2, 4), 16),
+                    Integer.parseInt(v.substring(4, 6), 16));
+        } catch (Exception e) {
+            return fallback;
+        }
+    }
+
+    /** 内置默认版式（等同第二版），表里没有模板行时使用。 */
+    private SettleSpec defaultSettleSpec() {
+        SettleSpec s = new SettleSpec();
+        s.info.add(infoItem("visitNo", "体检号"));
+        s.info.add(infoItem("name", "姓　名"));
+        s.info.add(infoItem("sexAge", "性别/年龄"));
+        s.info.add(infoItem("date", "登记日期"));
+        s.info.add(infoItem("unit", "单　位"));
+        s.info.add(infoItem("pkg", "套　餐"));
+        s.columns.add(colDef("index", "序号", 7, "center"));
+        s.columns.add(colDef("itemName", "项目名称", 38, "left"));
+        s.columns.add(colDef("deptName", "科室", 19, "left"));
+        s.columns.add(colDef("unitPrice", "单价", 12, "right"));
+        s.columns.add(colDef("discount", "折扣", 8, "center"));
+        s.columns.add(colDef("amount", "金额", 16, "right"));
+        s.labels.put("origin", "项目合计（原价）");
+        s.labels.put("discount", "套餐 / 折扣优惠");
+        s.labels.put("reduce", "减免");
+        s.labels.put("receivable", "应　收");
+        s.labels.put("cash", "实收金额");
+        s.labels.put("change", "找　零");
+        s.labels.put("payer", "支付方式");
+        s.labels.put("cashier", "收费员");
+        s.labels.put("words", "金额大写：");
+        s.labels.put("footer", "第 1 页 · 共 1 页");
+        return s;
+    }
+
+    private Map<String, Object> infoItem(String key, String label) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("key", key);
+        m.put("label", label);
+        return m;
+    }
+
+    private Map<String, Object> colDef(String key, String label, float w, String align) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("key", key);
+        m.put("label", label);
+        m.put("w", w);
+        m.put("align", align);
+        return m;
+    }
+
+    /** 读报表模板表里的结算单模板（10 分钟快照，保存模板后走 invalidateTemplate 立即生效）。 */
+    private SettleSpec settlementSpec() {
+        SettleSpec cached = settleSpecCache;
+        if (cached != null && System.currentTimeMillis() - settleSpecAt < SNAPSHOT_TTL_MS) return cached;
+        SettleSpec spec = defaultSettleSpec();
+        if (jdbc != null) {
+            try {
+                List<Map<String, Object>> rs = jdbc.queryForList(
+                        "SELECT title,font_size,barcode_height,barcode_show_text,fields_json "
+                                + "FROM sys_slip_template WHERE template_type='SETTLEMENT'");
+                if (!rs.isEmpty()) applySettleSpec(spec, rs.get(0));
+            } catch (Exception e) {
+                LOGGER.debug("[PDF-TPL] 读取结算单模板失败，用内置版式：{}", e.getMessage());
+            }
+        }
+        settleSpecCache = spec;
+        settleSpecAt = System.currentTimeMillis();
+        return spec;
+    }
+
+    /** 把报表模板行（含 fields_json）叠加到默认版式上。 */
+    @SuppressWarnings("unchecked")
+    private void applySettleSpec(SettleSpec spec, Map<String, Object> row) {
+        String title = str(row.get("title"), "");
+        if (!title.isEmpty()) spec.title = title;
+        int fs = (int) num(row.get("font_size"), spec.fontSize);
+        if (fs >= 6 && fs <= 24) spec.fontSize = fs;
+        float bh = num(row.get("barcode_height"), spec.barcodeHeight);
+        if (bh > 0) spec.barcodeHeight = bh;
+        spec.showBarcode = num(row.get("barcode_show_text"), 0) >= 0 && true; // 条码始终出，文字不再打印
+        String json = str(row.get("fields_json"), "");
+        if (json.isEmpty()) return;
+        try {
+            Object root = JSON.readValue(json, Object.class);
+            if (!(root instanceof Map)) return;
+            Map<String, Object> m = (Map<String, Object>) root;
+            String v;
+            if ((v = str(m.get("title"), "")).length() > 0) spec.title = v;
+            if ((v = str(m.get("subtitle"), "")).length() > 0) spec.subtitle = v;
+            if ((v = str(m.get("orgName"), "")).length() > 0) spec.orgName = v;
+            spec.fontSize = (int) num(m.get("fontSize"), spec.fontSize);
+            spec.showOrg = boolOr(m.get("showOrg"), spec.showOrg);
+            spec.showSubtitle = boolOr(m.get("showSubtitle"), spec.showSubtitle);
+            spec.showTime = boolOr(m.get("showTime"), spec.showTime);
+            spec.showBarcode = boolOr(m.get("showBarcode"), spec.showBarcode);
+            spec.showInvoice = boolOr(m.get("showInvoice"), spec.showInvoice);
+            spec.showPayCard = boolOr(m.get("showPayCard"), spec.showPayCard);
+            spec.showFooter = boolOr(m.get("showFooter"), spec.showFooter);
+            spec.showAmountWords = boolOr(m.get("showAmountWords"), spec.showAmountWords);
+            Map<String, Object> colors = m.get("colors") instanceof Map ? (Map<String, Object>) m.get("colors") : null;
+            if (colors != null) {
+                if ((v = str(colors.get("accent"), "")).length() > 0) spec.accentHex = v;
+                if ((v = str(colors.get("soft"), "")).length() > 0) spec.softHex = v;
+                if ((v = str(colors.get("line"), "")).length() > 0) spec.lineHex = v;
+                if ((v = str(colors.get("muted"), "")).length() > 0) spec.mutedHex = v;
+                if ((v = str(colors.get("ink"), "")).length() > 0) spec.inkHex = v;
+            }
+            List<Map<String, Object>> info = maps(m.get("info"));
+            if (!info.isEmpty()) {
+                List<Map<String, Object>> next = new ArrayList<>();
+                for (Map<String, Object> f : info) {
+                    if (str(f.get("key"), "").isEmpty()) continue;
+                    next.add(infoItem(str(f.get("key"), ""), str(f.get("label"), str(f.get("key"), ""))));
+                }
+                if (!next.isEmpty()) spec.info = next;
+            }
+            List<Map<String, Object>> cols = maps(m.get("columns"));
+            if (!cols.isEmpty()) {
+                List<Map<String, Object>> next = new ArrayList<>();
+                for (Map<String, Object> c : cols) {
+                    if (str(c.get("key"), "").isEmpty()) continue;
+                    if (!boolOr(c.get("show"), true)) continue;
+                    next.add(colDef(str(c.get("key"), ""), str(c.get("label"), ""),
+                            num(c.get("w"), 100f / Math.max(1, cols.size())), str(c.get("align"), "left")));
+                }
+                if (!next.isEmpty()) spec.columns = next;
+            }
+            Map<String, Object> labels = m.get("labels") instanceof Map ? (Map<String, Object>) m.get("labels") : null;
+            if (labels != null) {
+                for (Map.Entry<String, Object> e : labels.entrySet()) {
+                    String lv = str(e.getValue(), "");
+                    if (!lv.isEmpty()) spec.labels.put(e.getKey(), lv);
+                }
+            }
+        } catch (Exception e) {
+            LOGGER.warn("[PDF-TPL] 结算单模板 fields_json 解析失败，用内置版式：{}", e.getMessage());
+        }
+    }
+
+    private static boolean boolOr(Object v, boolean def) {
+        if (v == null) return def;
+        if (v instanceof Boolean b) return b;
+        String t = String.valueOf(v).trim();
+        if (t.isEmpty()) return def;
+        return "1".equals(t) || "true".equalsIgnoreCase(t) || "y".equalsIgnoreCase(t) || "yes".equalsIgnoreCase(t);
+    }
+
+    /** 信息带取值：key 与模板里配置的一致。 */
+    private String settleInfoValue(String key, Map<String, Object> p, Map<String, Object> pay, String payer) {
+        switch (key) {
+            case "visitNo": return s(p, "visitNo", "peNo", "examNo");
+            case "name": return s(p, "name", "personName");
+            case "sexAge":
+                return (s(p, "gender", "sexText", "sex") + (s(p, "age").isEmpty() ? "" : " / " + s(p, "age"))).trim();
+            case "gender": return s(p, "gender", "sexText", "sex");
+            case "age": return s(p, "age");
+            case "date": return s(p, "registerDate", "examDate", "date");
+            case "unit": return s(p, "companyName", "orgName", "unitName");
+            case "pkg": return s(p, "packageName", "comboName");
+            case "payer": return payer;
+            case "cashier": return s(pay, "cashier");
+            case "contractName": return s(p, "contractName");
+            default: return s(p, key);
+        }
+    }
+
+    /** 明细列取值：index/unitPrice/discount/amount 走内置算法，其余直接取行字段。 */
+    private String settleCellValue(Map<String, Object> r, String key, int index) {
+        switch (key) {
+            case "index": return String.valueOf(index + 1);
+            case "itemName": return s(r, "itemName", "comboName", "name");
+            case "deptName": return s(r, "deptName", "place", "department");
+            case "unitPrice": return money(d(r.get("unitPrice")));
+            case "discount": return discText(rowDisc(r));
+            case "amount": return rowAmount(r);
+            default: return s(r, key);
+        }
+    }
+
+    /** 无框线标准信息格：左灰标签 + 右深色取值。 */
+    private void kv(Table t, String label, String value, DeviceRgb labelColor, DeviceRgb valueColor) {
+        kv(t, label, value, labelColor, valueColor, 1);
+    }
+
+    /** 同 {@link #kv}，取值可横向跨列（长文本单位名、套餐名用）。 */
+    private void kv(Table t, String label, String value, DeviceRgb labelColor, DeviceRgb valueColor, int span) {
+        t.addCell(new Cell().add(p(label, 8, TextAlignment.LEFT).setFontColor(labelColor))
+                .setBorder(Border.NO_BORDER).setPadding(4).setVerticalAlignment(VerticalAlignment.BOTTOM));
+        t.addCell(new Cell(1, span)
+                .add(p(value == null || value.isEmpty() ? "—" : value, 9.5f, TextAlignment.LEFT).setFontColor(valueColor))
+                .setBorder(Border.NO_BORDER).setBorderBottom(new SolidBorder(new DeviceRgb(226, 232, 229), 0.6f))
+                .setPadding(4).setVerticalAlignment(VerticalAlignment.BOTTOM));
+    }
+
+    /** 只在有值时才出的信息格：开票信息这类可选区块用，避免空行把单据挤到第二页。 */
+    private void kvOpt(Table t, String label, String value, DeviceRgb labelColor, DeviceRgb valueColor) {
+        if (value == null || value.isEmpty()) return;
+        kv(t, label, value, labelColor, valueColor, 1);
+    }
+
+    /** 明细行：只留底部分隔线。 */
+    private void cell(Table t, String text, TextAlignment align, DeviceRgb lineColor, DeviceRgb color, float size) {
+        t.addCell(new Cell().add(p(text == null ? "" : text, size, align).setFontColor(color))
+                .setBorder(Border.NO_BORDER).setBorderBottom(new SolidBorder(lineColor, 0.35f)).setPadding(3.6f));
+    }
+
+    /** 合计一行：左标签右金额。 */
+    private void sumLine(Table t, String label, String value, DeviceRgb labelColor, DeviceRgb valueColor, float size) {
+        t.addCell(new Cell().add(p(label, 8.5f, TextAlignment.RIGHT).setFontColor(labelColor))
+                .setBorder(Border.NO_BORDER).setPadding(1.8f));
+        t.addCell(new Cell().add(p(value, size, TextAlignment.RIGHT).setFontColor(valueColor))
+                .setBorder(Border.NO_BORDER).setPadding(1.8f));
+    }
+
+    /** 支付卡片的一格：上灰标签、下取值。 */
+    private void payCard(Table t, String label, String value, DeviceRgb bg, DeviceRgb valueColor, DeviceRgb labelColor) {
+        Cell c = new Cell().setBackgroundColor(bg).setBorder(Border.NO_BORDER).setPadding(8);
+        c.add(p(label, 8, TextAlignment.LEFT).setFontColor(labelColor));
+        c.add(p(value == null || value.isEmpty() ? "—" : value, 11.5f, TextAlignment.LEFT).setFontColor(valueColor));
+        t.addCell(c);
+    }
+
+    /** 一条贯穿横线。 */
+    private Paragraph rule(DeviceRgb color, float width) {
+        return new Paragraph("").setMargin(0).setMarginTop(2)
+                .setBorderBottom(new SolidBorder(color, width));
+    }
+
+    private static final String[] CN_NUM = {"零", "壹", "贰", "叁", "肆", "伍", "陆", "柒", "捌", "玖"};
+    private static final String[] CN_UNIT = {"", "拾", "佰", "仟"};
+    private static final String[] CN_SEC = {"", "万", "亿"};
+
+    /** 人民币大写：用于结算单合计区，便于柜台核对。 */
+    private String upperAmount(double amount) {
+        long fen = Math.round(Math.abs(amount) * 100);
+        long yuan = fen / 100;
+        int jiao = (int) ((fen / 10) % 10);
+        int f = (int) (fen % 10);
+        StringBuilder sb = new StringBuilder();
+        if (yuan == 0) {
+            sb.append("零");
+        } else {
+            int sec = 0;
+            while (yuan > 0) {
+                int part = (int) (yuan % 10000);
+                if (part > 0) sb.insert(0, upper4(part) + CN_SEC[Math.min(sec, 2)]);
+                else if (sb.length() > 0 && sb.charAt(0) != '零') sb.insert(0, "零");
+                yuan /= 10000;
+                sec++;
+            }
+        }
+        sb.append("元");
+        if (jiao == 0 && f == 0) sb.append("整");
+        else {
+            if (jiao > 0) sb.append(CN_NUM[jiao]).append("角");
+            else if (f > 0) sb.append("零");
+            if (f > 0) sb.append(CN_NUM[f]).append("分");
+        }
+        return (amount < 0 ? "负" : "") + sb;
+    }
+
+    private String upper4(int n) {
+        StringBuilder r = new StringBuilder();
+        boolean zero = false;
+        int[] ds = {n / 1000, (n / 100) % 10, (n / 10) % 10, n % 10};
+        for (int i = 0; i < 4; i++) {
+            if (ds[i] == 0) {
+                if (r.length() > 0) zero = true;
+            } else {
+                if (zero) { r.append("零"); zero = false; }
+                r.append(CN_NUM[ds[i]]).append(CN_UNIT[3 - i]);
+            }
+        }
+        return r.toString();
+    }
+
+    // ==================== 结算单备选版式（V3 ~ V7） ====================
+
+    /** 结算单取数模型：五个备选版式共用，字段口径与 V1/V2 完全一致。 */
+    private static final class SettleModel {
+        List<Map<String, Object>> rows = new ArrayList<>();
+        String visitNo = "", name = "", sexAge = "", date = "", unit = "", pkg = "", remark = "";
+        String payer = "", cashier = "", invTitle = "", taxNo = "", tel = "", email = "", bank = "", acct = "";
+        boolean paid;
+        double origin, discount, reduce, receivable, cash, change;
+    }
+
+    private SettleModel settleOf(Map<String, Object> body) {
+        SettleModel m = new SettleModel();
+        Map<String, Object> p = person(body);
+        Map<String, Object> totals = mapOf(body.get("totals"));
+        Map<String, Object> pay = mapOf(body.get("pay"));
+        Map<String, Object> invoice = mapOf(body.get("invoice"));
+        m.rows = itemRows(body);
+        m.visitNo = s(p, "visitNo", "peNo", "examNo");
+        m.name = s(p, "name", "personName");
+        String sex = s(p, "gender", "sexText", "sex");
+        String age = s(p, "age");
+        m.sexAge = (sex + (age.isEmpty() ? "" : " / " + age)).trim();
+        m.date = s(p, "registerDate", "examDate", "date");
+        m.unit = s(p, "companyName", "orgName", "unitName");
+        m.pkg = s(p, "packageName", "comboName");
+        m.remark = s(body, "remark");
+        m.paid = "PAY".equalsIgnoreCase(s(pay, "mode"));
+        m.payer = s(pay, "payerLabel");
+        if (m.payer.isEmpty()) m.payer = m.paid ? "个人支付" : "单位支付";
+        m.cashier = s(pay, "cashier");
+        m.invTitle = s(invoice, "title");
+        m.taxNo = s(invoice, "taxNo");
+        m.tel = s(invoice, "tel");
+        m.email = s(invoice, "email");
+        m.bank = s(invoice, "bank");
+        m.acct = s(invoice, "acct");
+        m.origin = d(totals.get("origin"));
+        m.discount = d(totals.get("discount"));
+        m.reduce = d(totals.get("reduce"));
+        m.receivable = d(totals.get("receivable"));
+        m.cash = d(pay.get("cash"));
+        m.change = d(pay.get("change"));
+        return m;
+    }
+
+    /** 通用格子：背景可空、边框宽度 0 表示无框。 */
+    private Cell bx(String text, float size, TextAlignment align, Color bg, Color color,
+                    float pad, float bw, DeviceRgb borderColor) {
+        Cell c = new Cell().add(p(text == null ? "" : text, size, align).setFontColor(color))
+                .setPadding(pad).setVerticalAlignment(VerticalAlignment.MIDDLE)
+                .setBorder(bw <= 0 ? Border.NO_BORDER : new SolidBorder(borderColor, bw));
+        if (bg != null) c.setBackgroundColor(bg);
+        return c;
+    }
+
+    /** 跨列格子：iText 只能通过构造函数指定跨列数。 */
+    private Cell span(String text, float size, TextAlignment align, Color bg, Color color,
+                      float pad, int colspan, float bw, DeviceRgb borderColor) {
+        Cell c = new Cell(1, colspan).add(p(text == null ? "" : text, size, align).setFontColor(color))
+                .setPadding(pad).setVerticalAlignment(VerticalAlignment.MIDDLE)
+                .setBorder(bw <= 0 ? Border.NO_BORDER : new SolidBorder(borderColor, bw));
+        if (bg != null) c.setBackgroundColor(bg);
+        return c;
+    }
+
+    /** 加粗格子。 */
+    private Cell bxBold(String text, float size, TextAlignment align, Color bg, Color color,
+                        float pad, float bw, DeviceRgb borderColor) {
+        Cell c = new Cell().add(p(text == null ? "" : text, size, align).setBold().setFontColor(color))
+                .setPadding(pad).setVerticalAlignment(VerticalAlignment.MIDDLE)
+                .setBorder(bw <= 0 ? Border.NO_BORDER : new SolidBorder(borderColor, bw));
+        if (bg != null) c.setBackgroundColor(bg);
+        return c;
+    }
+
+    /** 表单标签格。 */
+    private Cell fLabel(String text, Color bg, Color color, float bw, DeviceRgb borderColor) {
+        return bx(text, 8, TextAlignment.CENTER, bg, color, 3.5f, bw, borderColor);
+    }
+
+    /** 表单取值格。 */
+    private Cell fValue(String text, Color color, float bw, DeviceRgb borderColor) {
+        return bx(text == null || text.isEmpty() ? "—" : text, 9, TextAlignment.LEFT, null, color, 3.5f, bw, borderColor);
+    }
+
+    /** 优惠/减免金额：0 显示 —，避免满纸 -0.00。 */
+    private String minus(double v) {
+        return v > 0.001 ? "-" + money(v) : "—";
+    }
+
+    /** 明细行取值格式化：折扣 1 显示 —，否则 9.0折。 */
+    private String discText(double disc) {
+        return disc >= 1 ? "—" : String.format(Locale.ROOT, "%.1f折", disc * 10);
+    }
+
+    /** 明细行金额：billing=false 表示含在套餐里不出金额。 */
+    private String rowAmount(Map<String, Object> r) {
+        double price = d(r.get("unitPrice"));
+        double disc = d(r.get("discount"));
+        if (disc <= 0) disc = 1;
+        boolean billing = !"false".equalsIgnoreCase(String.valueOf(r.get("billing")));
+        return billing ? money(price * disc) : "含";
+    }
+
+    private double rowDisc(Map<String, Object> r) {
+        double disc = d(r.get("discount"));
+        return disc <= 0 ? 1 : disc;
+    }
+
+    // ---------- 版式三：商务双框凭证 ----------
+    private byte[] renderSettlement3(Map<String, Object> body) throws Exception {
+        SettleModel m = settleOf(body);
+        DeviceRgb ink = new DeviceRgb(30, 36, 34);
+        DeviceRgb muted = new DeviceRgb(118, 126, 123);
+        DeviceRgb teal = new DeviceRgb(13, 124, 133);
+        DeviceRgb line = new DeviceRgb(186, 196, 192);
+        DeviceRgb soft = new DeviceRgb(238, 242, 240);
+        DeviceRgb accentBg = new DeviceRgb(230, 244, 243);
+        ByteArrayOutputStream baos = new ByteArrayOutputStream(64 * 1024);
+        try (PdfWriter writer = new PdfWriter(baos);
+             PdfDocument pdf = new PdfDocument(writer);
+             Document doc = new Document(pdf, PageSize.A4)) {
+            doc.setMargins(34, 40, 30, 40);
+            doc.add(rule(ink, 2.4f));
+            doc.add(spacer(6));
+            doc.add(p("体 检 结 算 单", 20, TextAlignment.CENTER).setBold().setFontColor(ink));
+            doc.add(p("SETTLEMENT  RECEIPT", 8, TextAlignment.CENTER).setFontColor(muted));
+            doc.add(spacer(5));
+            doc.add(rule(ink, 0.9f));
+            doc.add(spacer(10));
+
+            Table info = new Table(UnitValue.createPercentArray(new float[]{11, 22, 11, 22, 12, 22})).useAllAvailableWidth();
+            info.addCell(fLabel("体检号", soft, muted, 0.5f, line)); info.addCell(fValue(m.visitNo, ink, 0.5f, line));
+            info.addCell(fLabel("姓　名", soft, muted, 0.5f, line)); info.addCell(fValue(m.name, ink, 0.5f, line));
+            info.addCell(fLabel("性别/年龄", soft, muted, 0.5f, line)); info.addCell(fValue(m.sexAge, ink, 0.5f, line));
+            info.addCell(fLabel("登记日期", soft, muted, 0.5f, line)); info.addCell(fValue(m.date, ink, 0.5f, line));
+            info.addCell(fLabel("单　位", soft, muted, 0.5f, line));
+            info.addCell(bx(m.unit.isEmpty() ? "—" : m.unit, 9, TextAlignment.LEFT, null, ink, 3.5f, 0.5f, line));
+            info.addCell(fLabel("套　餐", soft, muted, 0.5f, line));
+            info.addCell(bx(m.pkg.isEmpty() ? "—" : m.pkg, 9, TextAlignment.LEFT, null, ink, 3.5f, 0.5f, line));
+            doc.add(info);
+            doc.add(spacer(10));
+
+            Table t = new Table(UnitValue.createPercentArray(new float[]{7, 38, 19, 12, 8, 16})).useAllAvailableWidth();
+            for (String h : new String[]{"序号", "项目名称", "科室", "单价", "折扣", "金额"}) {
+                t.addCell(bx(h, 8.5f, TextAlignment.CENTER, soft, ink, 4, 0.5f, line));
+            }
+            for (int i = 0; i < m.rows.size(); i++) {
+                Map<String, Object> r = m.rows.get(i);
+                double disc = rowDisc(r);
+                t.addCell(bx(String.valueOf(i + 1), 8, TextAlignment.CENTER, null, ink, 3.6f, 0.4f, line));
+                t.addCell(bx(s(r, "itemName", "name"), 9, TextAlignment.LEFT, null, ink, 3.6f, 0.4f, line));
+                t.addCell(bx(s(r, "deptName", "place"), 8.5f, TextAlignment.LEFT, null, muted, 3.6f, 0.4f, line));
+                t.addCell(bx(money(d(r.get("unitPrice"))), 8.5f, TextAlignment.RIGHT, null, ink, 3.6f, 0.4f, line));
+                t.addCell(bx(discText(disc), 8.5f, TextAlignment.CENTER, null, disc >= 1 ? muted : teal, 3.6f, 0.4f, line));
+                t.addCell(bx(rowAmount(r), 8.5f, TextAlignment.RIGHT, null, ink, 3.6f, 0.4f, line));
+            }
+            doc.add(t);
+            doc.add(spacer(6));
+
+            Table sum = new Table(UnitValue.createPercentArray(new float[]{34, 22, 22, 22})).useAllAvailableWidth();
+            sum.addCell(bx("原价合计 " + money(m.origin), 9, TextAlignment.LEFT, null, muted, 4, 0.5f, line));
+            sum.addCell(bx("优惠 " + minus(m.discount), 9, TextAlignment.CENTER, null, muted, 4, 0.5f, line));
+            sum.addCell(bx("减免 " + minus(m.reduce), 9, TextAlignment.CENTER, null, muted, 4, 0.5f, line));
+            sum.addCell(bxBold("应　收 " + money(m.receivable), 14, TextAlignment.CENTER, accentBg, teal, 4, 0.5f, line));
+            doc.add(sum);
+            doc.add(p("金额大写：" + upperAmount(m.receivable), 8.5f, TextAlignment.LEFT).setFontColor(muted).setMarginTop(4));
+            doc.add(spacer(10));
+
+            Table payBox = new Table(UnitValue.createPercentArray(new float[]{25, 25, 25, 25})).useAllAvailableWidth();
+            payBox.addCell(bx("实收 " + (m.paid ? money(m.cash) : "—"), 9, TextAlignment.LEFT, soft, ink, 4, 0.5f, line));
+            payBox.addCell(bx("找零 " + (m.paid ? money(m.change) : "—"), 9, TextAlignment.LEFT, soft, ink, 4, 0.5f, line));
+            payBox.addCell(bx("支付方式 " + m.payer, 9, TextAlignment.LEFT, soft, teal, 4, 0.5f, line));
+            payBox.addCell(bx("收费员 " + (m.cashier.isEmpty() ? "—" : m.cashier), 9, TextAlignment.LEFT, soft, ink, 4, 0.5f, line));
+            doc.add(payBox);
+
+            if (!m.invTitle.isEmpty()) {
+                doc.add(spacer(8));
+                Table inv = new Table(UnitValue.createPercentArray(new float[]{11, 39, 11, 39})).useAllAvailableWidth();
+                inv.addCell(fLabel("开票抬头", soft, muted, 0.5f, line)); inv.addCell(fValue(m.invTitle, ink, 0.5f, line));
+                inv.addCell(fLabel("税　号", soft, muted, 0.5f, line)); inv.addCell(fValue(m.taxNo, ink, 0.5f, line));
+                if (!m.tel.isEmpty() || !m.email.isEmpty()) {
+                    inv.addCell(fLabel("联系方式", soft, muted, 0.5f, line));
+                    inv.addCell(bx((m.tel + " " + m.email).trim(), 9, TextAlignment.LEFT, null, ink, 3.5f, 0.5f, line));
+                }
+                doc.add(inv);
+            }
+        }
+        return baos.toByteArray();
+    }
+
+    // ---------- 版式四：票据联单（深色抬头 + 米色底） ----------
+    private byte[] renderSettlement4(Map<String, Object> body) throws Exception {
+        SettleModel m = settleOf(body);
+        DeviceRgb deep = new DeviceRgb(24, 52, 56);
+        DeviceRgb paper = new DeviceRgb(249, 246, 239);
+        DeviceRgb ink = new DeviceRgb(30, 36, 34);
+        DeviceRgb muted = new DeviceRgb(120, 128, 124);
+        DeviceRgb gold = new DeviceRgb(240, 226, 190);
+        DeviceRgb line = new DeviceRgb(214, 208, 194);
+        ByteArrayOutputStream baos = new ByteArrayOutputStream(64 * 1024);
+        try (PdfWriter writer = new PdfWriter(baos);
+             PdfDocument pdf = new PdfDocument(writer);
+             Document doc = new Document(pdf, PageSize.A4)) {
+            doc.setMargins(28, 32, 26, 32);
+            Table hd = new Table(UnitValue.createPercentArray(new float[]{70, 30})).useAllAvailableWidth();
+            Cell h1 = new Cell().setBackgroundColor(deep).setBorder(Border.NO_BORDER).setPadding(11);
+            h1.add(p(GuidePrintCenter.from(paramService).name(), 11, TextAlignment.LEFT).setFontColor(new DeviceRgb(205, 214, 209)));
+            h1.add(p("体 检 收 费 票 据", 18, TextAlignment.LEFT).setBold().setFontColor(gold));
+            hd.addCell(h1);
+            Cell h2 = new Cell().setBackgroundColor(deep).setBorder(Border.NO_BORDER).setPadding(11)
+                    .setTextAlignment(TextAlignment.RIGHT).setVerticalAlignment(VerticalAlignment.MIDDLE);
+            h2.add(p("票　号", 8, TextAlignment.RIGHT).setFontColor(new DeviceRgb(180, 194, 189)));
+            h2.add(p(m.visitNo, 9.5f, TextAlignment.RIGHT).setFontColor(ColorConstants.WHITE));
+            hd.addCell(h2);
+            doc.add(hd);
+
+            Table info = new Table(UnitValue.createPercentArray(new float[]{50, 50})).useAllAvailableWidth();
+            Cell li = new Cell().setBackgroundColor(paper).setBorder(Border.NO_BORDER).setPadding(9);
+            li.add(p("受检人　" + m.name + "　" + m.sexAge, 10, TextAlignment.LEFT).setFontColor(ink));
+            li.add(p("单　位　" + (m.unit.isEmpty() ? "个人" : m.unit), 8.5f, TextAlignment.LEFT).setFontColor(muted));
+            li.add(p("套　餐　" + (m.pkg.isEmpty() ? "—" : m.pkg), 8.5f, TextAlignment.LEFT).setFontColor(muted));
+            info.addCell(li);
+            Cell ri = new Cell().setBackgroundColor(paper).setBorder(Border.NO_BORDER).setPadding(9);
+            ri.add(p("登记日期　" + m.date, 8.5f, TextAlignment.LEFT).setFontColor(muted));
+            ri.add(p("收费时间　" + LocalDateTime.now().format(TS), 8.5f, TextAlignment.LEFT).setFontColor(muted));
+            ri.add(p("收费员　" + (m.cashier.isEmpty() ? "—" : m.cashier), 8.5f, TextAlignment.LEFT).setFontColor(muted));
+            info.addCell(ri);
+            doc.add(info);
+            doc.add(spacer(10));
+
+            Table t = new Table(UnitValue.createPercentArray(new float[]{7, 40, 18, 12, 8, 15})).useAllAvailableWidth();
+            for (String hh : new String[]{"序号", "项目名称", "科室", "单价", "折扣", "金额"}) {
+                t.addCell(bx(hh, 8.5f, TextAlignment.CENTER, deep, ColorConstants.WHITE, 4, 0, line));
+            }
+            for (int i = 0; i < m.rows.size(); i++) {
+                Map<String, Object> r = m.rows.get(i);
+                double disc = rowDisc(r);
+                DeviceRgb bg = i % 2 == 0 ? null : paper;
+                t.addCell(bx(String.valueOf(i + 1), 8, TextAlignment.CENTER, bg, ink, 3.6f, 0, line));
+                t.addCell(bx(s(r, "itemName", "name"), 9, TextAlignment.LEFT, bg, ink, 3.6f, 0, line));
+                t.addCell(bx(s(r, "deptName", "place"), 8.5f, TextAlignment.LEFT, bg, muted, 3.6f, 0, line));
+                t.addCell(bx(money(d(r.get("unitPrice"))), 8.5f, TextAlignment.RIGHT, bg, ink, 3.6f, 0, line));
+                t.addCell(bx(discText(disc), 8.5f, TextAlignment.CENTER, bg, muted, 3.6f, 0, line));
+                t.addCell(bx(rowAmount(r), 8.5f, TextAlignment.RIGHT, bg, ink, 3.6f, 0, line));
+            }
+            t.addCell(span("合计（应收）", 9, TextAlignment.RIGHT, deep, ColorConstants.WHITE, 5, 5, 0, line));
+            t.addCell(bxBold(money(m.receivable), 12, TextAlignment.RIGHT, deep, gold, 5, 0, line));
+            doc.add(t);
+            doc.add(p("金额大写：" + upperAmount(m.receivable) + "　　原价 " + money(m.origin) + "　优惠 " + minus(m.discount) + "　减免 " + minus(m.reduce), 8.5f, TextAlignment.LEFT).setFontColor(muted).setMarginTop(4));
+            doc.add(spacer(8));
+
+            Table payRow = new Table(UnitValue.createPercentArray(new float[]{50, 50})).useAllAvailableWidth();
+            Cell pl = new Cell().setBackgroundColor(paper).setBorder(Border.NO_BORDER).setPadding(8);
+            pl.add(p("支付方式　" + m.payer, 10, TextAlignment.LEFT).setFontColor(ink));
+            pl.add(p("实收 " + (m.paid ? money(m.cash) : "—") + "　　找零 " + (m.paid ? money(m.change) : "—"), 8.5f, TextAlignment.LEFT).setFontColor(muted));
+            payRow.addCell(pl);
+            Cell pr = new Cell().setBackgroundColor(paper).setBorder(Border.NO_BORDER).setPadding(8);
+            pr.add(p(m.invTitle.isEmpty() ? "开票　未开具" : "开票　" + m.invTitle, 8.5f, TextAlignment.LEFT).setFontColor(muted));
+            if (!m.taxNo.isEmpty()) pr.add(p("税号　" + m.taxNo, 8.5f, TextAlignment.LEFT).setFontColor(muted));
+            payRow.addCell(pr);
+            doc.add(payRow);
+            if (!m.remark.isEmpty()) doc.add(p("备注：" + m.remark, 8.5f, TextAlignment.LEFT).setFontColor(muted).setMarginTop(5));
+        }
+        return baos.toByteArray();
+    }
+
+    // ---------- 版式五：极简黑白 ----------
+    private byte[] renderSettlement5(Map<String, Object> body) throws Exception {
+        SettleModel m = settleOf(body);
+        DeviceRgb ink = new DeviceRgb(20, 22, 21);
+        DeviceRgb muted = new DeviceRgb(130, 136, 133);
+        DeviceRgb hair = new DeviceRgb(224, 228, 226);
+        ByteArrayOutputStream baos = new ByteArrayOutputStream(64 * 1024);
+        try (PdfWriter writer = new PdfWriter(baos);
+             PdfDocument pdf = new PdfDocument(writer);
+             Document doc = new Document(pdf, PageSize.A4)) {
+            doc.setMargins(52, 58, 44, 58);
+            Table top = new Table(UnitValue.createPercentArray(new float[]{72, 28})).useAllAvailableWidth().setBorder(Border.NO_BORDER);
+            Cell lt = new Cell().setBorder(Border.NO_BORDER);
+            lt.add(p("体检结算单", 26, TextAlignment.LEFT).setBold().setFontColor(ink));
+            lt.add(p("SETTLEMENT", 8, TextAlignment.LEFT).setFontColor(muted));
+            top.addCell(lt);
+            Cell rt = new Cell().setBorder(Border.NO_BORDER).setTextAlignment(TextAlignment.RIGHT).setVerticalAlignment(VerticalAlignment.TOP);
+            byte[] png = m.visitNo.isEmpty() ? null : code128(m.visitNo, 320, 76);
+            if (png != null) rt.add(new Image(ImageDataFactory.create(png)).setWidth(120).setHeight(29));
+            top.addCell(rt);
+            doc.add(top);
+            doc.add(spacer(16));
+
+            doc.add(p(m.name + "　　" + m.sexAge, 12, TextAlignment.LEFT).setBold().setFontColor(ink));
+            doc.add(p((m.unit.isEmpty() ? "个人" : m.unit), 9, TextAlignment.LEFT).setFontColor(muted));
+            doc.add(p(m.visitNo + "　·　" + m.date + "　·　" + (m.pkg.isEmpty() ? "—" : m.pkg), 8.5f, TextAlignment.LEFT).setFontColor(muted));
+            doc.add(spacer(12));
+            doc.add(rule(ink, 1.2f));
+            doc.add(spacer(6));
+
+            Table t = new Table(UnitValue.createPercentArray(new float[]{80, 20})).useAllAvailableWidth().setBorder(Border.NO_BORDER);
+            for (Map<String, Object> r : m.rows) {
+                double disc = rowDisc(r);
+                String nm = s(r, "itemName", "name");
+                if (disc < 1) nm = nm + "　" + discText(disc);
+                t.addCell(bx(nm, 9.5f, TextAlignment.LEFT, null, ink, 3, 0, hair));
+                t.addCell(bx(rowAmount(r), 9.5f, TextAlignment.RIGHT, null, ink, 3, 0, hair));
+            }
+            doc.add(t);
+            doc.add(spacer(4));
+            doc.add(rule(hair, 0.6f));
+            doc.add(spacer(8));
+
+            Table sum = new Table(UnitValue.createPercentArray(new float[]{55, 45})).useAllAvailableWidth().setBorder(Border.NO_BORDER);
+            Cell sl = new Cell().setBorder(Border.NO_BORDER);
+            sl.add(p("金额大写　" + upperAmount(m.receivable), 8, TextAlignment.LEFT).setFontColor(muted));
+            sum.addCell(sl);
+            Cell sr = new Cell().setBorder(Border.NO_BORDER);
+            sr.add(p("原价 " + money(m.origin) + " · 优惠 " + minus(m.discount) + " · 减免 " + minus(m.reduce), 8, TextAlignment.RIGHT).setFontColor(muted));
+            sr.add(p("应收金额", 8, TextAlignment.RIGHT).setFontColor(muted));
+            sr.add(p(money(m.receivable), 26, TextAlignment.RIGHT).setBold().setFontColor(ink));
+            sum.addCell(sr);
+            doc.add(sum);
+            doc.add(spacer(14));
+
+            doc.add(p(m.payer + "　·　实收 " + (m.paid ? money(m.cash) : "—") + "　·　找零 " + (m.paid ? money(m.change) : "—")
+                    + "　·　收费员 " + (m.cashier.isEmpty() ? "—" : m.cashier), 9.5f, TextAlignment.LEFT).setFontColor(ink));
+            if (!m.invTitle.isEmpty()) {
+                doc.add(p("开票　" + m.invTitle + (m.taxNo.isEmpty() ? "" : "　税号 " + m.taxNo), 8.5f, TextAlignment.LEFT).setFontColor(muted));
+            }
+            if (!m.remark.isEmpty()) doc.add(p("备注　" + m.remark, 8.5f, TextAlignment.LEFT).setFontColor(muted));
+        }
+        return baos.toByteArray();
+    }
+
+    // ---------- 版式六：色块卡片 ----------
+    private byte[] renderSettlement6(Map<String, Object> body) throws Exception {
+        SettleModel m = settleOf(body);
+        DeviceRgb teal = new DeviceRgb(13, 124, 133);
+        DeviceRgb tealDeep = new DeviceRgb(9, 96, 103);
+        DeviceRgb ink = new DeviceRgb(26, 34, 32);
+        DeviceRgb muted = new DeviceRgb(120, 128, 125);
+        DeviceRgb soft = new DeviceRgb(241, 246, 245);
+        DeviceRgb hair = new DeviceRgb(220, 228, 225);
+        ByteArrayOutputStream baos = new ByteArrayOutputStream(64 * 1024);
+        try (PdfWriter writer = new PdfWriter(baos);
+             PdfDocument pdf = new PdfDocument(writer);
+             Document doc = new Document(pdf, PageSize.A4)) {
+            doc.setMargins(26, 30, 24, 30);
+
+            Table hd = new Table(UnitValue.createPercentArray(new float[]{68, 32})).useAllAvailableWidth();
+            Cell hl = new Cell().setBackgroundColor(tealDeep).setBorder(Border.NO_BORDER).setPadding(12);
+            hl.add(p(GuidePrintCenter.from(paramService).name(), 10, TextAlignment.LEFT).setFontColor(new DeviceRgb(198, 224, 221)));
+            hl.add(p("体 检 结 算 单", 19, TextAlignment.LEFT).setBold().setFontColor(ColorConstants.WHITE));
+            hl.add(p(LocalDateTime.now().format(TS), 7.5f, TextAlignment.LEFT).setFontColor(new DeviceRgb(170, 205, 201)));
+            hd.addCell(hl);
+            Cell hr = new Cell().setBackgroundColor(ColorConstants.WHITE).setBorder(Border.NO_BORDER).setPadding(10)
+                    .setTextAlignment(TextAlignment.RIGHT).setVerticalAlignment(VerticalAlignment.MIDDLE);
+            byte[] png = m.visitNo.isEmpty() ? null : code128(m.visitNo, 320, 76);
+            if (png != null) hr.add(new Image(ImageDataFactory.create(png)).setWidth(140).setHeight(33));
+            hd.addCell(hr);
+            doc.add(hd);
+            doc.add(spacer(10));
+
+            Table cards = new Table(UnitValue.createPercentArray(new float[]{54, 46})).useAllAvailableWidth();
+            Cell c1 = new Cell().setBackgroundColor(soft).setBorder(Border.NO_BORDER).setPadding(11);
+            c1.add(p("受 检 人", 7.5f, TextAlignment.LEFT).setFontColor(teal));
+            c1.add(p(m.name + "　" + m.sexAge, 14, TextAlignment.LEFT).setBold().setFontColor(ink));
+            c1.add(p((m.unit.isEmpty() ? "个人" : m.unit), 8.5f, TextAlignment.LEFT).setFontColor(muted));
+            c1.add(p("体检号 " + m.visitNo + "　　登记 " + m.date, 8, TextAlignment.LEFT).setFontColor(muted));
+            cards.addCell(c1);
+            Cell c2 = new Cell().setBackgroundColor(soft).setBorder(Border.NO_BORDER).setPadding(11);
+            c2.add(p("本 次 收 费", 7.5f, TextAlignment.LEFT).setFontColor(teal));
+            c2.add(p(money(m.receivable), 18, TextAlignment.LEFT).setBold().setFontColor(ink));
+            c2.add(p(m.payer + "　实收 " + (m.paid ? money(m.cash) : "—") + "　找零 " + (m.paid ? money(m.change) : "—"), 8.5f, TextAlignment.LEFT).setFontColor(muted));
+            c2.add(p("原价 " + money(m.origin) + "　优惠 " + minus(m.discount) + "　减免 " + minus(m.reduce), 8, TextAlignment.LEFT).setFontColor(muted));
+            cards.addCell(c2);
+            doc.add(cards);
+            doc.add(spacer(12));
+
+            Table t = new Table(UnitValue.createPercentArray(new float[]{7, 40, 18, 12, 8, 15})).useAllAvailableWidth().setBorder(Border.NO_BORDER);
+            for (String hh : new String[]{"序号", "项目名称", "科室", "单价", "折扣", "金额"}) {
+                t.addCell(bx(hh, 8, TextAlignment.CENTER, null, teal, 4, 0, hair));
+            }
+            for (int i = 0; i < m.rows.size(); i++) {
+                Map<String, Object> r = m.rows.get(i);
+                double disc = rowDisc(r);
+                DeviceRgb bg = i % 2 == 0 ? soft : null;
+                t.addCell(bx(String.valueOf(i + 1), 8, TextAlignment.CENTER, bg, muted, 3.6f, 0, hair));
+                t.addCell(bx(s(r, "itemName", "name"), 9, TextAlignment.LEFT, bg, ink, 3.6f, 0, hair));
+                t.addCell(bx(s(r, "deptName", "place"), 8.5f, TextAlignment.LEFT, bg, muted, 3.6f, 0, hair));
+                t.addCell(bx(money(d(r.get("unitPrice"))), 8.5f, TextAlignment.RIGHT, bg, ink, 3.6f, 0, hair));
+                t.addCell(bx(discText(disc), 8.5f, TextAlignment.CENTER, bg, disc >= 1 ? muted : teal, 3.6f, 0, hair));
+                t.addCell(bx(rowAmount(r), 8.5f, TextAlignment.RIGHT, bg, ink, 3.6f, 0, hair));
+            }
+            doc.add(t);
+            doc.add(spacer(8));
+            doc.add(p("金额大写　" + upperAmount(m.receivable), 8, TextAlignment.LEFT).setFontColor(muted));
+            doc.add(p("套　餐　" + (m.pkg.isEmpty() ? "—" : m.pkg) + "　　收费员　" + (m.cashier.isEmpty() ? "—" : m.cashier)
+                    + "　　备注　" + (m.remark.isEmpty() ? "—" : m.remark), 8, TextAlignment.LEFT).setFontColor(muted));
+            if (!m.invTitle.isEmpty()) {
+                doc.add(p("开　票　" + m.invTitle + (m.taxNo.isEmpty() ? "" : "　税号 " + m.taxNo), 8, TextAlignment.LEFT).setFontColor(muted));
+            }
+        }
+        return baos.toByteArray();
+    }
+
+    // ---------- 版式七：收费专用票据（红色抬头 + 全框线） ----------
+    private byte[] renderSettlement7(Map<String, Object> body) throws Exception {
+        SettleModel m = settleOf(body);
+        DeviceRgb red = new DeviceRgb(178, 58, 52);
+        DeviceRgb ink = new DeviceRgb(28, 30, 29);
+        DeviceRgb muted = new DeviceRgb(118, 124, 121);
+        DeviceRgb line = new DeviceRgb(196, 196, 192);
+        DeviceRgb soft = new DeviceRgb(247, 244, 240);
+        ByteArrayOutputStream baos = new ByteArrayOutputStream(64 * 1024);
+        try (PdfWriter writer = new PdfWriter(baos);
+             PdfDocument pdf = new PdfDocument(writer);
+             Document doc = new Document(pdf, PageSize.A4)) {
+            doc.setMargins(30, 36, 28, 36);
+            Table hd = new Table(UnitValue.createPercentArray(new float[]{66, 34})).useAllAvailableWidth().setBorder(Border.NO_BORDER);
+            Cell hl = new Cell().setBorder(Border.NO_BORDER);
+            hl.add(p(GuidePrintCenter.from(paramService).name(), 10, TextAlignment.LEFT).setFontColor(muted));
+            hl.add(p("体 检 收 费 专 用 票 据", 18, TextAlignment.LEFT).setBold().setFontColor(red));
+            hd.addCell(hl);
+            Cell hr = new Cell().setBorder(Border.NO_BORDER).setTextAlignment(TextAlignment.RIGHT).setVerticalAlignment(VerticalAlignment.BOTTOM);
+            hr.add(p("票　号", 8, TextAlignment.RIGHT).setFontColor(muted));
+            hr.add(p(m.visitNo, 9.5f, TextAlignment.RIGHT).setFontColor(ink));
+            hd.addCell(hr);
+            doc.add(hd);
+            doc.add(rule(red, 1.8f));
+            doc.add(rule(red, 0.6f));
+            doc.add(spacer(8));
+
+            Table info = new Table(UnitValue.createPercentArray(new float[]{11, 22, 11, 22, 12, 22})).useAllAvailableWidth();
+            info.addCell(fLabel("体检号", soft, muted, 0.5f, line)); info.addCell(fValue(m.visitNo, ink, 0.5f, line));
+            info.addCell(fLabel("姓　名", soft, muted, 0.5f, line)); info.addCell(fValue(m.name, ink, 0.5f, line));
+            info.addCell(fLabel("性别/年龄", soft, muted, 0.5f, line)); info.addCell(fValue(m.sexAge, ink, 0.5f, line));
+            info.addCell(fLabel("付款单位", soft, muted, 0.5f, line));
+            info.addCell(span(m.unit.isEmpty() ? "个人" : m.unit, 9, TextAlignment.LEFT, null, ink, 3.5f, 5, 0.5f, line));
+            info.addCell(fLabel("套　餐", soft, muted, 0.5f, line));
+            info.addCell(span(m.pkg.isEmpty() ? "—" : m.pkg, 9, TextAlignment.LEFT, null, ink, 3.5f, 5, 0.5f, line));
+            info.addCell(fLabel("收款日期", soft, muted, 0.5f, line)); info.addCell(fValue(m.date, ink, 0.5f, line));
+            info.addCell(fLabel("收费员", soft, muted, 0.5f, line)); info.addCell(fValue(m.cashier, ink, 0.5f, line));
+            info.addCell(fLabel("支付方式", soft, muted, 0.5f, line)); info.addCell(fValue(m.payer, ink, 0.5f, line));
+            doc.add(info);
+            doc.add(spacer(10));
+
+            Table t = new Table(UnitValue.createPercentArray(new float[]{7, 38, 19, 12, 8, 16})).useAllAvailableWidth();
+            for (String hh : new String[]{"序号", "项目名称", "科室", "单价", "折扣", "金额"}) {
+                t.addCell(bx(hh, 8.5f, TextAlignment.CENTER, soft, ink, 4, 0.5f, line));
+            }
+            for (int i = 0; i < m.rows.size(); i++) {
+                Map<String, Object> r = m.rows.get(i);
+                double disc = rowDisc(r);
+                t.addCell(bx(String.valueOf(i + 1), 8, TextAlignment.CENTER, null, ink, 3.6f, 0.5f, line));
+                t.addCell(bx(s(r, "itemName", "name"), 9, TextAlignment.LEFT, null, ink, 3.6f, 0.5f, line));
+                t.addCell(bx(s(r, "deptName", "place"), 8.5f, TextAlignment.LEFT, null, muted, 3.6f, 0.5f, line));
+                t.addCell(bx(money(d(r.get("unitPrice"))), 8.5f, TextAlignment.RIGHT, null, ink, 3.6f, 0.5f, line));
+                t.addCell(bx(discText(disc), 8.5f, TextAlignment.CENTER, null, muted, 3.6f, 0.5f, line));
+                t.addCell(bx(rowAmount(r), 8.5f, TextAlignment.RIGHT, null, ink, 3.6f, 0.5f, line));
+            }
+            doc.add(t);
+            doc.add(spacer(6));
+
+            Table sum = new Table(UnitValue.createPercentArray(new float[]{44, 18, 18, 20})).useAllAvailableWidth();
+            sum.addCell(bx("原价合计 " + money(m.origin), 9, TextAlignment.LEFT, soft, ink, 4, 0.5f, line));
+            sum.addCell(bx("优惠 " + minus(m.discount), 9, TextAlignment.CENTER, null, muted, 4, 0.5f, line));
+            sum.addCell(bx("减免 " + minus(m.reduce), 9, TextAlignment.CENTER, null, muted, 4, 0.5f, line));
+            sum.addCell(bxBold(money(m.receivable), 14, TextAlignment.RIGHT, null, red, 4, 0.5f, line));
+            doc.add(sum);
+            Table cap = new Table(UnitValue.createPercentArray(new float[]{1})).useAllAvailableWidth();
+            cap.addCell(bx("人民币（大写）　" + upperAmount(m.receivable), 9, TextAlignment.LEFT, soft, ink, 4, 0.5f, line));
+            doc.add(cap);
+            doc.add(spacer(8));
+
+            Table foot = new Table(UnitValue.createPercentArray(new float[]{50, 50})).useAllAvailableWidth();
+            foot.addCell(bx("实收 " + (m.paid ? money(m.cash) : "—") + "　　找零 " + (m.paid ? money(m.change) : "—"), 9, TextAlignment.LEFT, null, ink, 4, 0.5f, line));
+            foot.addCell(bx("开票 " + (m.invTitle.isEmpty() ? "未开具" : m.invTitle) + (m.taxNo.isEmpty() ? "" : "（税号 " + m.taxNo + "）"), 9, TextAlignment.LEFT, null, muted, 4, 0.5f, line));
+            doc.add(foot);
+            if (!m.remark.isEmpty()) doc.add(p("备注：" + m.remark, 8.5f, TextAlignment.LEFT).setFontColor(muted).setMarginTop(5));
+        }
+        return baos.toByteArray();
+    }
+
     // ==================== 预览合并 ====================
 
     private byte[] renderPreview(Map<String, Object> body) throws Exception {
@@ -553,6 +1676,10 @@ public class PdfTemplateService {
         switch (key) {
             case "1": case "导检单": key = "GUIDE"; break;
             case "2": case "条码单": key = "BARCODE"; break;
+            case "SETTLEMENT": case "10": case "结算单": case "体检结算单": case "体检结算单V2":
+                key = "SETTLEMENT";
+                settleSpecCache = null;
+                break;
             default: break;
         }
         templateCache.remove(key);
@@ -899,6 +2026,35 @@ public class PdfTemplateService {
         return Collections.singletonList(value);
     }
 
+    @SuppressWarnings("unchecked")
+    private List<Map<String, Object>> itemRows(Map<String, Object> body) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Object o : asList(body.get("items"))) {
+            if (o instanceof Map) out.add((Map<String, Object>) o);
+        }
+        return out;
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> mapOf(Object value) {
+        return value instanceof Map ? (Map<String, Object>) value : new LinkedHashMap<>();
+    }
+
+    /** 金额容错：Number 直接用，字符串按 BigDecimal 解析，非法值按 0。 */
+    private double d(Object o) {
+        if (o == null) return 0d;
+        if (o instanceof Number n) return n.doubleValue();
+        try {
+            return new java.math.BigDecimal(String.valueOf(o).trim()).doubleValue();
+        } catch (Exception e) {
+            return 0d;
+        }
+    }
+
+    private String money(double v) {
+        return String.format(Locale.ROOT, "%.2f", v);
+    }
+
     private String s(Map<String, Object> m, String... keys) {
         if (m == null) return "";
         for (String k : keys) {
@@ -974,6 +2130,11 @@ public class PdfTemplateService {
     }
 
     private Cell bodyCell(String text) { return bodyCell(text, TextAlignment.LEFT); }
+
+    private Cell bodyCell(String text, TextAlignment align, int colspan) {
+        return new Cell(1, colspan).add(p(text, 8f, align)).setBorder(new SolidBorder(ColorConstants.GRAY, 0.4f))
+                .setPadding(2.5f).setVerticalAlignment(VerticalAlignment.MIDDLE);
+    }
 
     private Cell infoCell(String text) { return infoCell(text, 1); }
 

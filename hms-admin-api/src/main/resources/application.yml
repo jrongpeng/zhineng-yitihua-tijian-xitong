@@ -16,6 +16,16 @@ server:
   port: 8079
 
 hms:
+  assistant:
+    rasa:
+      # 方案 B：Rasa 只做意图识别+槽位，业务判断全部在本地。
+      # 默认指向本机 Rasa 的 NLU 解析端点；不写路径、写 base 或写 /webhooks/rest/webhook
+      # 都能用（服务端会统一归一成 /model/parse）。留空 = 纯本地规则，不依赖 Rasa。
+      url: ${HMS_ASSISTANT_RASA_URL:http://127.0.0.1:5005}
+      # 超过该毫秒数未返回即降级到本地规则，保证对话不卡（本机 parse 实测 100~300ms）
+      timeout-ms: 1500
+      # Rasa 意图置信度低于该值不采纳，回退本地规则
+      min-confidence: 0.6
   file:
     root-path: /data/hms/files
     face-path: ${hms.file.root-path}/face
@@ -26,7 +36,7 @@ hms:
     mark-only-delete: true
   jwt:
     secret: ENC(placeholder-must-be-overridden-in-prod)
-    access-expire-seconds: 7200
+    access-expire-seconds: 43200
     refresh-expire-days: 7
   message:
     retry-intervals: 1m,5m,15m,30m,60m

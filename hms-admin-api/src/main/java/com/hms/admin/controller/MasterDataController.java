@@ -83,7 +83,7 @@ public class MasterDataController {
 
         DEFS.put("dept", new Def("pe_exam_dept", "dept_code", "dept_name", "KS",
                 "SELECT d.*, d.audit_doctor_name FROM pe_exam_dept d",
-                "deptCode,deptName,statusFlag",
+                "deptCode,deptName,execDeptName,statusFlag",
                 "deptCode", "dept_code", "deptName", "dept_name", "sortNo", "sort_no",
                 "locationTip", "location_tip", "auditDoctorId", "audit_doctor_id",
                 "auditDoctorName", "audit_doctor_name", "execDeptCode", "exec_dept_code",
@@ -92,7 +92,7 @@ public class MasterDataController {
                 "creator", "creator", "createTime", "create_time", "modifier", "modifier", "modifyTime", "modify_time"));
         DEFS.put("item", new Def("pe_exam_item", "item_code", "item_name", "TJ",
                 "SELECT i.*, (SELECT COUNT(*) FROM pe_combo_item ci WHERE ci.item_code = i.item_code) AS referencedCount FROM pe_exam_item i",
-                "itemCode,itemName,shortCode,pinyinCode,deptId,categoryFlag,statusFlag",
+                "itemCode,itemName,shortCode,pinyinCode,deptId,deptName,execDeptName,categoryFlag,statusFlag",
                 "itemCode", "item_code", "itemName", "item_name", "enName", "en_name",
                 "shortCode", "short_code", "pinyinCode", "pinyin_code", "deptId", "dept_id",
                 "deptName", "dept_name", "categoryFlag", "category_flag", "itemTypeFlag", "item_type_flag",
@@ -107,7 +107,7 @@ public class MasterDataController {
                 "SELECT c.*, (SELECT COUNT(*) FROM pe_combo_item ci WHERE ci.combo_code = c.combo_code) AS itemCount, "
                         + "(SELECT IFNULL(SUM(ci.unit_price * ci.qty),0) FROM pe_combo_item ci WHERE ci.combo_code = c.combo_code) AS priceSum, "
                         + "(SELECT COUNT(*) FROM pe_package_combo pc WHERE pc.combo_code = c.combo_code) AS packageCount FROM pe_combo c",
-                "comboCode,comboName,shortCode,pinyinCode,execDeptId,statusFlag",
+                "comboCode,comboName,shortCode,pinyinCode,execDeptId,execDeptName,statusFlag",
                 "comboCode", "combo_code", "comboName", "combo_name", "shortCode", "short_code",
                 "pinyinCode", "pinyin_code", "execDeptId", "exec_dept_id", "execDeptName", "exec_dept_name",
                 "sexFlag", "sex_flag", "marriageFlag", "marriage_flag", "priceMode", "price_mode",
@@ -389,6 +389,21 @@ public class MasterDataController {
         }
         String alias = alias(module);
         String order = " ORDER BY " + alias + "sort_no ASC, " + alias + "id ASC ";
+        // 组合项目列表默认按「科室 → 组合项目名称」升序（GBK 序≈拼音），而不是按排序号
+        if ("combo".equals(module)) {
+            order = " ORDER BY CONVERT(IFNULL(" + alias + "exec_dept_name,'') USING gbk), CONVERT(IFNULL(" + alias + "combo_name,'') USING gbk), "
+                    + alias + "sort_no ASC, " + alias + "id ASC ";
+        }
+        // 体检项目列表默认按「所属科室 → 项目名称」升序
+        if ("item".equals(module)) {
+            order = " ORDER BY CONVERT(IFNULL(" + alias + "dept_name,'') USING gbk), CONVERT(IFNULL(" + alias + "item_name,'') USING gbk), "
+                    + alias + "sort_no ASC, " + alias + "id ASC ";
+        }
+        // 体检科室列表默认按「排序号 → 科室编码」升序：与科室体检下拉、导检单顺序一致，
+        // 保证一般检查(1)、内科(2)、外科(3)…在首页可见，而不是按名称拼音散落到后面页
+        if ("dept".equals(module)) {
+            order = " ORDER BY " + alias + "sort_no ASC, " + alias + "dept_code ASC, " + alias + "id ASC ";
+        }
         String ob = trim(q.get("orderBy"));
         if (!ob.isEmpty() && ORDER_COLS.containsKey(ob)) {
             String oc = ORDER_COLS.get(ob).replace("CODE_COL", def.codeCol).replace("NAME_COL", def.nameCol)
@@ -782,7 +797,7 @@ public class MasterDataController {
             String k = "%" + trim(keyword) + "%";
             args.add(k); args.add(k); args.add(k);
         }
-        sql.append(" ORDER BY exec_dept_id, combo_name LIMIT 1000");
+        sql.append(" ORDER BY CONVERT(IFNULL(exec_dept_name,'') USING gbk), CONVERT(IFNULL(combo_name,'') USING gbk), id LIMIT 1000");
         Set<String> excluded = new HashSet<>(Arrays.asList(trim(exclude).split("[,，\\s]+")));
         return R.ok(jdbc.queryForList(sql.toString(), args.toArray()).stream().map(this::camelRow)
                 .filter(m -> !excluded.contains(s(m.get("comboCode")))).collect(Collectors.toList()));

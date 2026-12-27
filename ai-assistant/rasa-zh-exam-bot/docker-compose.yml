@@ -1,0 +1,57 @@
+# 体检助手 · Rasa 中文对话机器人（内网离线版）
+# 用法：
+#   1) docker compose up -d --build        # 首次会自动训练完再启动
+#   2) curl -X POST localhost:5005/webhooks/rest/webhook \
+#        -H "Content-Type: application/json" \
+#        -d '{"sender":"t1","message":"帮我推荐个套餐"}'
+# 说明：只依赖本机 Docker，不需要任何外网服务。
+
+services:
+  rasa:
+    build:
+      context: .
+      dockerfile: Dockerfile.rasa
+    image: hms-rasa-zh:3.6.20
+    container_name: hms-rasa
+    volumes:
+      - ./:/app
+    working_dir: /app
+    environment:
+      # 指向本系统后端；留空则用 actions.py 内置套餐打分兜底
+      - ASSISTANT_API=http://host.docker.internal:8079/api/assistant/package/recommend
+      - ASSISTANT_API_TIMEOUT=1.5
+      # 国内镜像加速（不需要可删）
+      - PIP_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple
+    command: >
+      bash -c "rasa train --config config.yml --domain domain.yml --data data --out models &&
+               rasa run --model models --enable-api --cors '*' --port 5005
+               --credentials credentials.yml --endpoints endpoints.yml"
+    ports:
+      - "5005:5005"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+  action_server:
+    image: rasa/rasa-sdk:3.6.2
+    container_name: hms-rasa-actions
+    volumes:
+      - ./actions:/app/actions
+    command: ["start", "--actions", "actions", "--port", "5055", "--debug"]
+    ports:
+      - "5055:5055"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+  # ---- 可选：内网本地大模型（自然语言兜底时再打开）----
+  # ollama:
+  #   image: ollama/ollama:latest
+  #   container_name: hms-ollama
+  #   volumes:
+  #     - ollama:/root/.ollama
+  #   ports:
+  #     - "11434:11434"
+  #   restart: unless-stopped
+  # volumes:
+  #   ollama:

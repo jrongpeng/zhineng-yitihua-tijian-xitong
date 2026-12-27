@@ -149,7 +149,8 @@ public class InspectManageController {
                     + " oi.dept_name_snapshot AS dept, oi.origin_price AS origin, oi.discount, oi.final_price AS final,"
                     + " oi.qty, oi.exec_status AS execStatus, oi.pay_status AS payStatus, oi.sort_no AS sortNo"
                     + " FROM pe_order_item oi WHERE oi.order_id=? AND (oi.parent_item_id=0 OR oi.parent_item_id IS NULL)"
-                    + " ORDER BY oi.sort_no, oi.item_id", orderId);
+                    + " ORDER BY CONVERT(IFNULL(oi.dept_name_snapshot,'') USING gbk),"
+                    + " CONVERT(IFNULL(oi.name_snapshot,'') USING gbk), oi.sort_no, oi.item_id", orderId);
             for (Map<String, Object> c : combos) {
                 BigDecimal disc = bd(c.get("discount"));
                 c.put("disc", disc.multiply(BigDecimal.valueOf(100)).setScale(2, RoundingMode.HALF_UP));
@@ -496,9 +497,11 @@ public class InspectManageController {
                 + " IFNULL(c.combo_price,0) AS price, IFNULL(c.pinyin_code,'') AS pinyin,"
                 + " IFNULL(c.short_code,'') AS shortCode, IFNULL(c.category_name,'') AS category,"
                 + " IFNULL(c.allow_discount,1) AS allowDiscount"
-                + base + " ORDER BY c.exec_dept_name, c.combo_name LIMIT ?", args.toArray());
+                + base + " ORDER BY CONVERT(IFNULL(c.exec_dept_name,'') USING gbk), CONVERT(IFNULL(c.combo_name,'') USING gbk),"
+                + " IFNULL(c.sort_no,9999), c.id LIMIT ?", args.toArray());
         List<Map<String, Object>> depts = rows("SELECT IFNULL(exec_dept_name,'') AS d, COUNT(*) AS c FROM pe_combo"
-                + " WHERE IFNULL(status_flag,1)=1 AND IFNULL(exec_dept_name,'')<>'' GROUP BY exec_dept_name ORDER BY c DESC");
+                + " WHERE IFNULL(status_flag,1)=1 AND IFNULL(exec_dept_name,'')<>'' GROUP BY exec_dept_name"
+                + " ORDER BY CONVERT(IFNULL(exec_dept_name,'') USING gbk)");
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("records", list);
         out.put("depts", depts.stream().map(m -> s(m.get("d"))).collect(java.util.stream.Collectors.toList()));

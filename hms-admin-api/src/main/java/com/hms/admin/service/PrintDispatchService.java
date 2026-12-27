@@ -47,11 +47,11 @@ public class PrintDispatchService {
 
     /** 单据类型 → pe_print_task.print_type（1 导检单 / 2 条码单 / 4 检查单 / 5 个人报告 / 6 电子申请单）。 */
     private static final Map<String, Integer> TYPE_CODES = Map.of(
-            "GUIDE", 1, "BARCODE", 2, "CHECK_SHEET", 4, "REPORT", 5, "ELECTRONIC_REQUEST", 6
+            "GUIDE", 1, "BARCODE", 2, "CHECK_SHEET", 4, "REPORT", 5, "ELECTRONIC_REQUEST", 6, "SETTLEMENT", 10
     );
     private static final Map<String, String> TYPE_LABELS = Map.of(
             "GUIDE", "导检单", "BARCODE", "条码单", "CHECK_SHEET", "检查单", "REPORT", "个人报告",
-            "ELECTRONIC_REQUEST", "电子申请单"
+            "ELECTRONIC_REQUEST", "电子申请单", "SETTLEMENT", "体检结算单"
     );
 
     private static final String VIRTUAL_PRINTER_NAME = "虚拟打印机(PDF)";
@@ -306,6 +306,7 @@ public class PrintDispatchService {
             case "4": case "检查单": return "CHECK_SHEET";
             case "5": case "个人报告": case "REPORT": case "PERSONAL_REPORT": case "PERSONAL_REPORT_YZ": return "REPORT";
             case "6": case "7": case "电子申请单": return "ELECTRONIC_REQUEST";
+            case "10": case "结算单": case "体检结算单": case "SETTLEMENT": return "SETTLEMENT";
             default: return v;
         }
     }

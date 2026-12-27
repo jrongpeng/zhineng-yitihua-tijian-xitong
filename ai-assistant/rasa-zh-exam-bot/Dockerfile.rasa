@@ -1,0 +1,6 @@
+# 官方 full 镜像不带 jieba，中文分词需要额外安装
+FROM rasa/rasa:3.6.20-full
+
+USER root
+RUN pip install --no-cache-dir jieba==0.42.1
+USER 1001

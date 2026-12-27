@@ -1,5 +1,6 @@
 package com.hms.admin.controller;
 
+import com.hms.admin.service.BizCodeService;
 import com.hms.common.core.BizCode;
 import com.hms.common.core.R;
 import io.swagger.v3.oas.annotations.Operation;
@@ -39,9 +40,11 @@ public class UnitRegisterController {
     private static final Logger log = LoggerFactory.getLogger(UnitRegisterController.class);
 
     private final JdbcTemplate jdbc;
+    private final BizCodeService codeService;
 
-    public UnitRegisterController(JdbcTemplate jdbc) {
+    public UnitRegisterController(JdbcTemplate jdbc, BizCodeService codeService) {
         this.jdbc = jdbc;
+        this.codeService = codeService;
     }
 
     /** 启动时幂等建表、灌字典与演示单位，并给 pe_person 补单位回写列。 */
@@ -384,24 +387,9 @@ public class UnitRegisterController {
 
     // ------------------------------------------------------------------ 四、工具
 
-    /** 生成 DW + 6 位编码，复用全局 sys_code_seq，保证与其它前缀号段不重复。 */
-    private synchronized String genCode() {
-        for (int attempt = 0; attempt < 100; attempt++) {
-            long n;
-            try {
-                KeyHolder kh = new GeneratedKeyHolder();
-                jdbc.update(con -> con.prepareStatement("INSERT INTO sys_code_seq (created_at) VALUES (NOW())",
-                        Statement.RETURN_GENERATED_KEYS), kh);
-                Number key = kh.getKey();
-                n = key == null ? System.currentTimeMillis() : key.longValue();
-            } catch (Exception e) {
-                n = System.nanoTime();
-            }
-            String code = "DW" + String.format("%06d", Math.floorMod(n, 1_000_000L));
-            Long c = jdbc.queryForObject("SELECT COUNT(*) FROM organization_archives WHERE organization_code=?", Long.class, code);
-            if (c == null || c == 0) return code;
-        }
-        throw new IllegalStateException("单位编码生成失败");
+    /** 生成单位编号：DW + 6 位，流水取 sys_no_seq（DW），按省局规则统一。 */
+    private String genCode() {
+        return codeService.nextUnitCode();
     }
 
     private R<Map<String, Object>> fieldError(String field, String message) {

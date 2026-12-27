@@ -223,6 +223,24 @@ public class LoginService {
     }
 
     /**
+     * 按用户ID重新加载登录用户（refresh token 换取新 access token 时用，权限每次都重新查）。
+     *
+     * @param userId   用户ID
+     * @param userType 用户类型：1院内 2企业
+     * @return 登录用户信息
+     */
+    public LoginUser reload(Long userId, int userType) {
+        User user = userMapper.selectById(userId);
+        if (user == null || (user.getIsDeleted() != null && user.getIsDeleted() != 0)) {
+            throw new BizException(BizCode.NO_LOGIN, "账号不存在或已停用，请重新登录");
+        }
+        if (user.getLockUntil() != null && user.getLockUntil().isAfter(LocalDateTime.now())) {
+            throw new BizException(BizCode.NO_LOGIN, "账号已锁定，请30分钟后重试");
+        }
+        return buildLoginUser(user, userType);
+    }
+
+    /**
      * 生成档案号：总院生成，全院唯一，前缀统一使用 DA。
      */
     private String generateArchiveNo(Long institutionId) {

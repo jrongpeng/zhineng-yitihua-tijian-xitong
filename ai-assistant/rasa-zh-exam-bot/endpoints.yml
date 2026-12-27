@@ -1,0 +1,21 @@
+# 事件代理（可选）。默认 SQLite：单机离线、重启不丢会话，不需要额外服务。
+tracker_store:
+  type: SQL
+  dialect: "sqlite"
+  db: "rasa.db"
+
+# 自定义动作服务（必须，否则 action_* 全部不可用）
+action_endpoint:
+  url: "http://action_server:5055/webhook"
+
+# 内网接本地大模型做兜底问答时，可接 Ollama 的 OpenAI 兼容接口
+# nlg:
+#   type: custom
+#   url: "http://host.docker.internal:11434/v1/chat/completions"
+
+# 需要 Redis 存会话时改成：
+# tracker_store:
+#   type: RedisTrackerStore
+#   host: redis
+#   port: 6379
+#   db: 0
