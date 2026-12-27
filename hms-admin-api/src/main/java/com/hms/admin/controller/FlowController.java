@@ -62,6 +62,15 @@ public class FlowController {
                 + "o.total_receivable AS totalPrice, o.total_origin AS originalPrice, o.register_time AS checkinTime, "
                 + "o.package_id AS packageId, o.physical_type_flag AS examType, p.archive_no AS archiveNo, "
                 + "p.id_card_no AS idCard, p.phone AS phone, p.person_status AS personStatus, "
+                // 五个日期列：登记 / 体检 / 总检 / 审核 / 报告打印（报告打印优先取打印任务，无则取报告发放时间）
+                + "DATE_FORMAT(IFNULL(p.register_date, DATE(o.register_time)), '%Y-%m-%d') AS regDate, "
+                + "DATE_FORMAT(p.exam_date, '%Y-%m-%d') AS examDate, "
+                + "DATE_FORMAT(p.chief_date, '%Y-%m-%d') AS chiefDate, "
+                + "DATE_FORMAT(p.audit_date, '%Y-%m-%d') AS auditDate, "
+                + "DATE_FORMAT(COALESCE("
+                + "  (SELECT MAX(t.print_time) FROM pe_print_task t WHERE t.exam_no = o.pe_no AND t.print_type = 5), "
+                + "  (SELECT MAX(r.publish_time) FROM exam_report r WHERE r.visit_no = o.pe_no)"
+                + "), '%Y-%m-%d') AS reportPrintDate, "
                 + "CASE WHEN p.person_status IS NULL OR p.person_status IN ('10','20') THEN '已登记' "
                 + "WHEN p.person_status IN ('30') THEN '在检' WHEN p.person_status IN ('40') THEN '预总检通过' "
                 + "WHEN p.person_status IN ('50','60') THEN '总检' WHEN p.person_status IN ('70') THEN '总审' "
@@ -127,7 +136,11 @@ public class FlowController {
         if (!jdbc.queryForObject("SELECT COUNT(*) FROM pe_person_status_dict WHERE status_code=?", Integer.class, target).equals(1)) {
             return R.fail("10000", "非法目标状态：" + target);
         }
-        jdbc.update("UPDATE pe_person SET person_status=?, modify_time=NOW() WHERE person_id=?",
+        // 按目标状态顺带补写关键日期：总检结束记总检日期，审核结束记审核日期（已存在则保留首次值）
+        String extra = "";
+        if ("60".equals(target)) extra = ", chief_date = IFNULL(chief_date, CURDATE())";
+        else if ("80".equals(target)) extra = ", audit_date = IFNULL(audit_date, CURDATE())";
+        jdbc.update("UPDATE pe_person SET person_status=?, modify_time=NOW()" + extra + " WHERE person_id=?",
                 target, found.get(0).get("person_id"));
         return R.ok(map("visitNo", visitNo, "status", target, "ok", true));
     }
