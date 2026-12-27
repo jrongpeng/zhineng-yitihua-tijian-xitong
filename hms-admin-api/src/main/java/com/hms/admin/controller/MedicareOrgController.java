@@ -883,6 +883,9 @@ public class MedicareOrgController {
             Number key = kh.getKey();
             if (key == null) return false;
             personId = key.longValue();
+        } else {
+            // 已有档案：登记日期口径是「首次分配套餐保存日」，只补空不覆盖
+            jdbc.update("UPDATE pe_person SET register_date=IFNULL(register_date,CURDATE()) WHERE person_id=?", personId);
         }
 
         // 4) 体检订单（已有就不重复建）

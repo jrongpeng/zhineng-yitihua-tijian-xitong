@@ -64,5 +64,25 @@ public class VisitDateBootstrap {
         } catch (Exception e) {
             log.warn("[VISIT-DATE-FILL] 历史日期回填失败: {}", e.getMessage());
         }
+        backfillExamDate();
+    }
+
+    /**
+     * 体检日期回填：口径是「第一个项目录入结果的日期」，历史数据里取该体检号最早一条结果记录的日期。
+     * 只补空、只补已开始体检（状态不是登记）的人，幂等。
+     */
+    private void backfillExamDate() {
+        try {
+            int n = jdbc.update("UPDATE pe_person p JOIN ("
+                    + " SELECT o.pe_no AS pe_no, MIN(DATE(i.created_at)) AS d"
+                    + " FROM pe_dept_combo c JOIN pe_dept_combo_item i ON i.combo_id = c.id"
+                    + " JOIN pe_exam_order o ON o.pe_no = c.visit_no"
+                    + " WHERE i.created_at IS NOT NULL GROUP BY o.pe_no) x ON x.pe_no = p.pe_no"
+                    + " SET p.exam_date = x.d"
+                    + " WHERE p.exam_date IS NULL AND IFNULL(p.is_deleted,0)=0 AND p.person_status NOT IN ('10')");
+            if (n > 0) log.info("[VISIT-DATE-FILL] 按首个项目结果日期回填体检日期 {} 人", n);
+        } catch (Exception e) {
+            log.warn("[VISIT-DATE-FILL] 体检日期回填失败: {}", e.getMessage());
+        }
     }
 }
