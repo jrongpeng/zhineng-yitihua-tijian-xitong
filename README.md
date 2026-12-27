@@ -6,6 +6,13 @@
 - 前端：Vue 3 + Element Plus + Vite（独立工程 `D:\DownLoad\hms-frontend\hms-admin-web`）
 - 本 README 反映 **2026-12-24** 的本机实际运行状态（端口已拆分，详见第 2 节）
 
+### 代码仓库
+
+| 仓库 | 内容 |
+|---|---|
+| [zhineng-yitihua-tijian-xitong](https://github.com/jrongpeng/zhineng-yitihua-tijian-xitong) | 后端（本仓库）：Spring Boot 多模块、SQL 脚本、接口文档、设计稿 |
+| [hms-frontend](https://github.com/jrongpeng/hms-frontend) | 前端工程：`hms-admin-web`（管理端 5173）、`hms-enterprise-web`（单位端）、`hms-kiosk`（自助机）、`hms-miniapp`（小程序） |
+
 ---
 
 ## 1. 快速上手
