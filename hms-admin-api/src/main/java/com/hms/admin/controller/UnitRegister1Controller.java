@@ -1,5 +1,6 @@
 package com.hms.admin.controller;
 
+import com.hms.admin.service.DeptOrder;
 import com.hms.admin.service.BizCodeService;
 import com.hms.common.core.BizCode;
 import com.hms.common.core.R;
@@ -295,7 +296,8 @@ public class UnitRegister1Controller {
     public R<?> itemOptions(@RequestParam(defaultValue = "") String keyword,
                             @RequestParam(defaultValue = "300") int limit) {
         StringBuilder sql = new StringBuilder("SELECT item_code AS code, item_name AS name,"
-                + " IFNULL(dept_name,'其他') AS dept, IFNULL(price,0) AS price"
+                + " IFNULL(dept_name,'其他') AS dept, IFNULL(price,0) AS price,"
+                + " IFNULL(sort_no,9999) AS sortNo, " + DeptOrder.deptSortSelect("dept_name")
                 + " FROM pe_exam_item WHERE IFNULL(status_flag,1)=1");
         List<Object> args = new ArrayList<>();
         if (keyword != null && !keyword.isBlank()) {
@@ -303,7 +305,9 @@ public class UnitRegister1Controller {
             String like = "%" + keyword.trim() + "%";
             args.add(like); args.add(like); args.add(like);
         }
-        sql.append(" ORDER BY CONVERT(IFNULL(dept_name,'') USING gbk), CONVERT(IFNULL(item_name,'') USING gbk), IFNULL(sort_no,9999), item_code LIMIT ").append(Math.min(2000, Math.max(20, limit)));
+        sql.append(" ORDER BY ").append(DeptOrder.deptSort("dept_name")).append(", ").append(DeptOrder.deptName("dept_name"))
+                .append(", ").append(DeptOrder.comboSort("sort_no")).append(", ").append(DeptOrder.comboName("item_name"))
+                .append(", item_code LIMIT ").append(Math.min(2000, Math.max(20, limit)));
         return R.ok(rows(sql.toString(), args.toArray()));
     }
 

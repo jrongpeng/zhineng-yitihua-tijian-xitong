@@ -1,5 +1,6 @@
 package com.hms.admin.controller;
 
+import com.hms.admin.service.DeptOrder;
 import com.hms.common.core.BizCode;
 import com.hms.common.core.R;
 import com.hms.security.context.LoginUser;
@@ -163,10 +164,13 @@ public class InspectManageController {
         if (orderId != null) {
             combos = rows("SELECT oi.item_id AS itemId, oi.source_id AS code, oi.name_snapshot AS name,"
                     + " oi.dept_name_snapshot AS dept, oi.origin_price AS origin, oi.discount, oi.final_price AS final,"
-                    + " oi.qty, oi.exec_status AS execStatus, oi.pay_status AS payStatus, oi.sort_no AS sortNo"
+                    + " oi.qty, oi.exec_status AS execStatus, oi.pay_status AS payStatus,"
+                    + " IFNULL((SELECT pc.sort_no FROM pe_combo pc WHERE pc.combo_code = oi.source_id),9999) AS sortNo,"
+                    + DeptOrder.deptSortSelect("oi.dept_name_snapshot")
                     + " FROM pe_order_item oi WHERE oi.order_id=? AND (oi.parent_item_id=0 OR oi.parent_item_id IS NULL)"
-                    + " ORDER BY CONVERT(IFNULL(oi.dept_name_snapshot,'') USING gbk),"
-                    + " CONVERT(IFNULL(oi.name_snapshot,'') USING gbk), oi.sort_no, oi.item_id", orderId);
+                    + " ORDER BY " + DeptOrder.deptSort("oi.dept_name_snapshot") + ", " + DeptOrder.deptName("oi.dept_name_snapshot")
+                    + ", IFNULL((SELECT pc.sort_no FROM pe_combo pc WHERE pc.combo_code = oi.source_id),9999)"
+                    + ", " + DeptOrder.comboName("oi.name_snapshot") + ", oi.item_id", orderId);
             for (Map<String, Object> c : combos) {
                 BigDecimal disc = bd(c.get("discount"));
                 c.put("disc", disc.multiply(BigDecimal.valueOf(100)).setScale(2, RoundingMode.HALF_UP));
@@ -513,12 +517,13 @@ public class InspectManageController {
                 + " IFNULL(c.exec_dept_name,'') AS dept, IFNULL(c.exec_dept_id,'') AS deptId,"
                 + " IFNULL(c.combo_price,0) AS price, IFNULL(c.pinyin_code,'') AS pinyin,"
                 + " IFNULL(c.short_code,'') AS shortCode, IFNULL(c.category_name,'') AS category,"
-                + " IFNULL(c.allow_discount,1) AS allowDiscount"
-                + base + " ORDER BY CONVERT(IFNULL(c.exec_dept_name,'') USING gbk), CONVERT(IFNULL(c.combo_name,'') USING gbk),"
-                + " IFNULL(c.sort_no,9999), c.id LIMIT ?", args.toArray());
+                + " IFNULL(c.allow_discount,1) AS allowDiscount,"
+                + " IFNULL(c.sort_no,9999) AS sortNo, " + DeptOrder.deptSortSelect("c.exec_dept_name")
+                + base + " ORDER BY " + DeptOrder.deptSort("c.exec_dept_name") + ", " + DeptOrder.deptName("c.exec_dept_name")
+                + ", " + DeptOrder.comboSort("c.sort_no") + ", " + DeptOrder.comboName("c.combo_name") + ", c.id LIMIT ?", args.toArray());
         List<Map<String, Object>> depts = rows("SELECT IFNULL(exec_dept_name,'') AS d, COUNT(*) AS c FROM pe_combo"
                 + " WHERE IFNULL(status_flag,1)=1 AND IFNULL(exec_dept_name,'')<>'' GROUP BY exec_dept_name"
-                + " ORDER BY CONVERT(IFNULL(exec_dept_name,'') USING gbk)");
+                + " ORDER BY " + DeptOrder.deptSort("exec_dept_name") + ", " + DeptOrder.deptName("exec_dept_name"));
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("records", list);
         out.put("depts", depts.stream().map(m -> s(m.get("d"))).collect(java.util.stream.Collectors.toList()));

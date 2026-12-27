@@ -1,5 +1,6 @@
 package com.hms.admin.controller;
 
+import com.hms.admin.service.DeptOrder;
 import com.hms.admin.service.BizCodeService;
 import com.hms.common.core.R;
 import com.hms.security.context.LoginUser;
@@ -552,19 +553,19 @@ public class MedicareOrgController {
     @GetMapping("/orgCombo/combo-options")
     @Operation(summary = "全部组合项目选项")
     public R<List<Map<String, Object>>> allComboOptions(@RequestParam(required = false) String keyword) {
-        StringBuilder sql = new StringBuilder("SELECT combo_code, combo_name, pinyin_code, short_code, exec_dept_name, combo_price AS price "
+        StringBuilder sql = new StringBuilder("SELECT combo_code, combo_name, pinyin_code, short_code, exec_dept_name, combo_price AS price, IFNULL(sort_no,9999) AS sort_no "
                 + "FROM pe_combo WHERE status_flag=1 ");
         List<Object> a = new ArrayList<>();
         if (keyword != null && !keyword.isBlank()) {
             sql.append("AND (combo_name LIKE ? OR combo_code LIKE ? OR pinyin_code LIKE ? OR short_code LIKE ? OR exec_dept_name LIKE ?) ");
             for (int k = 0; k < 5; k++) a.add("%" + keyword.trim() + "%");
         }
-        sql.append("ORDER BY CONVERT(IFNULL(exec_dept_name,'') USING gbk), CONVERT(IFNULL(combo_name,'') USING gbk), sort_no, id LIMIT 500");
+        sql.append("ORDER BY " + DeptOrder.deptSort("exec_dept_name") + ", " + DeptOrder.deptName("exec_dept_name") + ", " + DeptOrder.comboSort("sort_no") + ", " + DeptOrder.comboName("combo_name") + ", id LIMIT 500");
         List<Map<String, Object>> out = new ArrayList<>();
         for (Map<String, Object> r : rows(sql.toString(), a.toArray())) {
             out.add(m("comboCode", s(r.get("combo_code"), ""), "comboName", s(r.get("combo_name"), ""),
                     "pinyinCode", s(r.get("pinyin_code"), ""), "deptName", s(r.get("exec_dept_name"), ""),
-                    "price", bd(r.get("price"))));
+                    "price", bd(r.get("price")), "sortNo", i(r.get("sort_no"), 9999)));
         }
         return R.ok(out);
     }
@@ -586,7 +587,7 @@ public class MedicareOrgController {
                     + " OR IFNULL(c.exec_dept_name,'') LIKE ?) ");
             for (int k = 0; k < 4; k++) a.add("%" + keyword.trim() + "%");
         }
-        sql.append("ORDER BY CONVERT(IFNULL(c.exec_dept_name,'') USING gbk), CONVERT(IFNULL(c.combo_name,'') USING gbk), c.sort_no, c.id, ci.sort_no");
+        sql.append("ORDER BY " + DeptOrder.deptSort("c.exec_dept_name") + ", " + DeptOrder.deptName("c.exec_dept_name") + ", " + DeptOrder.comboSort("c.sort_no") + ", " + DeptOrder.comboName("c.combo_name") + ", c.id, ci.sort_no, ci.item_code");
         List<Map<String, Object>> out = new ArrayList<>();
         Map<String, Map<String, Object>> byCode = new LinkedHashMap<>();
         for (Map<String, Object> r : rows(sql.toString(), a.toArray())) {

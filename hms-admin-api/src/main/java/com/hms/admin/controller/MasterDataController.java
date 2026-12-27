@@ -1,5 +1,6 @@
 package com.hms.admin.controller;
 
+import com.hms.admin.service.DeptOrder;
 import com.hms.common.core.BizCode;
 import com.hms.common.core.R;
 import io.swagger.v3.oas.annotations.Operation;
@@ -106,7 +107,8 @@ public class MasterDataController {
         DEFS.put("combo", new Def("pe_combo", "combo_code", "combo_name", "ZH",
                 "SELECT c.*, (SELECT COUNT(*) FROM pe_combo_item ci WHERE ci.combo_code = c.combo_code) AS itemCount, "
                         + "(SELECT IFNULL(SUM(ci.unit_price * ci.qty),0) FROM pe_combo_item ci WHERE ci.combo_code = c.combo_code) AS priceSum, "
-                        + "(SELECT COUNT(*) FROM pe_package_combo pc WHERE pc.combo_code = c.combo_code) AS packageCount FROM pe_combo c",
+                        + "(SELECT COUNT(*) FROM pe_package_combo pc WHERE pc.combo_code = c.combo_code) AS packageCount, "
+                        + DeptOrder.deptSortSelect("c.exec_dept_name") + " FROM pe_combo c",
                 "comboCode,comboName,shortCode,pinyinCode,execDeptId,execDeptName,statusFlag",
                 "comboCode", "combo_code", "comboName", "combo_name", "shortCode", "short_code",
                 "pinyinCode", "pinyin_code", "execDeptId", "exec_dept_id", "execDeptName", "exec_dept_name",
@@ -389,15 +391,19 @@ public class MasterDataController {
         }
         String alias = alias(module);
         String order = " ORDER BY " + alias + "sort_no ASC, " + alias + "id ASC ";
-        // 组合项目列表默认按「科室 → 组合项目名称」升序（GBK 序≈拼音），而不是按排序号
+        // 组合项目列表默认按「科室排序号 → 科室名称 → 组合名称拼音简写 → 组合名称」升序，
+        // 与「序号」列一致：同一个科室里按拼音简写（pinyin_code）字母序编号
         if ("combo".equals(module)) {
-            order = " ORDER BY CONVERT(IFNULL(" + alias + "exec_dept_name,'') USING gbk), CONVERT(IFNULL(" + alias + "combo_name,'') USING gbk), "
-                    + alias + "sort_no ASC, " + alias + "id ASC ";
+            order = " ORDER BY " + DeptOrder.deptSort(alias + "exec_dept_name") + ", " + DeptOrder.deptName(alias + "exec_dept_name")
+                    + ", " + DeptOrder.comboPinyin(alias + "pinyin_code", alias + "combo_name")
+                    + ", " + DeptOrder.comboName(alias + "combo_name")
+                    + ", " + alias + "id ASC ";
         }
-        // 体检项目列表默认按「所属科室 → 项目名称」升序
+        // 体检项目列表默认按「所属科室排序号 → 科室名称 → 项目排序号 → 项目名称」升序
         if ("item".equals(module)) {
-            order = " ORDER BY CONVERT(IFNULL(" + alias + "dept_name,'') USING gbk), CONVERT(IFNULL(" + alias + "item_name,'') USING gbk), "
-                    + alias + "sort_no ASC, " + alias + "id ASC ";
+            order = " ORDER BY " + DeptOrder.deptSort(alias + "dept_name") + ", " + DeptOrder.deptName(alias + "dept_name")
+                    + ", " + DeptOrder.comboSort(alias + "sort_no") + ", " + DeptOrder.comboName(alias + "item_name")
+                    + ", " + alias + "id ASC ";
         }
         // 体检科室列表默认按「排序号 → 科室编码」升序：与科室体检下拉、导检单顺序一致，
         // 保证一般检查(1)、内科(2)、外科(3)…在首页可见，而不是按名称拼音散落到后面页
@@ -421,6 +427,11 @@ public class MasterDataController {
                     def.select + where.toString().replace(alias, "") + " " + order + " LIMIT ? OFFSET ?",
                     append(args, pageSize, (pageNum - 1) * pageSize));
             List<Map<String, Object>> rows = records.stream().map(this::camelRow).collect(Collectors.toList());
+            // 组合项目列表带「序号」：按当前排序的分页顺序连续编号（1..N），翻页接着上一页
+            if ("combo".equals(module)) {
+                int offset = (pageNum - 1) * pageSize;
+                for (int i = 0; i < rows.size(); i++) rows.get(i).put("seqNo", offset + i + 1);
+            }
             Map<String, Object> out = new LinkedHashMap<>();
             out.put("records", rows);
             out.put("total", total == null ? 0 : total);
@@ -791,13 +802,16 @@ public class MasterDataController {
                                                         @RequestParam(required = false) String exclude) {
         List<Object> args = new ArrayList<>();
         StringBuilder sql = new StringBuilder("SELECT combo_code AS comboCode, combo_name AS comboName, exec_dept_id AS deptId, "
-                + "exec_dept_name AS deptName, combo_price AS price, status_flag AS statusFlag FROM pe_combo WHERE status_flag=1 ");
+                + "exec_dept_name AS deptName, combo_price AS price, status_flag AS statusFlag, "
+                + "IFNULL(sort_no,9999) AS sortNo, " + DeptOrder.deptSortSelect("exec_dept_name")
+                + " FROM pe_combo WHERE status_flag=1 ");
         if (!trim(keyword).isEmpty()) {
             sql.append(" AND (combo_name LIKE ? OR combo_code LIKE ? OR short_code LIKE ?) ");
             String k = "%" + trim(keyword) + "%";
             args.add(k); args.add(k); args.add(k);
         }
-        sql.append(" ORDER BY CONVERT(IFNULL(exec_dept_name,'') USING gbk), CONVERT(IFNULL(combo_name,'') USING gbk), id LIMIT 1000");
+        sql.append(" ORDER BY " + DeptOrder.deptSort("exec_dept_name") + ", " + DeptOrder.deptName("exec_dept_name")
+                + ", " + DeptOrder.comboSort("sort_no") + ", " + DeptOrder.comboName("combo_name") + ", id LIMIT 1000");
         Set<String> excluded = new HashSet<>(Arrays.asList(trim(exclude).split("[,，\\s]+")));
         return R.ok(jdbc.queryForList(sql.toString(), args.toArray()).stream().map(this::camelRow)
                 .filter(m -> !excluded.contains(s(m.get("comboCode")))).collect(Collectors.toList()));

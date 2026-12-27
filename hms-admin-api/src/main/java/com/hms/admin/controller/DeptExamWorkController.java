@@ -1,5 +1,6 @@
 package com.hms.admin.controller;
 
+import com.hms.admin.service.DeptOrder;
 import com.hms.common.core.BizCode;
 import com.hms.common.core.R;
 import com.hms.security.context.LoginUser;
@@ -506,11 +507,14 @@ public class DeptExamWorkController {
                 + " dept_name AS dept, item_count AS itemCount, done_count AS doneCount, exam_status AS examStatus,"
                 + " IFNULL(round_no,1) AS roundNo, batch_id AS batchId,"
                 + " IFNULL(doctor,'') AS doctor, IFNULL(DATE_FORMAT(exam_time,'%Y-%m-%d %H:%i'),'') AS examTime,"
-                + " IFNULL(discard_reason,'') AS discardReason, synced_flag AS syncedFlag"
+                + " IFNULL(discard_reason,'') AS discardReason, synced_flag AS syncedFlag,"
+                + " IFNULL((SELECT pc.sort_no FROM pe_combo pc WHERE pc.combo_code = pe_dept_combo.combo_code),9999) AS sortNo,"
+                + " " + DeptOrder.deptSortSelect("dept_name")
                 + " FROM pe_dept_combo WHERE visit_no=? AND IFNULL(round_no,1)=?"
                 + (queryDept.isBlank() ? "" : " AND dept_name=?")
-                + " AND IFNULL(is_deleted,0)=0 ORDER BY CONVERT(IFNULL(dept_name,'') USING gbk),"
-                + " CONVERT(IFNULL(combo_name,'') USING gbk), id",
+                + " AND IFNULL(is_deleted,0)=0 ORDER BY " + DeptOrder.deptSort("dept_name") + ", " + DeptOrder.deptName("dept_name")
+                + ", IFNULL((SELECT pc.sort_no FROM pe_combo pc WHERE pc.combo_code = pe_dept_combo.combo_code),9999)"
+                + ", " + DeptOrder.comboName("combo_name") + ", id",
                 queryDept.isBlank() ? new Object[]{no, rn} : new Object[]{no, rn, queryDept});
         for (Map<String, Object> c : combos) {
             c.put("statusText", statusText(s(c.get("examStatus"))));

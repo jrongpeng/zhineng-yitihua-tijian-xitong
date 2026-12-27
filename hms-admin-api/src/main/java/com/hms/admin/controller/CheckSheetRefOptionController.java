@@ -1,5 +1,6 @@
 package com.hms.admin.controller;
 
+import com.hms.admin.service.DeptOrder;
 import com.hms.common.core.R;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -74,7 +75,7 @@ public class CheckSheetRefOptionController {
         List<Map<String, Object>> out = new ArrayList<>();
         try {
             StringBuilder sql = new StringBuilder(
-                    "SELECT c.id, c.combo_code, c.combo_name, c.exec_dept_id, c.exec_dept_name, c.sex_flag, c.status_flag "
+                    "SELECT c.id, c.combo_code, c.combo_name, c.exec_dept_id, c.exec_dept_name, c.sex_flag, c.status_flag, IFNULL(c.sort_no,9999) AS sort_no "
                             + "FROM pe_combo c WHERE c.status_flag = 1 ");
             List<Object> args = new ArrayList<>();
             if (keyword != null && !keyword.trim().isEmpty()) {
@@ -89,8 +90,9 @@ public class CheckSheetRefOptionController {
                 sql.append("AND c.exec_dept_id = ? ");
                 args.add(deptId.trim());
             }
-            // 科室升序 → 组合项目名称升序（GBK 序≈拼音），排序号只做兜底
-            sql.append("ORDER BY CONVERT(IFNULL(c.exec_dept_name,'') USING gbk), CONVERT(IFNULL(c.combo_name,'') USING gbk), IFNULL(c.sort_no, 9999), c.id LIMIT 500");
+            // 科室排序号 → 科室名称 → 组合项目排序号 → 组合项目名称 升序
+            sql.append("ORDER BY " + DeptOrder.deptSort("c.exec_dept_name") + ", " + DeptOrder.deptName("c.exec_dept_name")
+                    + ", " + DeptOrder.comboSort("c.sort_no") + ", " + DeptOrder.comboName("c.combo_name") + ", c.id LIMIT 500");
             for (Map<String, Object> r : jdbc.queryForList(sql.toString(), args.toArray())) {
                 out.add(optionRow(r, "combo_code", "combo_name", "exec_dept_id", "exec_dept_name", "sex_flag"));
             }
@@ -106,7 +108,8 @@ public class CheckSheetRefOptionController {
         List<Map<String, Object>> out = new ArrayList<>();
         try {
             StringBuilder sql = new StringBuilder(
-                    "SELECT i.id, i.item_code, i.item_name, i.dept_id, i.dept_name, i.sex_flag, i.status_flag "
+                    "SELECT i.id, i.item_code, i.item_name, i.dept_id, i.dept_name, i.sex_flag, i.status_flag, "
+                            + "IFNULL(i.sort_no,9999) AS sort_no "
                             + "FROM pe_exam_item i WHERE i.status_flag = 1 ");
             List<Object> args = new ArrayList<>();
             if (keyword != null && !keyword.trim().isEmpty()) {
@@ -121,7 +124,9 @@ public class CheckSheetRefOptionController {
                 sql.append("AND i.dept_id = ? ");
                 args.add(deptId.trim());
             }
-            sql.append("ORDER BY IFNULL(i.sort_no, 9999), i.id LIMIT 500");
+            sql.append("ORDER BY " + DeptOrder.deptSort("i.dept_name") + ", " + DeptOrder.deptName("i.dept_name")
+                    + ", " + DeptOrder.comboSort("i.sort_no") + ", " + DeptOrder.comboName("i.item_name")
+                    + ", i.id LIMIT 500");
             for (Map<String, Object> r : jdbc.queryForList(sql.toString(), args.toArray())) {
                 out.add(optionRow(r, "item_code", "item_name", "dept_id", "dept_name", "sex_flag"));
             }
@@ -171,6 +176,7 @@ public class CheckSheetRefOptionController {
         int sexLimit = "1".equals(sex) ? 1 : ("2".equals(sex) ? 2 : 3);
         m.put("sexLimit", sexLimit);
         m.put("sexLimitName", sexLimit == 1 ? "男" : (sexLimit == 2 ? "女" : "不限"));
+        m.put("sortNo", intVal(r.get("sort_no"), 9999));
         m.put("statusFlag", intVal(r.get("status_flag"), 1));
         m.put("activeFlag", 1);
         return m;

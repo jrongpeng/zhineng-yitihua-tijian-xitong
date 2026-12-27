@@ -1,5 +1,6 @@
 package com.hms.admin.controller;
 
+import com.hms.admin.service.DeptOrder;
 import com.hms.common.core.BizCode;
 import com.hms.common.core.R;
 import io.swagger.v3.oas.annotations.Operation;
@@ -230,10 +231,10 @@ public class OnsiteRegisterController {
         String code = s(pkg.get("package_code"));
         List<Map<String, Object>> cs = rows("SELECT pc.combo_code, pc.qty, pc.unit_price, pc.optional_flag, pc.sort_no, "
                 + "c.id AS combo_id, c.combo_name, c.short_code, c.pinyin_code, c.exec_dept_id, c.exec_dept_name, "
-                + "c.combo_price, c.allow_discount, c.sex_flag, c.marriage_flag "
+                + "c.combo_price, c.allow_discount, c.sex_flag, c.marriage_flag, IFNULL(c.sort_no,9999) AS sort_no "
                 + "FROM pe_package_combo pc LEFT JOIN pe_combo c ON c.combo_code=pc.combo_code "
-                + "WHERE pc.package_code=? ORDER BY CONVERT(IFNULL(c.exec_dept_name,'') USING gbk),"
-                + " CONVERT(IFNULL(c.combo_name,'') USING gbk), pc.sort_no, pc.id", code);
+                + "WHERE pc.package_code=? ORDER BY " + DeptOrder.deptSort("c.exec_dept_name") + ", " + DeptOrder.deptName("c.exec_dept_name")
+                + ", " + DeptOrder.comboSort("c.sort_no") + ", " + DeptOrder.comboName("c.combo_name") + ", pc.id", code);
         List<Map<String, Object>> comboList = new ArrayList<>();
         for (Map<String, Object> c : cs) {
             comboList.add(comboRow(c, s(c.get("combo_code")), s(c.get("combo_id"))));
@@ -254,6 +255,7 @@ public class OnsiteRegisterController {
                 "comboName", s(c.get("combo_name")).isEmpty() ? code : s(c.get("combo_name")),
                 "shortCode", s(c.get("short_code")), "pinyinCode", s(c.get("pinyin_code")),
                 "deptId", deptId, "deptName", deptName, "price", price,
+                "sortNo", i(c.get("sort_no"), 9999),
                 "allowDiscount", i(c.get("allow_discount"), 1), "qty", i(c.get("qty"), 1),
                 "optionalFlag", i(c.get("optional_flag"), 0), "sexFlag", s(c.get("sex_flag")),
                 "marriageFlag", s(c.get("marriage_flag")), "subList", subItems(code));
@@ -293,8 +295,9 @@ public class OnsiteRegisterController {
         List<Map<String, Object>> rs = rows("SELECT c.* FROM pe_combo c "
                 + "LEFT JOIN (SELECT dept_code, MIN(sort_no) AS dept_sort_no FROM pe_exam_dept GROUP BY dept_code) d "
                 + "ON d.dept_code=c.exec_dept_id " + w
-                + " ORDER BY CONVERT(IFNULL(c.exec_dept_name,'') USING gbk), CONVERT(IFNULL(c.combo_name,'') USING gbk),"
-                + " IFNULL(c.sort_no,9999), c.id LIMIT " + lim + " OFFSET " + off,
+                + " ORDER BY " + DeptOrder.deptSort("c.exec_dept_name") + ", " + DeptOrder.deptName("c.exec_dept_name")
+                + ", " + DeptOrder.comboSort("c.sort_no") + ", " + DeptOrder.comboName("c.combo_name")
+                + ", c.id LIMIT " + lim + " OFFSET " + off,
                 args.toArray());
         List<Map<String, Object>> records = rs.stream().map(c -> {
             Map<String, Object> m = comboRow(c, s(c.get("combo_code")), s(c.get("id")));
