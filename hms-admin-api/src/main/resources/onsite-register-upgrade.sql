@@ -187,3 +187,31 @@ ALTER TABLE pe_order_item ADD COLUMN add_channel VARCHAR(16) NOT NULL DEFAULT 'M
 -- 1 单位支付 / 2 自费 / 3 HIS 记账；幂等：列已存在报 1060 由启动脚本跳过。
 -- ---------------------------------------------------------------------------
 ALTER TABLE pe_order_item ADD COLUMN pay_way VARCHAR(8) NOT NULL DEFAULT '2' COMMENT '明细支付方式：1单位支付/2自费/3HIS记账';
+
+-- ---------------------------------------------------------------------------
+-- v1.3 定额结算：超定额自付（2026-12-28）
+-- 合同「是否定额结算」=是时，单位只按人均定额支付；项目合计超出定额的差额
+-- 落成一条独立费用行（fee_type=OVER_QUOTA，pay_way=2 个人自付），不进 pe_order_item，
+-- 因此不参与检查、不打印导检单、不计入项目统计，只在结算单与报表体现。
+-- 幂等：列已存在报 1060 / 表已存在报 1050，由启动脚本捕获跳过。
+-- ---------------------------------------------------------------------------
+ALTER TABLE grp_contract ADD COLUMN quota_amount DECIMAL(12,2) DEFAULT NULL COMMENT '人均定额（元，定额结算合同默认值）';
+ALTER TABLE pe_exam_order ADD COLUMN quota_settle VARCHAR(1) NOT NULL DEFAULT '0' COMMENT '定额结算快照：1是 0否';
+ALTER TABLE pe_exam_order ADD COLUMN quota_amount DECIMAL(12,2) NOT NULL DEFAULT 0.00 COMMENT '本次适用的人均定额';
+ALTER TABLE pe_exam_order ADD COLUMN over_quota_amount DECIMAL(12,2) NOT NULL DEFAULT 0.00 COMMENT '超定额自付合计（费用行）';
+ALTER TABLE exam_settlement ADD COLUMN quota_amount DECIMAL(12,2) DEFAULT NULL COMMENT '定额标准快照';
+ALTER TABLE exam_settlement ADD COLUMN over_quota_amount DECIMAL(12,2) NOT NULL DEFAULT 0.00 COMMENT '超定额自付快照';
+
+CREATE TABLE IF NOT EXISTS pe_order_fee (
+  fee_id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  order_id BIGINT NOT NULL,
+  pe_no VARCHAR(20) DEFAULT NULL,
+  fee_type VARCHAR(16) NOT NULL DEFAULT 'OVER_QUOTA' COMMENT '费用类型：OVER_QUOTA超定额自付/NORMAL检查项目',
+  fee_name VARCHAR(64) DEFAULT NULL COMMENT '费用名称（结算单打印用）',
+  amount DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  pay_way VARCHAR(8) NOT NULL DEFAULT '2' COMMENT '1单位支付/2个人自付',
+  remark VARCHAR(255) DEFAULT NULL,
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_pe_order_fee_order (order_id),
+  KEY idx_pe_order_fee_type (fee_type)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='订单费用行（不占检查项目：超定额自付等）';

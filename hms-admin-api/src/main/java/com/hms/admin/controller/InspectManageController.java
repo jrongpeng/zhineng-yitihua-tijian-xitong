@@ -81,7 +81,13 @@ public class InspectManageController {
         }
         if ("男".equals(sex) || "女".equals(sex)) { where.append(" AND p.sex_flag=?"); args.add("女".equals(sex) ? "2" : "1"); }
         if (!unit.isBlank()) { where.append(" AND IFNULL(p.work_unit,'') LIKE ?"); args.add("%" + unit.trim() + "%"); }
-        if (!pkg.isBlank()) { where.append(" AND IFNULL(e.package_name,'') LIKE ?"); args.add("%" + pkg.trim() + "%"); }
+        // 套餐名：先取订单上的套餐，订单还没出（单位名单刚导入/刚登记）就退到人员的单位套餐名，
+        // 免得「单位登记1 已导入人员」里有套餐、这里却显示「—」两处对不上
+        if (!pkg.isBlank()) {
+            where.append(" AND (IFNULL(e.package_name,'') LIKE ? OR IFNULL(p.unit_package_name,'') LIKE ?)");
+            args.add("%" + pkg.trim() + "%");
+            args.add("%" + pkg.trim() + "%");
+        }
         if ("待结算".equals(settle)) where.append(" AND IFNULL(e.total_receivable,0)>IFNULL(e.total_paid,0)");
         if ("已结清".equals(settle)) where.append(" AND IFNULL(e.total_receivable,0)<=IFNULL(e.total_paid,0)");
 
@@ -98,7 +104,8 @@ public class InspectManageController {
         List<Map<String, Object>> records = rows("SELECT p.person_id AS personId, p.pe_no AS no, p.name,"
                 + " CASE p.sex_flag WHEN '2' THEN '女' ELSE '男' END AS sex, p.age, IFNULL(p.work_unit,'') AS unit,"
                 + " p.dept_name AS dept, IFNULL(p.remark,'') AS remark, IFNULL(p.guide_no,'') AS clinicNo,"
-                + " p.user_level_flag AS userLevel, e.order_id AS orderId, IFNULL(e.package_name,'') AS pkgName,"
+                + " p.user_level_flag AS userLevel, e.order_id AS orderId,"
+                + " IFNULL(NULLIF(e.package_name,''), IFNULL(p.unit_package_name,'')) AS pkgName,"
                 + " IFNULL(e.total_receivable,0) AS total, IFNULL(e.total_paid,0) AS paid,"
                 + " IFNULL(e.total_origin,0) AS originalPrice, IFNULL(e.operator,'') AS operator,"
                 + " p.archive_no AS archiveNo, p.id_card_no AS idCard, IFNULL(p.phone,'') AS phone,"
@@ -116,8 +123,8 @@ public class InspectManageController {
                 + "   (SELECT MAX(t.print_time) FROM pe_print_task t WHERE t.exam_no = p.pe_no AND t.print_type = 5),"
                 + "   (SELECT MAX(r.publish_time) FROM exam_report r WHERE r.visit_no = p.pe_no)"
                 + " ), '%Y-%m-%d') AS reportPrintDate,"
-                + " (SELECT c.contract_name FROM grp_contract c WHERE c.is_deleted=0 AND c.company_id=p.unit_id"
-                + "    ORDER BY c.start_date DESC LIMIT 1) AS contract,"
+                + " IFNULL((SELECT c.contract_name FROM grp_contract c WHERE c.is_deleted=0 AND c.company_id=p.unit_id"
+                + "    ORDER BY c.start_date DESC LIMIT 1), IFNULL(p.contract_name,'')) AS contract,"
                 + " (SELECT COUNT(*) FROM pe_order_item oi WHERE oi.order_id=e.order_id AND (oi.parent_item_id=0 OR oi.parent_item_id IS NULL)) AS comboCount"
                 + from + " ORDER BY p.person_id DESC LIMIT ?,?", pageArgs.toArray());
 
@@ -680,6 +687,28 @@ public class InspectManageController {
         int n = jdbc.update("UPDATE " + table + " SET is_deleted=1 WHERE id=?", id);
         if (n == 0) return R.fail(BizCode.PARAM_NOT_FOUND, "记录不存在：" + id);
         return R.ok(Map.of("key", key, "id", id));
+    }
+
+    /** 共识问卷：读取该体检号最近一次填写结果。 */
+    @Operation(summary = "共识问卷读取")
+    @GetMapping("/consensus")
+    public R<?> consensus(@RequestParam String no) {
+        List<Map<String, Object>> rs = rows("SELECT id, pe_no, person_name, answers, IFNULL(DATE_FORMAT(submit_time,'%Y-%m-%d %H:%i:%s'),'') AS submit_time"
+                + " FROM pe_consensus_questionnaire WHERE pe_no=? ORDER BY id DESC LIMIT 1", no);
+        return R.ok(rs.isEmpty() ? Map.of("peNo", no, "answers", "") : rs.get(0));
+    }
+
+    /** 共识问卷：提交（同一体检号每次提交追加一条，读取时取最新）。 */
+    @Operation(summary = "共识问卷提交")
+    @PostMapping("/consensus/save")
+    public R<?> consensusSave(@RequestBody Map<String, Object> body) {
+        String no = s(body.get("no"));
+        if (no.isBlank()) return R.fail(BizCode.PARAM_ERROR, "体检号不能为空");
+        String answers = s(body.get("answers"));
+        if (answers.isBlank()) return R.fail(BizCode.PARAM_ERROR, "问卷答案不能为空");
+        jdbc.update("INSERT INTO pe_consensus_questionnaire (pe_no, person_name, answers, submit_time, operator)"
+                + " VALUES (?,?,?,NOW(),?)", no, s(body.get("name")), answers, operator());
+        return R.ok(Map.of("peNo", no));
     }
 
     private Long personIdOf(String no) {

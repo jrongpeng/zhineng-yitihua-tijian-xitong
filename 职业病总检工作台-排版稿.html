@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>职业病总检工作台 · 排版设计稿</title>
+<style>
+/* ==========================================================================
+   职业病总检工作台 · 排版设计稿
+   基准画布 1440×900，自适应 1280~1920。主色沿用系统青绿 #0f766e，深色头 #0d2b4e
+   ========================================================================== */
+:root{
+  --ink:#0d2b4e;            /* 深蓝：顶栏、主文字 */
+  --ink-2:#33445c;          /* 次级文字 */
+  --muted:#7c8b9c;          /* 说明文字 */
+  --line:#e5ecea;           /* 分隔线 */
+  --line-soft:#eef3f2;
+  --bg:#f2f6f5;             /* 页面底色 */
+  --card:#ffffff;
+  --brand:#0f766e;          /* 主色 青绿 */
+  --brand-2:#14b8a6;
+  --brand-soft:#e6f4f2;
+  --danger:#dc2626;
+  --danger-soft:#fdecec;
+  --warn:#d97706;
+  --warn-soft:#fdf3e3;
+  --ok:#0f766e;
+  --radius:12px;
+  --shadow:0 1px 2px rgba(13,43,78,.05), 0 6px 18px rgba(13,43,78,.05);
+  --shadow-lg:0 12px 32px rgba(13,43,78,.12);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei","PingFang SC","Hiragino Sans GB",sans-serif;
+  font-size:13px; color:var(--ink); background:var(--bg);
+  -webkit-font-smoothing:antialiased;
+}
+button{font-family:inherit;cursor:pointer}
+input,textarea,select{font-family:inherit;font-size:13px;color:var(--ink)}
+svg{display:block}
+.num{font-variant-numeric:tabular-nums}
+
+/* ============================ 顶栏 ============================ */
+.appbar{
+  height:56px; display:flex; align-items:center; gap:16px; padding:0 20px;
+  background:linear-gradient(90deg,#0d2b4e 0%,#113a5e 62%,#0f4f52 100%);
+  color:#fff; position:sticky; top:0; z-index:30;
+}
+.appbar .brand{display:flex; align-items:center; gap:10px; font-size:15px; font-weight:600; letter-spacing:.3px}
+.appbar .brand .mark{width:22px;height:22px}
+.appbar .divider{width:1px;height:20px;background:rgba(255,255,255,.18)}
+.appbar .who{display:flex; align-items:center; gap:8px; font-size:12.5px; color:#c9dbe9}
+.appbar .who b{color:#fff;font-weight:600;font-size:13.5px}
+.appbar .who .tag{
+  font-size:11px; padding:2px 7px; border-radius:5px; letter-spacing:.4px;
+  background:rgba(20,184,166,.22); color:#7ee8d9; border:1px solid rgba(20,184,166,.45);
+}
+.appbar .queue{
+  display:flex;align-items:center;gap:6px;font-size:12px;color:#a9c2d6;
+  background:rgba(255,255,255,.07); padding:4px 10px; border-radius:20px;
+}
+.appbar .queue b{color:#fff}
+.appbar .spacer{flex:1}
+.appbar .acts{display:flex;align-items:center;gap:8px}
+.btn{
+  height:30px; padding:0 12px; border-radius:7px; border:1px solid rgba(255,255,255,.22);
+  background:rgba(255,255,255,.08); color:#eaf4f3; font-size:12.5px; display:inline-flex;
+  align-items:center; gap:6px; transition:.15s;
+}
+.btn:hover{background:rgba(255,255,255,.16)}
+.btn.primary{background:#14b8a6;border-color:#14b8a6;color:#062b29;font-weight:600}
+.btn.primary:hover{background:#2ecfbd}
+.btn.ghost-quiet{border-color:rgba(255,255,255,.12);background:transparent}
+.icon-btn{width:30px;height:30px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;
+  border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06)}
+.icon-btn:hover{background:rgba(255,255,255,.16)}
+
+/* ============================ 页面容器 ============================ */
+.page{padding:14px 16px 38px; max-width:1920px; margin:0 auto}
+.person-card{
+  background:var(--card); border-radius:var(--radius); box-shadow:var(--shadow);
+  padding:12px 16px; display:grid; grid-template-columns:minmax(340px,1fr) minmax(430px,1.5fr) minmax(240px,.9fr) auto;
+  gap:18px; align-items:start; margin-bottom:12px; position:relative;
+}
+.pgroup{min-width:0}
+.pgroup .gh{
+  font-size:11px; color:var(--muted); letter-spacing:1px; margin-bottom:7px;
+  display:flex; align-items:center; gap:6px;
+}
+.pgroup .gh::before{content:"";width:3px;height:11px;border-radius:2px;background:var(--brand-2)}
+.fields{display:grid; grid-template-columns:repeat(auto-fit,minmax(104px,1fr)); gap:6px 14px}
+.f{min-width:0}
+.f label{display:block;font-size:11px;color:var(--muted);margin-bottom:1px;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+.f .v{font-size:13px;color:var(--ink);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.f .v.big{font-size:15px;font-weight:600}
+.f .v.muted{color:var(--muted);font-weight:400}
+.chip-row{display:flex;flex-wrap:wrap;gap:5px}
+.chip{
+  display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:2px 8px;border-radius:6px;
+  background:var(--brand-soft); color:#0b5f59; border:1px solid #cfe9e5; white-space:nowrap;
+}
+.chip.warn{background:var(--warn-soft);color:#98510a;border-color:#f5dfb8}
+.chip.danger{background:var(--danger-soft);color:#b0201f;border-color:#f6cfcf}
+.chip.plain{background:#f4f7f6;color:var(--ink-2);border-color:var(--line)}
+.person-card .top-right{display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+.link-more{font-size:12px;color:var(--brand);cursor:pointer;text-decoration:none;border:0;background:none;padding:0}
+.link-more:hover{text-decoration:underline}
+.lock{
+  display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:#0b5f59;
+  background:var(--brand-soft);border:1px solid #cfe9e5;padding:3px 8px;border-radius:6px;
+}
+
+/* ============================ 三栏主区 ============================ */
+.grid{
+  display:grid; gap:12px; align-items:stretch;
+  grid-template-columns:300px minmax(0,1fr) 412px;
+  height:calc(100vh - 277px); min-height:480px;
+}
+@media (max-width:1439px){
+  .grid{grid-template-columns:268px minmax(0,1fr) 380px}
+  .person-card{grid-template-columns:minmax(300px,1fr) minmax(360px,1.4fr) minmax(200px,.8fr) auto}
+}
+@media (max-width:1279px){
+  .grid{grid-template-columns:240px minmax(0,1fr) 340px}
+}
+.card{
+  background:var(--card); border-radius:var(--radius); box-shadow:var(--shadow);
+  display:flex; flex-direction:column; min-height:0; overflow:hidden;
+}
+.card-head{
+  height:42px; padding:0 12px 0 14px; display:flex; align-items:center; gap:8px;
+  border-bottom:1px solid var(--line); flex:none;
+}
+.card-head .t{font-size:13.5px;font-weight:600}
+.card-head .sub{font-size:11.5px;color:var(--muted)}
+.card-head .spacer{flex:1}
+.card-body{padding:12px 14px; overflow:auto; flex:1; min-height:0}
+
+/* 通用小控件 */
+.mini-btn{
+  height:26px;padding:0 9px;border-radius:6px;border:1px solid var(--line);background:#fff;
+  color:var(--ink-2);font-size:12px;display:inline-flex;align-items:center;gap:5px;
+}
+.mini-btn:hover{border-color:#bcd8d4;color:#0b5f59;background:#f7fbfa}
+.mini-btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.mini-btn.primary:hover{background:#0c655e;color:#fff}
+.mini-btn.danger{color:#b0201f;border-color:#f0cdcd}
+.field-input{
+  height:30px;border:1px solid var(--line);border-radius:7px;padding:0 10px;background:#fff;width:100%;
+}
+.field-input:focus{outline:none;border-color:var(--brand-2);box-shadow:0 0 0 3px rgba(20,184,166,.14)}
+select.field-input{appearance:none;background-image:url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%237c8b9c'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 10px center;padding-right:26px}
+
+/* ---------- 左栏：职业信息 ---------- */
+.occ-block{padding:12px 14px;border-bottom:1px solid var(--line-soft)}
+.occ-block:last-child{border-bottom:0}
+.occ-block .bh{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.occ-block .bh .bt{font-size:12.5px;font-weight:600;color:var(--ink)}
+.occ-block .bh .badge{font-size:11px;color:var(--muted)}
+.qual-select{display:flex;gap:6px}
+.qual-select select{flex:1}
+.qual-hint{font-size:11.5px;color:var(--muted);margin-top:6px;line-height:1.5}
+.haz-list{display:flex;flex-direction:column;gap:6px}
+.haz-item{
+  display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:8px;background:#f7faf9;
+  border:1px solid var(--line-soft);
+}
+.haz-item .idx{width:16px;font-size:11px;color:var(--muted)}
+.haz-item .nm{flex:1;font-size:12.5px;font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.haz-item .st{font-size:11px;padding:1px 6px;border-radius:5px;white-space:nowrap}
+.st.ok{background:var(--brand-soft);color:#0b5f59}
+.st.recheck{background:var(--warn-soft);color:#98510a}
+.st.bad{background:var(--danger-soft);color:#b0201f}
+.readonly-box{
+  font-size:12px;color:var(--ink-2);line-height:1.65;background:#f7faf9;border:1px dashed var(--line);
+  border-radius:8px;padding:8px 10px;white-space:pre-wrap;
+}
+.readonly-box.empty{color:var(--muted);font-style:normal}
+.src-tag{
+  display:inline-block;font-size:10.5px;color:#5b7a76;background:#eef5f4;border:1px solid #dcece9;
+  border-radius:4px;padding:0 4px;margin-left:4px;vertical-align:1px;white-space:nowrap;
+}
+
+/* ---------- 中栏：检查结果 ---------- */
+.result-tools{display:flex;align-items:center;gap:8px;padding:8px 14px;border-bottom:1px solid var(--line-soft);flex:none;flex-wrap:wrap}
+.search{position:relative;flex:1;min-width:180px;max-width:320px}
+.search input{height:30px;width:100%;border:1px solid var(--line);border-radius:7px;padding:0 10px 0 30px;background:#fff}
+.search input:focus{outline:none;border-color:var(--brand-2);box-shadow:0 0 0 3px rgba(20,184,166,.14)}
+.search svg{position:absolute;left:9px;top:8px}
+.seg{display:inline-flex;background:#f2f6f5;border-radius:8px;padding:2px}
+.seg button{
+  height:26px;padding:0 10px;border:0;background:transparent;border-radius:6px;font-size:12px;color:var(--ink-2);
+}
+.seg button.on{background:#fff;color:var(--brand);font-weight:600;box-shadow:0 1px 3px rgba(13,43,78,.1)}
+.seg button .c{font-size:11px;color:var(--muted);margin-left:3px}
+.seg button.on .c{color:var(--brand-2)}
+.tbl-wrap{flex:1;min-height:0;overflow:auto;position:relative}
+table.res{width:100%;border-collapse:collapse;table-layout:fixed}
+table.res th{
+  position:sticky;top:0;z-index:2;background:#f7faf9;color:var(--muted);font-weight:500;
+  font-size:11.5px;text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap;
+}
+table.res td{padding:8px 10px;border-bottom:1px solid var(--line-soft);font-size:12.5px;vertical-align:middle}
+table.res tr.grp{cursor:pointer;background:#fbfdfc}
+table.res tr.grp:hover{background:#f5faf9}
+table.res tr.grp td{font-weight:600;font-size:12.5px;padding-top:9px;padding-bottom:9px}
+table.res tr.grp .cnt{font-weight:400;color:var(--muted);font-size:11.5px;margin-left:6px}
+.caret{display:inline-block;transition:.15s;color:#9fb2c2;margin-right:6px}
+tr.grp.open .caret{transform:rotate(90deg);color:var(--brand)}
+tr.sub td:first-child{padding-left:28px}
+.v-abn{color:var(--danger);font-weight:600}
+.v-hi{color:var(--warn);font-weight:600}
+.arrow{font-size:12px;margin-left:3px}
+.arrow.up{color:var(--danger)}
+.arrow.dn{color:#2563eb}
+.ref{color:var(--muted);font-size:11.5px}
+.res-foot{
+  padding:8px 14px;border-top:1px solid var(--line);display:flex;align-items:center;gap:14px;
+  font-size:11.5px;color:var(--muted);flex:none;
+}
+.res-foot b{color:var(--ink);font-weight:600}
+.res-foot .dot{width:6px;height:6px;border-radius:50%;display:inline-block;margin-right:4px}
+
+/* ---------- 右栏：结论与意见 ---------- */
+.tabs{display:flex;gap:2px;padding:0 10px;border-bottom:1px solid var(--line);flex:none;background:#fff}
+.tabs button{
+  position:relative;height:40px;padding:0 11px;border:0;background:none;font-size:12.5px;color:var(--ink-2);
+}
+.tabs button.on{color:var(--brand);font-weight:600}
+.tabs button.on::after{
+  content:"";position:absolute;left:8px;right:8px;bottom:-1px;height:2px;border-radius:2px;background:var(--brand);
+}
+.tabs button .c{font-size:11px;color:var(--muted);margin-left:3px}
+.tab-pane{display:none;flex:1;min-height:0;flex-direction:column}
+.tab-pane.on{display:flex}
+.pane-tools{display:flex;gap:6px;padding:8px 12px;border-bottom:1px solid var(--line-soft);flex:none;align-items:center}
+.pane-tools .search{max-width:none}
+.pane-list{overflow:auto;flex:1;min-height:0;padding:6px 8px 8px}
+.opt{
+  display:flex;gap:8px;padding:7px 8px;border-radius:7px;font-size:12px;line-height:1.5;cursor:pointer;
+  border:1px solid transparent;
+}
+.opt:hover{background:#f6fbfa;border-color:#d9ece9}
+.opt .code{color:var(--muted);font-size:11.5px;flex:none;width:74px}
+.opt .txt{flex:1;color:var(--ink-2);min-width:0}
+.opt .add{opacity:0;color:var(--brand);font-size:12px;flex:none}
+.opt:hover .add{opacity:1}
+.diag-row{display:flex;align-items:center;gap:8px;padding:8px;border-bottom:1px solid var(--line-soft);font-size:12px}
+.diag-row .code{width:76px;color:var(--muted);flex:none}
+.diag-row .nm{flex:1;min-width:0;color:var(--ink)}
+.diag-row .star{font-size:11px;color:#c2820f;background:var(--warn-soft);border:1px solid #f2dcb3;border-radius:5px;padding:1px 6px}
+.pager{display:flex;align-items:center;gap:6px;justify-content:flex-end;padding:8px 12px;border-top:1px solid var(--line-soft);font-size:11.5px;color:var(--muted);flex:none}
+.pager button{min-width:24px;height:24px;border-radius:6px;border:1px solid var(--line);background:#fff;font-size:11.5px;color:var(--ink-2)}
+.pager button.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.sel-chips{display:flex;flex-wrap:wrap;gap:5px;padding:8px 12px;border-top:1px solid var(--line-soft);background:#fbfdfc;flex:none;max-height:96px;overflow:auto}
+.sel-chips .chip{cursor:pointer}
+.sel-chips .chip i{font-style:normal;color:#8aaba7}
+
+/* 结论编辑区（合并自旧界面底部三块面板） */
+.concl{border-top:1px solid var(--line);flex:none;background:#fff}
+.concl .ch{
+  display:flex;align-items:center;gap:6px;padding:8px 12px 6px;font-size:12px;font-weight:600;color:var(--ink);
+}
+.concl .ch .badge{font-weight:400;font-size:11px;color:var(--muted)}
+.concl .ch .spacer{flex:1}
+.concl textarea{
+  width:100%;border:1px solid var(--line);border-radius:8px;padding:8px 10px;resize:vertical;
+  line-height:1.6;font-size:12.5px;background:#fff;
+}
+.concl textarea:focus{outline:none;border-color:var(--brand-2);box-shadow:0 0 0 3px rgba(20,184,166,.14)}
+.concl .body{padding:0 12px 10px}
+.concl .fold{
+  display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-2);cursor:pointer;
+  padding:8px 12px;border-top:1px solid var(--line-soft);
+}
+.concl .fold .caret{margin-right:0}
+.concl .fold .cnt{color:var(--muted);font-size:11px}
+.concl-acts{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line);background:#fbfdfc;flex:none}
+.concl-acts .mini-btn{height:30px}
+.concl-acts .spacer{flex:1}
+
+/* ============================ 底部状态条 ============================ */
+.statusbar{
+  position:fixed;left:0;right:0;bottom:0;height:34px;z-index:25;
+  background:#fff;border-top:1px solid var(--line);display:flex;align-items:center;gap:14px;
+  padding:0 16px;font-size:11.5px;color:var(--muted);
+}
+.statusbar b{color:var(--ink-2);font-weight:500}
+.statusbar .spacer{flex:1}
+.statusbar .kbd{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:10.5px;background:#f2f6f5;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px;color:var(--ink-2)}
+.statusbar .saved{display:inline-flex;align-items:center;gap:5px;color:#0b5f59}
+
+/* ============================ 设计说明视图 ============================ */
+.notes{display:none;padding:16px;max-width:1180px;margin:0 auto 40px}
+.notes.on{display:block}
+.notes h1{font-size:20px;margin:6px 0 4px}
+.notes .lead{color:var(--muted);font-size:13px;margin:0 0 18px;line-height:1.7}
+.ncard{background:#fff;border-radius:var(--radius);box-shadow:var(--shadow);padding:16px 18px;margin-bottom:14px}
+.ncard h2{font-size:14px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+.ncard h2 .n{width:20px;height:20px;border-radius:6px;background:var(--brand-soft);color:var(--brand);font-size:11.5px;display:inline-flex;align-items:center;justify-content:center;font-weight:600}
+.ncard p{margin:0 0 8px;color:var(--ink-2);line-height:1.75;font-size:12.5px}
+.ncard ul{margin:6px 0 0 0;padding-left:18px;color:var(--ink-2);line-height:1.85;font-size:12.5px}
+.ncard code{background:#f2f6f5;border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:11.5px}
+table.map{width:100%;border-collapse:collapse;font-size:12px}
+table.map th{background:#f7faf9;color:var(--muted);font-weight:500;text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+table.map td{padding:8px 10px;border-bottom:1px solid var(--line-soft);color:var(--ink-2);vertical-align:top}
+table.map td.ok{color:#0b5f59}
+table.map td.no{color:#b0201f}
+.badge-mini{font-size:10.5px;padding:1px 6px;border-radius:4px;background:var(--brand-soft);color:#0b5f59}
+.badge-mini.miss{background:var(--danger-soft);color:#b0201f}
+.switch-view{display:flex;gap:8px;margin-bottom:12px}
+.switch-view .mini-btn.on{background:var(--brand);border-color:var(--brand);color:#fff}
+
+/* Toast */
+.toast{
+  position:fixed;left:50%;bottom:56px;transform:translateX(-50%) translateY(8px);
+  background:#0d2b4e;color:#fff;font-size:12.5px;padding:8px 14px;border-radius:8px;
+  opacity:0;transition:.2s;pointer-events:none;z-index:60;box-shadow:var(--shadow-lg);
+}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+
+<!-- ============================ 顶栏 ============================ -->
+<header class="appbar">
+  <div class="brand">
+    <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+      <circle cx="16" cy="16" r="12.4" fill="none" stroke="#eaf4f3" stroke-width="3.4" stroke-linecap="round" stroke-dasharray="52 26"/>
+      <path d="M10.6 16.4l3.6 3.7 7.4-8.6" fill="none" stroke="#14b8a6" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    职业病总检工作台
+  </div>
+  <div class="divider"></div>
+  <div class="who">
+    <b>陈*康</b>
+    <span class="num">90027160</span>
+    <span class="tag">职业健康 · 在岗期间</span>
+  </div>
+  <div class="queue">队列 <b class="num">7</b> / 23</div>
+  <div class="spacer"></div>
+  <div class="acts">
+    <button class="icon-btn" title="上一位（Alt+←）">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#eaf4f3" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3L5 8l5 5"/></svg>
+    </button>
+    <button class="icon-btn" title="下一位（Alt+→）">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#eaf4f3" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3l5 5-5 5"/></svg>
+    </button>
+    <button class="btn ghost-quiet" data-toast="已打印导检单">导检单</button>
+    <button class="btn ghost-quiet" data-toast="已打开科室体检">科室体检</button>
+    <button class="btn ghost-quiet" data-toast="已打开复查管理">复查管理</button>
+    <button class="btn ghost-quiet" data-toast="正在生成职业健康检查报告预览">预览报告</button>
+    <button class="btn primary" id="btnFinish">完成总检</button>
+  </div>
+</header>
+
+<div class="page">
+
+  <!-- ============================ 人员信息条 ============================ -->
+  <section class="person-card">
+    <div class="pgroup">
+      <div class="gh">受检人</div>
+      <div class="fields">
+        <div class="f"><label>体检号</label><div class="v big num">90027160</div></div>
+        <div class="f"><label>姓名</label><div class="v big">陈*康</div></div>
+        <div class="f"><label>性别 / 年龄</label><div class="v">男 · 24岁5月</div></div>
+        <div class="f"><label>婚姻</label><div class="v">其他</div></div>
+        <div class="f"><label>联系电话</label><div class="v num">173****5707</div></div>
+        <div class="f"><label>用户等级</label><div class="v muted">—</div></div>
+      </div>
+    </div>
+
+    <div class="pgroup">
+      <div class="gh">职业暴露<span class="src-tag">pe_person.work_type / hazard_factor</span></div>
+      <div class="fields">
+        <div class="f" style="grid-column:span 2"><label>工作单位</label><div class="v">广州铁路轨道装备有限公司长沙分公司（示例）</div></div>
+        <div class="f"><label>部门</label><div class="v">掘进一队</div></div>
+        <div class="f"><label>工种 / 岗位</label><div class="v">纯采煤工</div></div>
+        <div class="f"><label>总工龄</label><div class="v muted">—<span class="src-tag">待补字段</span></div></div>
+        <div class="f"><label>接害工龄</label><div class="v muted">—<span class="src-tag">待补字段</span></div></div>
+      </div>
+      <div class="chip-row" style="margin-top:8px">
+        <span class="chip">粉尘（煤尘）</span>
+        <span class="chip">噪声</span>
+        <span class="chip warn">三氯乙醛</span>
+        <span class="chip plain">危害因素为只读，取自岗位配置</span>
+      </div>
+    </div>
+
+    <div class="pgroup">
+      <div class="gh">本次体检</div>
+      <div class="fields">
+        <div class="f"><label>体检日期</label><div class="v num">2025-03-18 17:07</div></div>
+        <div class="f"><label>体检类别</label><div class="v">在岗期间</div></div>
+        <div class="f"><label>套餐</label><div class="v">职业健康体检套餐 A</div></div>
+        <div class="f"><label>登记日期</label><div class="v num">2025-03-17</div></div>
+        <div class="f"><label>上次体检</label><div class="v num">2024-03-21</div></div>
+        <div class="f"><label>复查次数</label><div class="v">1 次</div></div>
+      </div>
+    </div>
+
+    <div class="top-right">
+      <span class="lock">
+        <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="#0f766e" stroke-width="1.6"><rect x="3.5" y="7" width="9" height="6.5" rx="1.6"/><path d="M5.8 7V5.2a2.2 2.2 0 014.4 0V7"/></svg>
+        编辑锁 · 本人
+      </span>
+      <button class="link-more" data-toast="打开人员详情抽屉">更多详情 ›</button>
+    </div>
+  </section>
+
+  <!-- ============================ 三栏 ============================ -->
+  <div class="grid">
+
+    <!-- ---------- 左栏：职业信息 ---------- -->
+    <aside class="card">
+      <div class="card-head">
+        <span class="t">职业信息</span>
+        <span class="sub">只读带出</span>
+        <span class="spacer"></span>
+        <button class="mini-btn" data-toast="已展开职业史">职业史</button>
+      </div>
+      <div class="card-body" style="padding:0">
+
+        <div class="occ-block">
+          <div class="bh"><span class="bt">定性结论</span><span class="badge">必填</span></div>
+          <div class="qual-select">
+            <select class="field-input" id="qual">
+              <option>在岗期间未见异常</option>
+              <option selected>复查</option>
+              <option>疑似职业病</option>
+              <option>职业禁忌证</option>
+              <option>离岗时未见异常</option>
+              <option>其他疾病</option>
+            </select>
+            <button class="mini-btn" title="结论标记" data-toast="已标记定性结论">
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="#0d2b4e" stroke-width="1.6" stroke-linecap="round"><path d="M3 13l1.2-3.6L11.5 2.1a1.6 1.6 0 012.3 2.3L6.5 11.7z"/></svg>
+            </button>
+          </div>
+          <div class="qual-hint">定性结论决定报告封面与告知书的取词，选「复查」时需填写复查项目与期限。</div>
+        </div>
+
+        <div class="occ-block">
+          <div class="bh"><span class="bt">危害因素</span><span class="badge">3 项</span></div>
+          <div class="haz-list">
+            <div class="haz-item"><span class="idx num">1</span><span class="nm">三氯乙醛</span><span class="st recheck">复查</span></div>
+            <div class="haz-item"><span class="idx num">2</span><span class="nm">煤尘（总尘 / 呼尘）</span><span class="st ok">未见异常</span></div>
+            <div class="haz-item"><span class="idx num">3</span><span class="nm">噪声（8h 等效声级）</span><span class="st bad">职业禁忌</span></div>
+          </div>
+          <div class="qual-hint" style="margin-top:8px">危害因素来自单位合同岗位配置，总检台不可改；如需调整请到「单位登记 1 · 岗位危害因素」。</div>
+        </div>
+
+        <div class="occ-block">
+          <div class="bh"><span class="bt">复查注意事项</span><span class="badge">模板带出</span></div>
+          <div class="readonly-box">1. 三氯乙醛作业人员：一周后复查肝功能、尿常规；
+2. 噪声作业人员：脱离噪声环境 48 小时后复查纯音听阈测试；
+3. 复查结果异常者，转职业病科门诊进一步诊治。</div>
+        </div>
+
+        <div class="occ-block">
+          <div class="bh"><span class="bt">职业史 / 既往史</span><span class="badge">只读</span></div>
+          <div class="readonly-box empty">暂无职业史记录（职业史档案未接入）</div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ---------- 中栏：检查结果 ---------- -->
+    <section class="card">
+      <div class="card-head">
+        <span class="t">检查结果</span>
+        <span class="sub">共 98 项 · 异常 12 项</span>
+        <span class="spacer"></span>
+        <div class="seg" id="fontSeg">
+          <button data-font="14">大</button>
+          <button data-font="13" class="on">中</button>
+          <button data-font="12">小</button>
+        </div>
+        <button class="mini-btn" data-toast="已切换为仅看异常">仅看异常</button>
+      </div>
+
+      <div class="result-tools">
+        <div class="search">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="#9fb2c2" stroke-width="1.7"><circle cx="7" cy="7" r="4.6"/><path d="M10.6 10.6L14 14" stroke-linecap="round"/></svg>
+          <input id="resSearch" placeholder="搜索组合项目 / 体检项目 / 科室" />
+        </div>
+        <div class="seg" id="resSeg">
+          <button data-tab="abn" class="on">异常结果<span class="c num">12</span></button>
+          <button data-tab="normal">正常结果<span class="c num">86</span></button>
+          <button data-tab="diag">异常诊断<span class="c num">4</span></button>
+        </div>
+        <span class="spacer" style="flex:1"></span>
+        <span class="ref">行首箭头展开组合项目明细 · 红色为异常值</span>
+      </div>
+
+      <div class="tbl-wrap">
+        <table class="res" id="resTable">
+          <colgroup>
+            <col style="width:32%" /><col style="width:14%" /><col style="width:14%" /><col style="width:10%" /><col style="width:11%" /><col style="width:19%" />
+          </colgroup>
+          <thead>
+            <tr>
+              <th>组合项目 / 体检项目</th><th>科室</th><th>结果</th><th>单位</th><th>提示</th><th>参考值</th>
+            </tr>
+          </thead>
+          <tbody id="resBody"><!-- JS 渲染 --></tbody>
+        </table>
+      </div>
+
+      <div class="res-foot">
+        <span><i class="dot" style="background:#dc2626"></i>异常 <b class="num">12</b></span>
+        <span><i class="dot" style="background:#d97706"></i>阳性 <b class="num">3</b></span>
+        <span><i class="dot" style="background:#0f766e"></i>危急值 <b class="num">0</b></span>
+        <span class="spacer" style="flex:1"></span>
+        <span>数据来源：科室检录结果（实时）</span>
+      </div>
+    </section>
+
+    <!-- ---------- 右栏：结论与意见 ---------- -->
+    <aside class="card">
+      <div class="tabs" id="rightTabs">
+        <button data-pane="advice" class="on">处理意见</button>
+        <button data-pane="diag">医生诊断<span class="c num">14</span></button>
+        <button data-pane="tpl">建议模板</button>
+        <button data-pane="recheck">复查模板</button>
+      </div>
+
+      <!-- 处理意见 -->
+      <div class="tab-pane on" data-pane="advice">
+        <div class="pane-tools">
+          <div class="search" style="flex:1">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="#9fb2c2" stroke-width="1.7"><circle cx="7" cy="7" r="4.6"/><path d="M10.6 10.6L14 14" stroke-linecap="round"/></svg>
+            <input placeholder="输入建议内容 / 拼音简码 / 编码，回车查询" id="advSearch" />
+          </div>
+          <button class="mini-btn primary" data-toast="已查询建议库">查询</button>
+        </div>
+        <div class="pane-list" id="advList"><!-- JS --></div>
+        <div class="sel-chips" id="selChips">
+          <span class="chip warn">低脂饮食，加强锻炼，定期复查肝脏 B 超 <i>×</i></span>
+          <span class="chip">复查空腹 10 小时肝功能 <i>×</i></span>
+        </div>
+      </div>
+
+      <!-- 医生诊断 -->
+      <div class="tab-pane" data-pane="diag">
+        <div class="pane-tools">
+          <span style="font-size:12px;color:var(--muted)">已选诊断 · 按报告顺序排列</span>
+          <span style="flex:1"></span>
+          <button class="mini-btn" data-toast="打开诊断修改面板">修改诊断</button>
+        </div>
+        <div class="pane-list" id="diagList" style="padding:0 12px"><!-- JS --></div>
+        <div class="pager">
+          <span>共 47 页</span>
+          <button class="on">1</button><button>2</button><button>3</button><button>4</button><button>…</button><button>47</button>
+          <select class="field-input" style="width:78px;height:24px;font-size:11.5px;padding:0 4px 0 6px"><option>50 条/页</option><option>100 条/页</option></select>
+        </div>
+      </div>
+
+      <!-- 建议模板 -->
+      <div class="tab-pane" data-pane="tpl">
+        <div class="pane-tools">
+          <div class="search" style="flex:1">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="#9fb2c2" stroke-width="1.7"><circle cx="7" cy="7" r="4.6"/><path d="M10.6 10.6L14 14" stroke-linecap="round"/></svg>
+            <input placeholder="搜索建议模板" />
+          </div>
+          <button class="mini-btn" data-toast="已插入到医学建议">插入</button>
+        </div>
+        <div class="pane-list" id="tplList"><!-- JS --></div>
+      </div>
+
+      <!-- 复查模板 -->
+      <div class="tab-pane" data-pane="recheck">
+        <div class="pane-tools">
+          <div class="search" style="flex:1">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="#9fb2c2" stroke-width="1.7"><circle cx="7" cy="7" r="4.6"/><path d="M10.6 10.6L14 14" stroke-linecap="round"/></svg>
+            <input placeholder="搜索复查模板" />
+          </div>
+          <button class="mini-btn" data-toast="已插入到复查注意事项">插入</button>
+        </div>
+        <div class="pane-list" id="recheckList"><!-- JS --></div>
+      </div>
+
+      <!-- 结论编辑区：合并旧界面底部三块面板 -->
+      <div class="concl">
+        <div class="ch">职业健康检查结论及意见<span class="badge">自动汇总诊断</span><span class="spacer"></span><button class="link-more" data-toast="已按诊断+建议重新生成">重新生成</button></div>
+        <div class="body">
+          <textarea rows="3" id="occConcl">目前未见职业性损害；建议：1. 三氯乙醛作业人员一周后复查肝功能；2. 噪声作业人员脱离噪声环境 48 小时后复查纯音听阈测试。</textarea>
+        </div>
+        <div class="ch" style="padding-top:2px">医学建议<span class="badge">随报告打印</span><span class="spacer"></span><button class="link-more" data-toast="已打开常用语">常用语</button></div>
+        <div class="body">
+          <textarea rows="2" id="medAdvice">低脂饮食，加强锻炼，定期复查肝脏 B 超；避免熬夜与饮酒。</textarea>
+        </div>
+        <div class="fold" id="otherFold">
+          <span class="caret">▶</span>其他体检结果及意见 <span class="cnt">（0 条 · 与职业病诊断无关的异常，单独成段）</span>
+        </div>
+        <div class="body" id="otherBody" style="display:none;padding-top:8px">
+          <textarea rows="2" placeholder="填写与本次职业健康检查无关的其他异常结果及处理意见"></textarea>
+        </div>
+      </div>
+
+      <div class="concl-acts">
+        <button class="mini-btn" data-toast="已暂存草稿">暂存</button>
+        <button class="mini-btn" data-toast="已打印职业健康检查告知书">打印告知书</button>
+        <span class="spacer"></span>
+        <button class="mini-btn primary" data-toast="已提交总检：陈*康 90027160">保存并完成总检</button>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<!-- ============================ 底部状态条 ============================ -->
+<footer class="statusbar">
+  <span>总检医生 <b>管理员</b></span>
+  <span>开始 <b class="num">18:11</b></span>
+  <span class="saved">
+    <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="#0f766e" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3.2L13 5"/></svg>
+    已保存 <b class="num">18:12</b>
+  </span>
+  <span class="spacer"></span>
+  <span><span class="kbd">F2</span> 浏览全部项目</span>
+  <span><span class="kbd">Alt</span>+<span class="kbd">←/→</span> 上/下一位</span>
+  <span><span class="kbd">Ctrl</span>+<span class="kbd">S</span> 暂存</span>
+  <button class="link-more" id="toNotes">排版说明 ›</button>
+</footer>
+
+<!-- ============================ 设计说明视图 ============================ -->
+<div class="notes" id="notesView">
+  <div class="switch-view">
+    <button class="mini-btn on" id="backWorkbench">‹ 返回工作台</button>
+    <button class="mini-btn" id="toWorkbench2">工作台预览</button>
+  </div>
+
+  <h1>职业病总检工作台 · 排版说明</h1>
+  <p class="lead">原「职业病总检台」是四个页签（处理意见 / 医生诊断 / 医学建议模板 / 复查注意事项模板）拼在一个没有栅格约束的画布上：左右栏宽固定、右侧页签与内容滚动区互相遮挡、底部三块面板各自留白、旧蓝色皮肤与系统其余页面脱节。这一稿只做排版与信息层级重构，不新增业务规则。</p>
+
+  <div class="ncard">
+    <h2><span class="n">1</span>结构：一横条 + 三栏 + 一状态条</h2>
+    <ul>
+      <li><b>顶栏</b>：页面身份（职业病总检工作台）、当前人（姓名/体检号/体检类别）、队列位置、右端动作（上一位/下一位/导检单/科室体检/复查管理/预览报告/完成总检）。</li>
+      <li><b>人员条</b>：三组字段分区 —— 受检人 / 职业暴露 / 本次体检，字段用「小标签 + 值」两行式，横向自适应列数，避免旧界面 6 行平铺导致视线跳跃。</li>
+      <li><b>左栏 300px · 职业信息</b>：定性结论（唯一可写项，放最上）、危害因素（只读 chips + 单项结论标记）、复查注意事项（只读）、职业史。</li>
+      <li><b>中栏 弹性 · 检查结果</b>：搜索 + 三态分段（异常/正常/异常诊断）+ 字号三档；表格用「组合项目可展开 → 体检项目」两级，异常值红色、阳性橙色。</li>
+      <li><b>右栏 412px · 结论与意见</b>：四页签（处理意见/医生诊断/建议模板/复查模板）共用同一个内容滚动区，页签吸顶不再被工具栏遮挡；下方固定结论编辑区。</li>
+      <li><b>状态条</b>：医生、开始/保存时间、快捷键提示，与系统其它工作台一致。</li>
+    </ul>
+  </div>
+
+  <div class="ncard">
+    <h2><span class="n">2</span>旧界面 5 个问题的对应处理</h2>
+    <table class="map">
+      <thead><tr><th style="width:30%">旧界面症状</th><th>本稿处理</th></tr></thead>
+      <tbody>
+        <tr><td>底部三块面板（职业健康结论 / 医学建议 / 其他结果意见）互不相连、大片空白</td><td>合并进右栏「结论」纵向栈：结论 + 医学建议常显，「其他体检结果及意见」收成一行折叠，默认不占高度</td></tr>
+        <tr><td>右侧四个页签切换时，下方内容区高度突变、与工具栏重叠</td><td>页签固定在右栏卡片头，内容区 flex 高度恒定 + 内部滚动，页签激活只换内容不换骨架</td></tr>
+        <tr><td>左右两栏各占约 25% / 40%，中间结果区最窄</td><td>300 / 弹性 / 412，中栏拿到最大宽度；视口 &lt;1280 时左栏收到 240、右栏 340</td></tr>
+        <tr><td>蓝色老皮肤、表格线密集、字号混排</td><td>沿用系统青绿 #0f766e 与深蓝 #0d2b4e 顶栏，12.5/13 两级字号，去重边框</td></tr>
+        <tr><td>「定性结论」藏在左上角下拉里，是总检最关键的结论动作却不显眼</td><td>提到左栏首块并加必填标记；完成总检前若为空则拦截（交互说明见第 4 节）</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="ncard">
+    <h2><span class="n">3</span>字段来源映射（只读带出 vs 待补）</h2>
+    <p>按「接现有字段带出只读」的约定，本稿显示的字段与系统库表对应关系如下；标注「待补」的字段现有库中无列，需要新增后才能带出真实值。</p>
+    <table class="map">
+      <thead><tr><th style="width:22%">界面字段</th><th style="width:34%">现有来源</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td>体检号 / 姓名 / 性别 / 年龄 / 婚姻 / 电话</td><td class="ok">pe_person：pe_no、name、sex_name、age、age_month、marital_status_name、phone</td><td>年龄按「岁 + 月」拼接，如 24岁5月</td></tr>
+        <tr><td>用户等级</td><td class="ok">pe_person.level_name</td><td>为空时显示 —</td></tr>
+        <tr><td>工作单位 / 部门</td><td class="ok">pe_person.work_unit、dept_name</td><td></td></tr>
+        <tr><td>工种 / 岗位</td><td class="ok">pe_person.work_type（现库中基本为空）</td><td>空则回退 pe_person.occupation（职业字典）</td></tr>
+        <tr><td>体检日期 / 登记日期 / 上次体检</td><td class="ok">pe_person.exam_date、register_date；历史按 pe_no 取上一次 exam_date</td><td>日期口径沿用全系统统一规则</td></tr>
+        <tr><td>危害因素</td><td class="ok">pe_person.hazard_factor（单值，varchar 64）</td><td>现库全空；多危害因素需拆子表或改逗号分隔，本稿按「只读 chips」呈现</td></tr>
+        <tr><td>定性结论 / 结论标记</td><td class="ok">总检结论字段（pe_person 结论相关 + 总检记录）</td><td>空值时按体检类别给默认项</td></tr>
+        <tr><td>复查注意事项</td><td class="ok">复查模板（现系统复查管理中的模板库）</td><td>只读带出，插入式选择</td></tr>
+        <tr><td>检查结果两级表</td><td class="ok">科室检录结果（组合项目 → 体检项目，含结果/单位/提示/参考值）</td><td>组合项目名取自 pe_combo，顺序沿用科室排序号</td></tr>
+        <tr><td>医生诊断 / 建议库 / 模板</td><td class="ok">诊断库与建议模板、医学建议模板表</td><td>右栏三页签的数据源，只读检索 + 勾选带入</td></tr>
+        <tr><td>总工龄 / 接害工龄 / 职业史</td><td class="no">无对应字段</td><td>待补：pe_person.work_years、hazard_years；职业史建议单独档案表，未接入前显示「暂无」</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="ncard">
+    <h2><span class="n">4</span>交互与后续落地</h2>
+    <ul>
+      <li>页签、字号、组合项目展开、建议勾选、折叠区在本稿中均可点（静态演示）。</li>
+      <li>「完成总检」前建议校验：定性结论非空、危害因素逐项有结论标记、职业健康结论文本非空；缺项定位到对应区块并高亮。</li>
+      <li>快捷键沿用系统习惯：<code>F2</code> 浏览全部项目、<code>Alt+←/→</code> 上下一位、<code>Ctrl+S</code> 暂存。</li>
+      <li>落地时作为独立路由页（建议 <code>/occ-workbench</code>）挂在「总检管理」分组，复用人员详情、科室结果、诊断库、建议库现有接口；新增接口只需职业结论的读取与保存。</li>
+      <li>待补字段（总工龄、接害工龄、多危害因素）确认后再补库表，界面位置已预留，不改变骨架。</li>
+    </ul>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* =============================== 演示数据 =============================== */
+const SUGGESTIONS = [
+  ['JY200007','低脂饮食，加强锻炼，定期复查肝脏 B 超'],
+  ['JY200008','低脂饮食，加强锻炼，定期复查血脂，必要时调脂治疗'],
+  ['JY200009','低脂饮食，加强锻炼，定期复查血脂及肝脏 B 超及肝功能，必要时药物治疗'],
+  ['JY200010','规律饮食，避免暴饮暴食，定期复查胆囊 B 超，必要时肝胆专科就诊'],
+  ['JY200011','复查空腹 10 小时肝功能'],
+  ['JY200012','定期复查乙肝三对及肝功能，必要时肝病专科就诊'],
+  ['JY200013','多喝水多运动，定期复查肾脏 B 超及尿常规，必要时泌尿专科就诊'],
+  ['JY200014','低嘌呤饮食，定期复查肾功能'],
+  ['JY200015','复查尿常规，必要时临床医院泌尿专科就诊'],
+  ['JY200016','定期复查泌尿系 B 超，必要时泌尿外科就诊咨询'],
+  ['JY200017','定期复查颈部血管彩超，必要时心内科就诊咨询'],
+  ['JY200018','定期复查乳腺彩超，必要时乳腺专科就诊']
+];
+
+const DIAGS = [
+  ['ZD220170','颈腰椎病变','0星'],
+  ['ZD000001','直肠多发息肉；胃多发小息肉','0星'],
+  ['ZD220141','总胆固醇偏高、甘油三酯偏高、低密度脂蛋白偏高、高密度脂蛋白偏低','0星'],
+  ['ZD220226','眼睑板腺阻塞','0星'],
+  ['ZD220082','甲状腺球蛋白抗体升高；甲状腺过氧化物酶抗体(TPOAB)升高','0星'],
+  ['ZD220175','中医经络 主要问题经络-大肠经','0星'],
+  ['ZD220174','中医经络 主要问题经络-肺经','0星'],
+  ['ZD220176','中医经络 主要问题经络-心经','0星'],
+  ['ZD220144','1.窦性心律2.室内阻滞','0星'],
+  ['ZD220143','胆囊壁强光点 考虑胆固醇结晶','0星'],
+  ['ZD220190','前列腺小体外泄蛋白','0星']
+];
+
+const TPLS = [
+  '定期职业健康体检；非同日复查血压三次，若确诊高血压，酌情治疗',
+  '复查空腹 10 小时血糖；非同日复查血压三次，若确诊高血压，积极治疗，血压未控制前禁高温作业',
+  '复查甲状腺功能及抗体，内分泌科就诊，如确为甲亢，建议调离高温岗位，待激素水平稳定后方可从事高温作业',
+  '1.暂调离高温作业；2.临床医院心血管专科就诊，血压控制在正常范围后方可从事高温作业',
+  '存在职业禁忌症（未控制的高血压）：建议调离高温作业岗位',
+  '存在职业禁忌症（未控制的糖尿病）：建议暂时调离高温作业岗位，内分泌专科随诊、调整药物，监测血糖平稳前调离高温作业',
+  '存在职业禁忌症慢性肾功能不全（肾衰竭）：建议尽快肾内科就诊，明确诊断、及时治疗',
+  '存在职业禁忌症（慢性肾炎），外院诊断肾功能不全（尿毒症期），嘱继续坚持治疗，定期复查，建议调离高温作业岗位',
+  '加强听力保护，一年一次噪声作业体检；定期复查纯音气导听阈测试',
+  '脱离噪声环境 48 小时后复查纯音气导听阈测试；1.暂调离噪声作业；2.临床医院耳鼻咽喉科治疗中耳炎后脱离噪声环境 48 小时后复查纯音气导听阈测试'
+];
+
+const RECHECKS = [
+  '1. 三氯乙醛作业人员：一周后复查肝功能、尿常规；',
+  '2. 噪声作业人员：脱离噪声环境 48 小时后复查纯音听阈测试；',
+  '3. 粉尘作业人员：一年后复查高千伏胸片与肺功能；',
+  '4. 复查结果异常者，转职业病科门诊进一步诊治；',
+  '5. 复查时携带本次职业健康检查报告与身份证原件。'
+];
+
+/* 结果数据：组合项目 → 体检项目（含异常标记） */
+const RESULTS = [
+  { grp:'尿毒品试验', dept:'检验科', abnormal:true, rows:[
+    { item:'吗啡', val:'阳性', unit:'', hint:'阳性', ref:'阴性', abn:true },
+    { item:'甲基安非他明', val:'阴性', unit:'', hint:'', ref:'阴性' }
+  ]},
+  { grp:'纯音听阈测试', dept:'耳鼻喉科', abnormal:true, rows:[
+    { item:'左耳 4kHz 听阈', val:'55', unit:'dB', hint:'↑', ref:'≤25', abn:true },
+    { item:'右耳 4kHz 听阈', val:'28', unit:'dB', hint:'↑', ref:'≤25' }
+  ]},
+  { grp:'肺功能检查', dept:'内科', abnormal:true, rows:[
+    { item:'FEV1 占预计值', val:'68', unit:'%', hint:'↓', ref:'≥80', abn:true },
+    { item:'FVC 占预计值', val:'82', unit:'%', hint:'', ref:'≥80' }
+  ]},
+  { grp:'血常规', dept:'检验科', abnormal:true, rows:[
+    { item:'白细胞计数', val:'3.2', unit:'10⁹/L', hint:'↓', ref:'4.0–10.0', abn:true },
+    { item:'血红蛋白', val:'146', unit:'g/L', hint:'', ref:'130–175' },
+    { item:'血小板计数', val:'212', unit:'10⁹/L', hint:'', ref:'125–350' }
+  ]},
+  { grp:'肝功能', dept:'检验科', abnormal:true, rows:[
+    { item:'丙氨酸氨基转移酶 ALT', val:'52', unit:'U/L', hint:'↑', ref:'9–50', abn:true },
+    { item:'总胆红素', val:'14.2', unit:'μmol/L', hint:'', ref:'3.4–20.5' }
+  ]},
+  { grp:'胸部 DR 正位', dept:'放射科', abnormal:false, rows:[
+    { item:'双肺纹理', val:'增多', unit:'', hint:'', ref:'清晰' },
+    { item:'心影', val:'不大', unit:'', hint:'', ref:'不大' }
+  ]},
+  { grp:'心电图', dept:'心电图室', abnormal:true, rows:[
+    { item:'心律', val:'窦性', unit:'', hint:'', ref:'窦性' },
+    { item:'PR 间期', val:'208', unit:'ms', hint:'↑', ref:'120–200', abn:true }
+  ]},
+  { grp:'腹部彩超', dept:'超声科', abnormal:true, rows:[
+    { item:'胆囊', val:'壁强光点', unit:'', hint:'', ref:'壁光滑' },
+    { item:'肝脏', val:'未见异常', unit:'', hint:'', ref:'未见异常' }
+  ]},
+  { grp:'一般检查', dept:'一般检查', abnormal:false, rows:[
+    { item:'身高', val:'172', unit:'cm', hint:'', ref:'—' },
+    { item:'体重', val:'70.5', unit:'kg', hint:'', ref:'—' },
+    { item:'血压', val:'126/78', unit:'mmHg', hint:'', ref:'90–139/60–89' }
+  ]}
+];
+
+/* =============================== 渲染 =============================== */
+const $ = (s, r=document) => r.querySelector(s);
+const $$ = (s, r=document) => [...r.querySelectorAll(s)];
+
+const toastEl = $('#toast');
+let toastTimer = null;
+function toast(msg){
+  toastEl.textContent = msg;
+  toastEl.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('on'), 1700);
+}
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-toast]');
+  if (t) toast(t.getAttribute('data-toast'));
+});
+
+/* ---- 结果表（三态：异常结果 / 正常结果 / 异常诊断） ---- */
+const openGroups = new Set(['尿毒品试验','纯音听阈测试','肺功能检查','血常规','肝功能']);
+const resState = { kw:'', mode:'abn' };
+
+function hintCell(r){
+  if (r.hint === '阳性') return '';
+  if (r.hint === '↑') return '<span class="arrow up">↑</span>';
+  if (r.hint === '↓') return '<span class="arrow dn">↓</span>';
+  return '';
+}
+function valCell(r){
+  const cls = r.abn ? 'v-abn' : (r.hint && r.hint !== '阳性' ? 'v-hi' : '');
+  return `<td class="${cls}">${r.val}</td>`;
+}
+
+function renderResults(){
+  const body = $('#resBody');
+  const kw = resState.kw.trim().toLowerCase();
+  body.innerHTML = '';
+
+  /* 异常诊断：诊断简表 */
+  if (resState.mode === 'diag') {
+    DIAGS.filter(d => !kw || d[0].toLowerCase().includes(kw) || d[1].toLowerCase().includes(kw))
+      .forEach(([code, name, star]) => {
+        const tr = document.createElement('tr');
+        tr.className = 'sub';
+        tr.innerHTML = `<td style="padding-left:10px">${name}</td><td class="ref">${code}</td>
+          <td><span class="chip warn" style="font-size:11px">${star}</span></td>
+          <td></td><td></td><td class="ref">诊断库 · 已选 ${DIAGS.length} 条</td>`;
+        body.appendChild(tr);
+      });
+    if (!body.children.length) body.innerHTML = '<tr><td colspan="6" style="padding:32px;text-align:center;color:#7c8b9c">没有匹配的诊断</td></tr>';
+    return;
+  }
+
+  const onlyAbn = resState.mode === 'abn';
+  RESULTS.forEach(g => {
+    const abnCnt = g.rows.filter(r => r.abn).length;
+    if (onlyAbn && !abnCnt) return;
+    if (!onlyAbn && abnCnt) return;
+    const hitGrp = !kw || g.grp.toLowerCase().includes(kw) || g.dept.toLowerCase().includes(kw);
+    const rows = g.rows.filter(r => hitGrp || !kw || r.item.toLowerCase().includes(kw) || String(r.val).toLowerCase().includes(kw));
+    if (!rows.length) return;
+
+    const open = openGroups.has(g.grp);
+    const trG = document.createElement('tr');
+    trG.className = 'grp' + (open ? ' open' : '');
+    trG.innerHTML = `
+      <td><span class="caret">▶</span>${g.grp}<span class="cnt">${g.rows.length} 项${abnCnt ? ' · 异常 ' + abnCnt : ''}</span></td>
+      <td class="ref">${g.dept}</td>
+      <td>${abnCnt ? '<span class="chip danger" style="font-size:11px">异常 ' + abnCnt + '</span>' : '<span class="chip" style="font-size:11px">未见异常</span>'}</td>
+      <td></td><td></td><td></td>`;
+    trG.addEventListener('click', () => {
+      openGroups.has(g.grp) ? openGroups.delete(g.grp) : openGroups.add(g.grp);
+      renderResults();
+    });
+    body.appendChild(trG);
+
+    if (open) rows.forEach(r => {
+      const tr = document.createElement('tr');
+      tr.className = 'sub';
+      tr.innerHTML = `
+        <td>${r.item}</td>
+        <td class="ref">${g.dept}</td>
+        ${valCell(r)}
+        <td class="ref">${r.unit || '—'}</td>
+        <td>${hintCell(r)}</td>
+        <td class="ref">${r.ref}</td>`;
+      body.appendChild(tr);
+    });
+  });
+  if (!body.children.length) body.innerHTML = '<tr><td colspan="6" style="padding:32px;text-align:center;color:#7c8b9c">没有匹配的结果</td></tr>';
+}
+renderResults();
+$('#resSearch').addEventListener('input', e => { resState.kw = e.target.value; renderResults(); });
+
+/* 字号三档 */
+$('#fontSeg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  $$('#fontSeg button').forEach(x => x.classList.toggle('on', x === b));
+  $$('#resBody td').forEach(td => td.style.fontSize = b.dataset.font + 'px');
+});
+
+/* 结果三态分段 */
+$('#resSeg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  $$('#resSeg button').forEach(x => x.classList.toggle('on', x === b));
+  resState.mode = b.dataset.tab;
+  openGroups.add('胸部 DR 正位');
+  renderResults();
+});
+
+/* ---- 右栏页签 ---- */
+$('#rightTabs').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  $$('#rightTabs button').forEach(x => x.classList.toggle('on', x === b));
+  $$('.tab-pane').forEach(p => p.classList.toggle('on', p.dataset.pane === b.dataset.pane));
+});
+
+/* ---- 处理意见 ---- */
+let selAdvice = [
+  '低脂饮食，加强锻炼，定期复查肝脏 B 超',
+  '复查空腹 10 小时肝功能'
+];
+function renderAdvice(){
+  const list = $('#advList');
+  list.innerHTML = SUGGESTIONS.map(([code, txt], i) => `
+    <div class="opt" data-code="${code}">
+      <span class="code num">${i + 1}. ${code}</span>
+      <span class="txt">${txt}</span>
+      <span class="add">＋ 加入</span>
+    </div>`).join('');
+  $$('#advList .opt').forEach(el => el.addEventListener('click', () => {
+    const code = el.dataset.code;
+    const txt = SUGGESTIONS.find(s => s[0] === code)[1];
+    if (selAdvice.includes(txt)) return toast('该建议已加入');
+    selAdvice.push(txt);
+    renderSelChips();
+    toast('已加入：' + txt.slice(0, 14) + '…');
+  }));
+
+  const box = $('#selChips');
+  box.innerHTML = selAdvice.map((t, i) => `<span class="chip${i === 0 ? ' warn' : ''}" data-i="${i}">${t} <i>×</i></span>`).join('')
+    || '<span class="ref">尚未选择处理意见</span>';
+  $$('#selChips .chip').forEach(el => el.addEventListener('click', () => {
+    selAdvice.splice(+el.dataset.i, 1);
+    renderSelChips();
+    toast('已移除该建议');
+  }));
+}
+function renderSelChips(){ renderAdvice(); }
+renderAdvice();
+$('#advSearch').addEventListener('input', e => {
+  const kw = e.target.value.trim().toLowerCase();
+  $$('#advList .opt').forEach(el => {
+    el.style.display = !kw || el.textContent.toLowerCase().includes(kw) ? '' : 'none';
+  });
+});
+
+/* ---- 医生诊断 ---- */
+$('#diagList').innerHTML = DIAGS.map(([code, name, star]) => `
+  <div class="diag-row">
+    <span class="code num">${code}</span>
+    <span class="nm">${name}</span>
+    <span class="star">${star}</span>
+  </div>`).join('');
+
+/* ---- 建议模板 / 复查模板 ---- */
+$('#tplList').innerHTML = TPLS.map((t, i) => `
+  <div class="opt" data-tpl="${i}"><span class="code num">模板 ${i + 1}</span><span class="txt">${t}</span><span class="add">插入</span></div>`).join('');
+$$('#tplList .opt').forEach(el => el.addEventListener('click', () => {
+  const t = TPLS[+el.dataset.tpl];
+  const area = $('#medAdvice');
+  area.value = (area.value.trim() ? area.value.trim() + '；' : '') + t;
+  toast('已插入到医学建议');
+}));
+$('#recheckList').innerHTML = RECHECKS.map((t, i) => `
+  <div class="opt" data-rc="${i}"><span class="code num">${i + 1}</span><span class="txt">${t}</span><span class="add">插入</span></div>`).join('');
+$$('#recheckList .opt').forEach(el => el.addEventListener('click', () => toast('已插入到复查注意事项')));
+
+/* ---- 折叠：其他体检结果及意见 ---- */
+$('#otherFold').addEventListener('click', () => {
+  const body = $('#otherBody');
+  const open = body.style.display !== 'none';
+  body.style.display = open ? 'none' : 'block';
+  $('#otherFold .caret').style.transform = open ? '' : 'rotate(90deg)';
+});
+
+/* ---- 完成总检校验 ---- */
+$('#btnFinish').addEventListener('click', () => {
+  if (!$('#qual').value) { toast('请先选择定性结论'); return; }
+  if (!$('#occConcl').value.trim()) { toast('职业健康检查结论不能为空'); return; }
+  toast('已提交总检：陈*康 90027160 · 定性结论「' + $('#qual').value + '」');
+});
+
+/* ---- 视图切换 ---- */
+function showView(name){
+  const isNotes = name === 'notes';
+  $('#notesView').classList.toggle('on', isNotes);
+  $('.page').style.display = isNotes ? 'none' : '';
+  $('.person-card').style.display = isNotes ? 'none' : '';
+  window.scrollTo({ top: 0 });
+  location.hash = isNotes ? '#notes' : '';
+}
+$('#toNotes').addEventListener('click', () => showView('notes'));
+$('#backWorkbench').addEventListener('click', () => showView('workbench'));
+$('#toWorkbench2').addEventListener('click', () => showView('workbench'));
+if (location.hash === '#notes') showView('notes');
+</script>
+</body>
+</html>
+
+
+

@@ -58,7 +58,8 @@ public class FlowController {
                 + "LEFT JOIN organization_archives oa ON oa.organization_archives_id = p.unit_id ";
         Long total = jdbc.queryForObject("SELECT COUNT(*)" + base + where, Long.class, args.toArray());
         String sql = "SELECT o.order_id AS id, o.pe_no AS visitNo, p.name AS name, p.sex_flag AS gender, "
-                + "p.age AS age, IFNULL(oa.name, p.work_unit) AS companyName, o.package_name AS packageName, "
+                + "p.age AS age, IFNULL(oa.name, p.work_unit) AS companyName,"
+                + " IFNULL(NULLIF(o.package_name,''), IFNULL(p.unit_package_name,'')) AS packageName, "
                 + "o.total_receivable AS totalPrice, o.total_origin AS originalPrice, o.register_time AS checkinTime, "
                 + "o.package_id AS packageId, o.physical_type_flag AS examType, p.archive_no AS archiveNo, "
                 + "p.id_card_no AS idCard, p.phone AS phone, p.person_status AS personStatus, "

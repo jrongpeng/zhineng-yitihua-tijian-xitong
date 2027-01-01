@@ -78,3 +78,11 @@ _run/*backup*.sql
 
 # ================= Rasa 训练缓存 =================
 ai-assistant/rasa-zh-exam-bot/.rasa/
+
+# ================= 设计稿截图 / 验证脚本 / 临时工作区（不入库） =================
+_design/
+_verify/*.mjs
+_occ/
+_tmp/
+prototypes/*.png
+*.lock

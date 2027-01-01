@@ -45,7 +45,6 @@ public class UnitContractBootstrap {
 
             ensureColumn("pe_org_combo", "contract_id", "BIGINT DEFAULT NULL COMMENT '所属合同ID(grp_contract.id)'");
             ensureColumn("pe_org_combo", "contract_no", "VARCHAR(32) DEFAULT NULL COMMENT '所属合同编号'");
-            ensureColumn("pe_org_roster", "contract_no", "VARCHAR(32) DEFAULT NULL COMMENT '所属合同编号'");
             ensureColumn("pe_org_roster_batch", "contract_no", "VARCHAR(32) DEFAULT NULL COMMENT '所属合同编号'");
             ensureColumn("pe_person", "contract_id", "BIGINT DEFAULT NULL COMMENT '所属合同ID'");
             ensureColumn("pe_person", "contract_code", "VARCHAR(32) DEFAULT NULL COMMENT '所属合同编号'");
@@ -66,6 +65,9 @@ public class UnitContractBootstrap {
     }
 
     private void ensureColumn(String table, String column, String ddl) {
+        Integer tbl = jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.TABLES "
+                + "WHERE table_schema=DATABASE() AND table_name=?", Integer.class, table);
+        if (tbl == null || tbl == 0) return;
         Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.COLUMNS "
                 + "WHERE table_schema=DATABASE() AND table_name=? AND column_name=?", Integer.class, table, column);
         if (n == null || n == 0) {

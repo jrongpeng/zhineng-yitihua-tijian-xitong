@@ -5,6 +5,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -112,7 +113,10 @@ public class ReexamFlowService {
 
     /**
      * 开复检申请单：每个项目必须带异常指征（引用结果或人工描述），A类不得开单。
+     *
+     * <p>主单与明细必须同事务：明细写失败时不能留下没有项目的空单。</p>
      */
+    @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> apply(Map<String, Object> body) {
         String visitNo = str(body.get("visitNo"));
         if (visitNo.isEmpty()) throw new FlowException(BizCode.PARAM_ERROR, "缺少体检号");
@@ -171,9 +175,15 @@ public class ReexamFlowService {
                 throw new FlowException(BizCode.BIZ_ERROR,
                         "计划日期早于该项目的复检窗口（最早 " + windowStart.format(DAY) + "），请按窗口期安排");
             }
-            if (pd.isAfter(windowEnd)) {
+            // 允许医生安排远期复检（如「一月」「三月」窗口）：只要不早于窗口起点即可，
+            // 顺延截止日期到计划日期，避免一开单就被判逾期；最远一年，防止误填。
+            LocalDate maxPlan = today.plusDays(365);
+            if (pd.isAfter(maxPlan)) {
                 throw new FlowException(BizCode.BIZ_ERROR,
-                        "计划日期晚于该项目的复检窗口（最晚 " + windowEnd.format(DAY) + "），逾期会影响结果判读");
+                        "计划日期最远不超过 " + maxPlan.format(DAY) + "（一年内），请重新选择");
+            }
+            if (pd.isAfter(windowEnd)) {
+                windowEnd = pd;
             }
         }
         if (reason.isEmpty()) {
@@ -284,7 +294,9 @@ public class ReexamFlowService {
         r.put("specimenType", str(it.get("specimenType")));
         r.put("container", str(it.get("container")));
         r.put("barcodeNo", str(it.get("barcodeNo")));
-        r.put("collectTime", str(it.get("collectTime")));
+        // 采样时间：空串要写成 NULL，datetime 列不接受 ''（L2 重新采样本来就没有原管采样时间）
+        String ctRaw = str(it.get("collectTime"));
+        r.put("collectTime", ctRaw.isEmpty() ? null : ctRaw);
         r.put("stabilityHours", it.get("stabilityHours") == null ? null : intOf(it.get("stabilityHours"), 4));
         r.put("collectCondition", str(it.get("collectCondition")));
         r.put("rerunReason", str(it.get("rerunReason")));
@@ -753,6 +765,29 @@ public class ReexamFlowService {
         jdbc.update("UPDATE pe_reexam_apply SET flow_status=?, is_deleted=1, remark=? WHERE id=?",
                 S_CANCELLED, "作废：" + reason, applyId);
         return detail(applyId);
+    }
+
+    /**
+     * 页面回显用：该体检号最新一张在办复检单（含明细）。没有则 found=false。
+     *
+     * <p>复检管理页重新打开时要能看到「已生成」的单号、项目、理由与复检窗口，
+     * 不能每次进来都是空白再重复开单。</p>
+     */
+    public Map<String, Object> currentByVisit(String visitNo) {
+        if (visitNo == null || visitNo.isBlank()) throw new FlowException(BizCode.PARAM_ERROR, "缺少体检号");
+        List<Long> ids = jdbc.queryForList("SELECT id FROM pe_reexam_apply WHERE visit_no=?"
+                        + " AND IFNULL(is_deleted,0)=0 AND IFNULL(recheck_mode,'L2')='L2'"
+                        + " AND flow_status IN (10,20,30,40,50,60,70,80) ORDER BY id DESC LIMIT 1",
+                Long.class, visitNo);
+        if (ids.isEmpty()) {
+            Map<String, Object> empty = new LinkedHashMap<>();
+            empty.put("visitNo", visitNo);
+            empty.put("found", false);
+            return empty;
+        }
+        Map<String, Object> out = detail(ids.get(0));
+        out.put("found", true);
+        return out;
     }
 
     // =====================================================================

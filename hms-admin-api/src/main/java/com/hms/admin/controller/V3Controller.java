@@ -210,7 +210,8 @@ public class V3Controller {
     private Map<String, Object> loadTemplate(String type) {
         try {
             List<Map<String, Object>> rows = jdbc.queryForList(
-                    "SELECT * FROM sys_slip_template WHERE template_type=?", type);
+                    "SELECT * FROM sys_slip_template WHERE template_type=? AND IFNULL(is_deleted,0)=0"
+                            + " ORDER BY is_default DESC, sort_no ASC, id ASC LIMIT 1", type);
             if (!rows.isEmpty()) {
                 Map<String, Object> r = rows.get(0);
                 Map<String, Object> out = new LinkedHashMap<>();
@@ -242,17 +243,29 @@ public class V3Controller {
     private boolean persistTemplate(String type, Map<String, Object> row) {
         try {
             String fieldsJson = MAPPER.writeValueAsString(row.getOrDefault("fields", List.of()));
-            jdbc.update("INSERT INTO sys_slip_template "
-                            + "(id,template_type,template_name,page_width,page_height,page_orientation,title,font_size,"
-                            + "fields_json,barcode_style,barcode_height,barcode_show_text,is_default) "
-                            + "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1) "
-                            + "ON DUPLICATE KEY UPDATE template_name=VALUES(template_name),page_width=VALUES(page_width),"
-                            + "page_height=VALUES(page_height),page_orientation=VALUES(page_orientation),title=VALUES(title),"
-                            + "font_size=VALUES(font_size),fields_json=VALUES(fields_json),barcode_style=VALUES(barcode_style),"
-                            + "barcode_height=VALUES(barcode_height),barcode_show_text=VALUES(barcode_show_text)",
-                    "GUIDE".equals(type) ? 1L : "BARCODE".equals(type) ? 2L : 3L, type, row.get("templateName"), row.get("pageWidth"),
-                    row.get("pageHeight"), row.get("pageOrientation"), row.get("title"), row.get("fontSize"),
-                    fieldsJson, row.get("barcodeStyle"), row.get("barcodeHeight"), row.get("barcodeShowText"));
+            // 设计器保存的是「该类型的默认模板」：存在则按 id 更新，不存在才新增
+            List<Map<String, Object>> exist = jdbc.queryForList(
+                    "SELECT id FROM sys_slip_template WHERE template_type=? AND IFNULL(is_deleted,0)=0"
+                            + " ORDER BY is_default DESC, sort_no ASC, id ASC LIMIT 1", type);
+            if (!exist.isEmpty()) {
+                jdbc.update("UPDATE sys_slip_template SET template_name=?,page_width=?,page_height=?,page_orientation=?,"
+                                + "title=?,font_size=?,fields_json=?,barcode_style=?,barcode_height=?,barcode_show_text=?,"
+                                + "is_default=1 WHERE id=?",
+                        row.get("templateName"), row.get("pageWidth"), row.get("pageHeight"), row.get("pageOrientation"),
+                        row.get("title"), row.get("fontSize"), fieldsJson, row.get("barcodeStyle"),
+                        row.get("barcodeHeight"), row.get("barcodeShowText"), exist.get(0).get("id"));
+            } else {
+                long legacyId = "GUIDE".equals(type) ? 1L : "BARCODE".equals(type) ? 2L : 3L;
+                Long maxId = jdbc.queryForObject("SELECT IFNULL(MAX(id),0) FROM sys_slip_template", Long.class);
+                long newId = (maxId == null || maxId == 0) ? legacyId : maxId + 1;
+                jdbc.update("INSERT INTO sys_slip_template "
+                                + "(id,template_type,template_name,page_width,page_height,page_orientation,title,font_size,"
+                                + "fields_json,barcode_style,barcode_height,barcode_show_text,is_default,sort_no) "
+                                + "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1,10)",
+                        newId, type, row.get("templateName"), row.get("pageWidth"),
+                        row.get("pageHeight"), row.get("pageOrientation"), row.get("title"), row.get("fontSize"),
+                        fieldsJson, row.get("barcodeStyle"), row.get("barcodeHeight"), row.get("barcodeShowText"));
+            }
             return true;
         } catch (Exception e) {
             return false;

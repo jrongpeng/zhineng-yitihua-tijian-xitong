@@ -162,6 +162,12 @@ public class ReexamFlowController {
         return run("待办复检单", () -> flow.pending(nvl(visitNo), nvl(idCardNo)));
     }
 
+    @GetMapping("/apply/current")
+    @Operation(summary = "该体检号当前在办复检单（复检页回显已生成状态）")
+    public R<Map<String, Object>> current(@RequestParam String visitNo) {
+        return run("当前复检单", () -> flow.currentByVisit(nvl(visitNo)));
+    }
+
     @GetMapping("/gate")
     @Operation(summary = "项目放行校验：无单或不在授权清单则拒绝")
     public R<Map<String, Object>> gate(@RequestParam String visitNo, @RequestParam String itemCode) {

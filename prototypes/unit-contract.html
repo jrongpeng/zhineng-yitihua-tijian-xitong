@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>单位合同与档案 · 网页原型</title>
+<style>
+  :root{
+    --ink:#111827; --sub:#6b7280; --mute:#9ca3af; --line:#e5e7eb; --line-2:#eceef3;
+    --brand:#0f766e; --brand-d:#0b5f59; --brand-soft:#ecfdf5; --brand-line:#cfe9e4;
+    --bg:#f4f6f8; --warn:#dc2626; --amber:#b45309; --amber-soft:#fffbeb;
+    --r:12px; --shadow:0 1px 2px rgba(16,24,40,.04),0 8px 24px -12px rgba(16,24,40,.12);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font:13px/1.55 "PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,-apple-system,"Segoe UI",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  button{font:inherit;cursor:pointer}
+  input,select,textarea{font:inherit;color:inherit;outline:none}
+
+  /* ===== 顶栏 ===== */
+  .topbar{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line-2)}
+  .topbar-in{max-width:1240px;margin:0 auto;padding:13px 24px;display:flex;align-items:center;gap:14px}
+  .back{width:32px;height:32px;border-radius:8px;border:1px solid var(--line);background:#fff;display:grid;place-items:center;color:#4b5563;flex:none;transition:.15s}
+  .back:hover{border-color:var(--brand);color:var(--brand);background:var(--brand-soft)}
+  .head-main{min-width:0}
+  .head-main .c{font-size:11.5px;color:var(--mute)}
+  .head-main h1{margin:2px 0 0;font-size:15px;font-weight:600;display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+  .badge{display:inline-flex;align-items:center;gap:5px;height:21px;padding:0 8px;border-radius:6px;font-size:11.5px;font-weight:400}
+  .badge.ok{background:var(--brand-soft);color:var(--brand);border:1px solid var(--brand-line)}
+  .badge.warn{background:var(--amber-soft);color:var(--amber);border:1px solid #fde68a}
+  .badge i{width:5px;height:5px;border-radius:50%;background:currentColor}
+  .top-right{margin-left:auto;display:flex;gap:10px;align-items:center}
+  .btn{height:34px;padding:0 15px;border-radius:8px;border:1px solid var(--line);background:#fff;color:#374151;font-size:13px;transition:.15s;white-space:nowrap}
+  .btn:hover{border-color:#cfd4dc;background:#fafafa}
+  .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+  .btn.primary:hover{background:var(--brand-d)}
+  .btn.ghost{background:transparent;border-color:transparent;color:var(--sub)}
+  .btn.ghost:hover{background:#f3f4f6}
+  .btn.sm{height:28px;padding:0 11px;font-size:12px;border-radius:7px}
+
+  /* ===== 布局 ===== */
+  .wrap{max-width:1240px;margin:0 auto;padding:18px 24px 96px;display:grid;grid-template-columns:196px minmax(0,1fr);gap:18px;align-items:start}
+  @media (max-width:1040px){ .wrap{grid-template-columns:minmax(0,1fr)} .anchors{display:none} }
+
+  .anchors{position:sticky;top:74px}
+  .anchors .t{font-size:11px;color:var(--mute);padding:0 10px 8px;letter-spacing:.5px}
+  .anchors a{
+    display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;color:#4b5563;
+    text-decoration:none;font-size:12.5px;margin-bottom:2px;border-left:2px solid transparent;
+  }
+  .anchors a:hover{background:#fff;color:var(--brand)}
+  .anchors a.on{background:#fff;color:var(--brand);font-weight:600;border-left-color:var(--brand);box-shadow:var(--shadow)}
+  .anchors a b{margin-left:auto;font-weight:400;font-size:11px;color:var(--mute)}
+
+  .stack{display:flex;flex-direction:column;gap:16px;min-width:0}
+  .card{background:#fff;border:1px solid var(--line-2);border-radius:var(--r);box-shadow:var(--shadow);scroll-margin-top:80px}
+  .card-h{display:flex;align-items:center;gap:8px;padding:15px 18px 0;flex-wrap:wrap}
+  .card-h .dot{width:3px;height:14px;border-radius:2px;background:var(--brand);flex:none}
+  .card-h .t{font-size:13.5px;font-weight:600}
+  .card-h .s{font-size:11.5px;color:var(--mute)}
+  .card-h .h-r{margin-left:auto;display:flex;gap:8px;align-items:center}
+  .card-b{padding:16px 18px 18px}
+
+  .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 18px}
+  .grid.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+  @media (max-width:900px){ .grid,.grid.two{grid-template-columns:repeat(2,minmax(0,1fr))} }
+  @media (max-width:660px){ .grid,.grid.two{grid-template-columns:minmax(0,1fr)} }
+  .span2{grid-column:span 2}
+  .span3{grid-column:1/-1}
+  @media (max-width:900px){ .span3{grid-column:1/-1} }
+
+  /* ===== 浮动标签 ===== */
+  .field{position:relative;min-height:40px}
+  .field > label{position:absolute;top:-7px;left:9px;padding:0 5px;background:#fff;font-size:11px;color:#8a8f98;line-height:1.2;white-space:nowrap;z-index:1;transition:color .15s}
+  .field > label .req{color:#dc2626;margin-left:2px}
+  .field .box{min-height:40px;border:1px solid #dfe3e8;border-radius:8px;background:#fff;display:flex;align-items:center;transition:.15s}
+  .field input,.field select{width:100%;height:38px;border:0;background:transparent;padding:0 11px;font-size:13px}
+  .field select{appearance:none;-webkit-appearance:none;padding-right:28px}
+  .field .arrow{position:absolute;right:11px;top:50%;transform:translateY(-50%);color:#9ca3af;pointer-events:none;font-size:10px}
+  .field:hover .box{border-color:#cfd4dc}
+  .field:focus-within .box{border-color:var(--brand);box-shadow:0 0 0 3px rgba(15,118,110,.09)}
+  .field:focus-within > label{color:var(--brand)}
+  .field.err .box{border-color:var(--warn)}
+  .field.err > label{color:var(--warn)}
+  .field .unit{position:absolute;right:11px;top:50%;transform:translateY(-50%);font-size:11.5px;color:var(--mute);pointer-events:none}
+  .field.money input{padding-right:34px}
+  .field .box.ro{background:#f8fafc}
+  .field .box.ro input,.field .box.ro select{color:#4b5563}
+  .field.is-area .box{display:block}
+  .field.is-area textarea{width:100%;border:0;background:transparent;padding:11px;font-size:13px;resize:vertical;min-height:62px;line-height:1.6}
+  .sub-label{font-size:11.5px;color:var(--mute);margin:2px 0 -6px 2px;display:flex;align-items:center;gap:6px}
+  .sub-label::after{content:"";flex:1;height:1px;background:var(--line-2)}
+
+  /* ===== 清空按钮（文本框内 ×） ===== */
+  .clr{
+    flex:none;width:17px;height:17px;border-radius:50%;border:0;background:#e7edef;color:#7d8894;
+    font-size:13px;line-height:1;display:none;align-items:center;justify-content:center;
+    margin-right:7px;padding:0;flex-shrink:0;transition:.12s;
+  }
+  .clr:hover{background:#d8e0e4;color:#374151}
+  .field .box.has-val .clr{display:flex}
+  .field.is-area .box{position:relative}
+  .field.is-area .box .clr{position:absolute;right:8px;top:8px;margin-right:0;z-index:2}
+  .field.is-area textarea{padding-right:30px}
+  .field .box:has(.clr) input{padding-right:26px}
+  .field .box:has(.unit):has(.clr) input{padding-right:52px}
+  .field .box:has(.unit) .clr{margin-right:26px}
+
+  /* ===== 合同期条 ===== */
+  .term{display:flex;align-items:center;gap:18px;flex-wrap:wrap;background:linear-gradient(180deg,#f7fcfb,#fff);border:1px solid var(--brand-line);border-radius:10px;padding:12px 14px;margin-bottom:16px}
+  .term .kv{min-width:0}
+  .term .k{font-size:11px;color:var(--mute)}
+  .term .v{font-size:13px;font-weight:600;margin-top:1px}
+  .term .bar{flex:1;min-width:180px}
+  .term .track{height:6px;border-radius:99px;background:#e8eeec;overflow:hidden}
+  .term .fill{height:100%;width:0;background:linear-gradient(90deg,#14b8a6,#0f766e);border-radius:99px;transition:width .4s}
+  .term .bt{display:flex;justify-content:space-between;font-size:11px;color:var(--mute);margin-top:5px}
+  .term .amount{text-align:right}
+  .term .amount .v{font-size:17px;font-weight:700;color:var(--brand);letter-spacing:.3px}
+
+  /* ===== 只读档案 ===== */
+  .ro-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 18px}
+  @media (max-width:900px){ .ro-grid{grid-template-columns:repeat(2,minmax(0,1fr))} }
+  @media (max-width:560px){ .ro-grid{grid-template-columns:minmax(0,1fr)} }
+  .ro{padding:9px 12px;border:1px solid #eef1f4;border-radius:8px;background:#fafbfc;min-width:0}
+  .ro .k{font-size:11px;color:var(--mute)}
+  .ro .v{font-size:12.5px;color:#374151;margin-top:3px;word-break:break-all;white-space:pre-wrap}
+
+  /* ===== 附件 ===== */
+  .drop{border:1px dashed #d5dbe3;border-radius:10px;background:#fbfcfd;padding:18px;text-align:center;color:var(--mute);font-size:12px;transition:.15s}
+  .drop:hover,.drop.on{border-color:var(--brand);background:var(--brand-soft);color:var(--brand)}
+  .file{display:flex;align-items:center;gap:10px;border:1px solid var(--line-2);border-radius:9px;padding:9px 11px;background:#fff;margin-top:10px}
+  .file .ico{width:30px;height:30px;border-radius:7px;background:var(--brand-soft);color:var(--brand);display:grid;place-items:center;font-size:12px;font-weight:600;flex:none}
+  .file .nm{font-size:12.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .file .meta{font-size:11px;color:var(--mute)}
+  .file .x{margin-left:auto;color:var(--mute);border:0;background:transparent;font-size:15px;line-height:1;padding:2px 4px;border-radius:5px}
+  .file .x:hover{background:#fef2f2;color:var(--warn)}
+
+  /* ===== 弹窗 ===== */
+  .mask{position:fixed;inset:0;z-index:60;background:rgba(17,24,39,.42);display:none;align-items:center;justify-content:center;padding:20px}
+  .mask.on{display:flex}
+  .modal{width:min(460px,100%);background:#fff;border-radius:14px;box-shadow:0 24px 60px -16px rgba(0,0,0,.4);overflow:hidden}
+  .modal-h{padding:16px 18px 0;font-size:14px;font-weight:600}
+  .modal-h .s{font-size:11.5px;color:var(--mute);font-weight:400;margin-top:4px}
+  .modal-b{padding:18px}
+  .modal-f{padding:12px 18px;border-top:1px solid var(--line-2);display:flex;justify-content:flex-end;gap:10px;background:#fcfdfd}
+  .modal-f .btn{height:32px}
+  .modal-f .btn.primary{background:var(--brand);border-color:var(--brand)}
+
+  /* ===== 底部条 ===== */
+  .foot{position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border-top:1px solid var(--line-2)}
+  .foot-in{max-width:1240px;margin:0 auto;padding:11px 24px;display:flex;align-items:center;gap:10px}
+  .foot .state{font-size:12px;color:var(--mute)}
+  .foot .state b{color:var(--brand)}
+  .foot .r{margin-left:auto;display:flex;gap:10px}
+
+  .toast{position:fixed;left:50%;top:18px;transform:translate(-50%,-14px);z-index:99;background:#111827;color:#fff;font-size:12.5px;padding:9px 16px;border-radius:8px;box-shadow:0 10px 30px -8px rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:.22s;max-width:80vw}
+  .toast.on{opacity:1;transform:translate(-50%,0)}
+  .toast.ok{background:#0f766e}
+  .toast.bad{background:#b91c1c}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-in">
+    <button class="back" onclick="toast('原型演示：返回单位合同列表')" title="返回">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+    </button>
+    <div class="head-main">
+      <div class="c">单位合同 / 合同详情</div>
+      <h1>
+        <span id="headName">广州轨道交通装备有限公司</span>
+        <span class="badge ok" id="termBadge"><i></i><span id="termText">合同期内</span></span>
+      </h1>
+    </div>
+    <div class="top-right">
+      <span class="btn ghost" onclick="toast('原型演示：打开合同变更留痕')">变更记录</span>
+      <button class="btn" onclick="toast('原型演示：已生成合同摘要 PDF')">导出摘要</button>
+      <button class="btn primary" onclick="saveAll()">保存</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- ===== 锚点导航 ===== -->
+  <nav class="anchors">
+    <div class="t">页面结构</div>
+    <a href="#sec-term" class="on">合同期与金额<b>01</b></a>
+    <a href="#sec-elem">合同要素<b>02</b></a>
+    <a href="#sec-people">人员规模<b>03</b></a>
+    <a href="#sec-settle">结算与账户<b>04</b></a>
+    <a href="#sec-file">附件与配置<b>05</b></a>
+    <a href="#sec-unit">单位档案<b>06</b></a>
+  </nav>
+
+  <div class="stack">
+
+    <!-- ===== 01 合同期与金额 ===== -->
+    <section class="card" id="sec-term">
+      <div class="card-h">
+        <i class="dot"></i><span class="t">合同期与金额</span>
+        <span class="s">合同有效区间决定可登记时间，金额影响结算</span>
+        <span class="h-r"><span class="btn sm ghost" onclick="recalc()">重新计算</span></span>
+      </div>
+      <div class="card-b">
+        <div class="term">
+          <div class="kv"><div class="k">合同开始</div><div class="v" id="tStart">2025-02-13</div></div>
+          <div class="kv"><div class="k">合同结束</div><div class="v" id="tEnd">2026-02-12</div></div>
+          <div class="bar">
+            <div class="track"><div class="fill" id="termFill"></div></div>
+            <div class="bt"><span id="termPct">已执行 0%</span><span id="termLeft">—</span></div>
+          </div>
+          <div class="amount"><div class="k">合同总金额</div><div class="v" id="tAmount">¥0.00</div></div>
+        </div>
+        <div class="grid">
+          <div class="field">
+            <label>开始日期<span class="req">*</span></label>
+            <div class="box"><input type="date" id="startDate" value="2025-02-13" onchange="recalc()" /></div>
+          </div>
+          <div class="field" id="f-end">
+            <label>结束日期<span class="req">*</span></label>
+            <div class="box"><input type="date" id="endDate" value="2026-02-12" onchange="recalc()" /></div>
+          </div>
+          <div class="field money">
+            <label>合同总金额</label>
+            <div class="box"><input id="amount" value="0" oninput="recalc()" placeholder=" " /><span class="unit">元</span></div>
+          </div>
+          <div class="field money">
+            <label>预付款</label>
+            <div class="box"><input id="prepay" value="0" placeholder=" " /><span class="unit">元</span></div>
+          </div>
+          <div class="field money">
+            <label>意向总价</label>
+            <div class="box"><input id="intent" value="0" placeholder=" " /><span class="unit">元</span></div>
+          </div>
+          <div class="field">
+            <label>超额比例</label>
+            <div class="box"><input id="over" value="" placeholder="超出合同人数后按比例加收" /></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 02 合同要素 ===== -->
+    <section class="card" id="sec-elem">
+      <div class="card-h"><i class="dot"></i><span class="t">合同要素</span><span class="s">合同名称与体检规则，登记时按这里的开关走</span></div>
+      <div class="card-b">
+        <div class="grid">
+          <div class="field span2"><label>单位合同名称<span class="req">*</span></label><div class="box"><input id="contractName" value="广州轨道交通装备有限公司" placeholder=" " oninput="syncHead()" /></div></div>
+          <div class="field">
+            <label>是否用工作单位<span class="req">*</span></label>
+            <div class="box"><select id="useUnit"><option>是</option><option>否</option></select><span class="arrow">▼</span></div>
+          </div>
+          <div class="field">
+            <label>是否付费后体检<span class="req">*</span></label>
+            <div class="box"><select id="paidFirst"><option>否</option><option>是</option></select><span class="arrow">▼</span></div>
+          </div>
+          <div class="field">
+            <label>是否定额结算<span class="req">*</span></label>
+            <div class="box"><select id="quota"><option>否</option><option>是</option></select><span class="arrow">▼</span></div>
+          </div>
+          <div class="field">
+            <label>是否主动监测<span class="req">*</span></label>
+            <div class="box"><select id="monitor"><option>否</option><option>是</option></select><span class="arrow">▼</span></div>
+          </div>
+          <div class="field">
+            <label>体检类别</label>
+            <div class="box"><select id="examType"><option>请选择体检类别</option><option>职业健康检查</option><option>健康体检</option><option>入职体检</option><option>放射工作人员体检</option></select><span class="arrow">▼</span></div>
+          </div>
+          <div class="field">
+            <label>是否放射体检</label>
+            <div class="box"><select id="radio"><option>否</option><option>是</option></select><span class="arrow">▼</span></div>
+          </div>
+          <div class="field span3 is-area"><label>特殊要求</label><div class="box"><textarea id="special" placeholder="例如：报告需加盖职业健康检查专用章，分两批出报告"></textarea></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 03 人员规模 ===== -->
+    <section class="card" id="sec-people">
+      <div class="card-h"><i class="dot"></i><span class="t">人员规模</span><span class="s">与名单导入、接害人数统计联动</span></div>
+      <div class="card-b">
+        <div class="grid">
+          <div class="field"><label>职工总人数</label><div class="box"><input id="staffTotal" value="10" oninput="sumPeople()" placeholder=" " /></div></div>
+          <div class="field"><label>生产总人数</label><div class="box"><input id="prodTotal" value="0" placeholder=" " /></div></div>
+          <div class="field"><label>女职工总人数</label><div class="box"><input id="female" value="0" placeholder=" " /></div></div>
+          <div class="field"><label>生产职工女总人数</label><div class="box"><input id="prodFemale" value="0" placeholder=" " /></div></div>
+          <div class="field"><label>接害总人数</label><div class="box"><input id="exposeTotal" value="0" oninput="sumPeople()" placeholder=" " /></div></div>
+          <div class="field"><label>接害女职工人数</label><div class="box"><input id="exposeFemale" value="0" placeholder=" " /></div></div>
+          <div class="field"><label>外委人员数</label><div class="box"><input id="outsourced" value="0" placeholder=" " /></div></div>
+          <div class="field span2">
+            <div class="sub-label">人数校验 <span id="peopleTip" style="color:#0f766e">接害人数未超过职工总数</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 04 结算与账户 ===== -->
+    <section class="card" id="sec-settle">
+      <div class="card-h"><i class="dot"></i><span class="t">结算与账户</span><span class="s">开票与回款信息，敏感字段仅财务可见</span></div>
+      <div class="card-b">
+        <div class="grid two">
+          <div class="field"><label>开户银行名称</label><div class="box"><input id="bank" value="" placeholder=" " /></div></div>
+          <div class="field"><label>开户银行卡号</label><div class="box"><input id="bankNo" value="" placeholder=" " oninput="maskBank()" /></div></div>
+          <div class="field span2 is-area"><label>结算备注</label><div class="box"><textarea id="settleNote" placeholder="例如：季度对账，逾期 30 天按合同约定计息"></textarea></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 05 附件与配置 ===== -->
+    <section class="card" id="sec-file">
+      <div class="card-h"><i class="dot"></i><span class="t">附件与配置</span><span class="s">合同扫描件、组合项目可用年限</span></div>
+      <div class="card-b">
+        <div class="grid two">
+          <div>
+            <div class="sub-label">合同扫描件</div>
+            <div class="drop" id="drop" onclick="addFile()">点击或拖拽上传（PDF / 图片，≤ 20 MB）</div>
+            <div id="fileList"></div>
+          </div>
+          <div>
+            <div class="sub-label">组合项目配置年限</div>
+            <div style="border:1px solid var(--line-2);border-radius:10px;padding:12px;background:#fafbfc">
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                <div>
+                  <div style="font-size:11px;color:var(--mute)">当前配置年限</div>
+                  <div style="font-size:13px;font-weight:600;margin-top:2px" id="comboRange">2025-02-13 ~ 2026-02-12</div>
+                </div>
+                <button class="btn sm" style="margin-left:auto" onclick="openCombo()">修改年限</button>
+              </div>
+              <div style="font-size:11.5px;color:var(--mute);margin-top:9px;line-height:1.6">
+                名单导入与套餐分配只允许在该区间内进行；区间外的新登记会被拦下。
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 06 单位档案 ===== -->
+    <section class="card" id="sec-unit">
+      <div class="card-h">
+        <i class="dot"></i><span class="t">单位档案</span><span class="s">合同挂靠的单位主体信息</span>
+        <span class="h-r"><button class="btn sm" onclick="toast('原型演示：跳转「编辑单位」维护主体档案')">更新单位信息</button></span>
+      </div>
+      <div class="card-b">
+        <div class="ro-grid">
+          <div class="ro"><div class="k">单位名称</div><div class="v">广州轨道交通装备有限公司长沙分公司</div></div>
+          <div class="ro"><div class="k">统一社会信用代码</div><div class="v">1000000238</div></div>
+          <div class="ro"><div class="k">单位类型</div><div class="v">团体</div></div>
+          <div class="ro"><div class="k">法人姓名</div><div class="v">—</div></div>
+          <div class="ro"><div class="k">组织机构编码</div><div class="v">9144010MA5D583W8D</div></div>
+          <div class="ro"><div class="k">所在区</div><div class="v">广州花都区（510800）</div></div>
+          <div class="ro"><div class="k">联系人</div><div class="v">徐金兰</div></div>
+          <div class="ro"><div class="k">联系电话</div><div class="v">13549649982</div></div>
+          <div class="ro"><div class="k">行业类别</div><div class="v">铁路、船舶、航空航天和其他运输设备制造业</div></div>
+          <div class="ro"><div class="k">经济类型</div><div class="v">国有全资</div></div>
+          <div class="ro"><div class="k">企业规模</div><div class="v">大</div></div>
+          <div class="ro"><div class="k">单位地址</div><div class="v">广州市花都区狮岭镇山前旅游大道西18号</div></div>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<div class="foot">
+  <div class="foot-in">
+    <span class="state">合同 <b id="footName">广州轨道交通装备有限公司</b> · 职工 <b id="footStaff">10</b> 人 · 接害 <b id="footExpose">0</b> 人</span>
+    <div class="r">
+      <button class="btn" onclick="toast('原型演示：已取消本次修改')">取消</button>
+      <button class="btn" onclick="toast('原型演示：仅更新单位档案信息')">更新单位信息</button>
+      <button class="btn primary" onclick="saveAll()">保存信息</button>
+    </div>
+  </div>
+</div>
+
+<!-- 组合项目年限弹窗 -->
+<div class="mask" id="comboMask" onclick="if(event.target===this)closeCombo()">
+  <div class="modal">
+    <div class="modal-h">组合项目配置年限<div class="s">区间内才允许导入名单与分配套餐</div></div>
+    <div class="modal-b">
+      <div class="grid two">
+        <div class="field"><label>起始日期</label><div class="box"><input type="date" id="comboStart" value="2025-02-13" /></div></div>
+        <div class="field"><label>结束日期</label><div class="box"><input type="date" id="comboEnd" value="2026-02-12" /></div></div>
+      </div>
+    </div>
+    <div class="modal-f">
+      <button class="btn" onclick="closeCombo()">取消</button>
+      <button class="btn primary" onclick="saveCombo()">确定</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  function $(id){ return document.getElementById(id); }
+  function toast(msg, kind){
+    var t = $('toast');
+    t.textContent = msg;
+    t.className = 'toast on' + (kind ? ' ' + kind : '');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function(){ t.className = 'toast' + (kind ? ' ' + kind : ''); }, 2200);
+  }
+
+  /* ---- 合同期计算 ---- */
+  function fmt(d){ return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+  function parse(v){ var p = String(v||'').split('-'); if(p.length!==3) return null; var d = new Date(+p[0], +p[1]-1, +p[2]); return isNaN(d) ? null : d; }
+
+  function recalc(){
+    var s = parse($('startDate').value), e = parse($('endDate').value);
+    var fb = $('f-end');
+    fb.classList.toggle('err', !!(s && e && e <= s));
+    $('tStart').textContent = $('startDate').value || '—';
+    $('tEnd').textContent = $('endDate').value || '—';
+    var amt = Number(String($('amount').value||'0').replace(/,/g,'')) || 0;
+    $('tAmount').textContent = '¥' + amt.toLocaleString('zh-CN', {minimumFractionDigits:2, maximumFractionDigits:2});
+
+    var now = new Date();
+    var badge = $('termBadge'), txt = $('termText'), fill = $('termFill');
+    if(!s || !e || e <= s){
+      badge.className = 'badge warn'; txt.textContent = '日期有误';
+      fill.style.width = '0%'; $('termPct').textContent = '—'; $('termLeft').textContent = '结束日期需晚于开始日期';
+      return;
+    }
+    var totalD = Math.max(1, Math.round((e - s)/86400000) + 1);
+    var passed = Math.round((now - s)/86400000);
+    var pct = Math.max(0, Math.min(100, passed/totalD*100));
+    fill.style.width = pct.toFixed(1) + '%';
+    $('termPct').textContent = '已执行 ' + pct.toFixed(0) + '%';
+    var leftD = Math.round((e - now)/86400000);
+    if(now > e){
+      badge.className = 'badge warn'; txt.textContent = '已到期';
+      $('termLeft').textContent = '已到期 ' + Math.abs(leftD) + ' 天';
+    } else if(now < s){
+      badge.className = 'badge warn'; txt.textContent = '未开始';
+      $('termLeft').textContent = '距开始 ' + Math.abs(leftD) + ' 天';
+      fill.style.width = '0%'; $('termPct').textContent = '未开始';
+    } else {
+      badge.className = 'badge ok'; txt.textContent = '合同期内';
+      $('termLeft').textContent = '剩余 ' + leftD + ' 天 / 共 ' + totalD + ' 天';
+    }
+  }
+
+  function syncHead(){
+    var v = $('contractName').value || '未命名合同';
+    $('headName').textContent = v;
+    $('footName').textContent = v;
+  }
+
+  function sumPeople(){
+    var staff = Number($('staffTotal').value||0), expose = Number($('exposeTotal').value||0);
+    $('footStaff').textContent = staff;
+    $('footExpose').textContent = expose;
+    var tip = $('peopleTip');
+    if(expose > staff){ tip.style.color = '#dc2626'; tip.textContent = '接害人数（' + expose + '）超过职工总数（' + staff + '），请核对'; }
+    else { tip.style.color = '#0f766e'; tip.textContent = '接害人数未超过职工总数'; }
+  }
+
+  function maskBank(){
+    var el = $('bankNo');
+    var raw = String(el.value||'').replace(/\s/g,'');
+    el.value = raw.replace(/(\d{4})(?=\d)/g, '$1 ');
+  }
+
+  /* ---- 附件 ---- */
+  var files = [{name:'广州轨道交通装备有限公司_2025年度合同.pdf', size:'1.2 MB'}];
+  function renderFiles(){
+    var box = $('fileList');
+    box.innerHTML = files.map(function(f, i){
+      return '<div class="file"><div class="ico">PDF</div><div style="min-width:0"><div class="nm">' + f.name + '</div><div class="meta">' + f.size + ' · 2026-12-27 上传</div></div>' +
+        '<button class="x" onclick="delFile(' + i + ')">×</button></div>';
+    }).join('');
+  }
+  function addFile(){
+    files.push({name:'补充协议_' + (files.length + 1) + '.pdf', size:'0.' + (6 + files.length) + ' MB'});
+    renderFiles();
+    toast('已上传 1 个文件', 'ok');
+  }
+  function delFile(i){
+    files.splice(i, 1);
+    renderFiles();
+    toast('已移除附件');
+  }
+  renderFiles();
+
+  /* ---- 组合年限弹窗 ---- */
+  function openCombo(){ $('comboMask').classList.add('on'); }
+  function closeCombo(){ $('comboMask').classList.remove('on'); }
+  function saveCombo(){
+    var s = $('comboStart').value, e = $('comboEnd').value;
+    if(!s || !e || e < s){ toast('结束日期不能早于起始日期', 'bad'); return; }
+    $('comboRange').textContent = s + ' ~ ' + e;
+    closeCombo();
+    toast('组合项目配置年限已更新', 'ok');
+  }
+
+  function saveAll(){
+    var name = String($('contractName').value||'').trim();
+    if(!name){ toast('单位合同名称不能为空', 'bad'); return; }
+    var s = parse($('startDate').value), e = parse($('endDate').value);
+    if(!s || !e){ toast('请填写合同起止日期', 'bad'); return; }
+    if(e <= s){ toast('结束日期需晚于开始日期', 'bad'); return; }
+    toast('合同信息已保存', 'ok');
+  }
+
+  /* ---- 锚点高亮 ---- */
+  var secs = ['sec-term','sec-elem','sec-people','sec-settle','sec-file','sec-unit'];
+  var links = [].slice.call(document.querySelectorAll('.anchors a'));
+  function onScroll(){
+    var y = window.scrollY + 120, cur = secs[0];
+    secs.forEach(function(id){ var el = $(id); if(el && el.offsetTop <= y) cur = id; });
+    links.forEach(function(a){ a.classList.toggle('on', a.getAttribute('href') === '#' + cur); });
+  }
+  window.addEventListener('scroll', onScroll, {passive:true});
+
+  /* ---- 文本框清空按钮（框内 ×） ---- */
+  function initClear(){
+    document.querySelectorAll('.field').forEach(function(f){
+      var el = f.querySelector('input,textarea');
+      if(!el || el.tagName === 'SELECT' || el.type === 'date') return;
+      var box = f.querySelector('.box');
+      if(!box || box.querySelector('.clr')) return;
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'clr';
+      b.textContent = '×';
+      b.title = '清空';
+      b.setAttribute('aria-label', '清空');
+      b.addEventListener('click', function(e){
+        e.preventDefault();
+        e.stopPropagation();
+        el.value = '';
+        el.dispatchEvent(new Event('input', {bubbles:true}));
+        el.focus();
+      });
+      box.appendChild(b);
+    });
+    refreshClear();
+  }
+
+  function refreshClear(){
+    document.querySelectorAll('.field').forEach(function(f){
+      var el = f.querySelector('input,textarea');
+      if(!el) return;
+      var box = f.querySelector('.box');
+      if(!box) return;
+      box.classList.toggle('has-val', !!String(el.value || '').trim());
+    });
+  }
+  document.addEventListener('input', refreshClear);
+
+  recalc();
+  sumPeople();
+  initClear();
+</script>
+</body>
+</html>

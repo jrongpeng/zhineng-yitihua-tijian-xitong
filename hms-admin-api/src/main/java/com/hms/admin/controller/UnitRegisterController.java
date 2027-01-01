@@ -167,6 +167,7 @@ public class UnitRegisterController {
                         + "enterprise_scale AS enterpriseScale, enterprise_scale_id AS enterpriseScaleId, "
                         + "address, post_code AS postCode, email, fax, legal_person AS legalPerson, "
                         + "legal_person_certificate_no AS legalPersonCertificateNo, "
+                        + "legal_person_certificate_no AS legalIdCard, report_identify_no AS reportNo, "
                         + "hide_flag AS hideFlag, hide_flag_name AS hideFlagName "
                         + "FROM organization_archives" + where
                         + " ORDER BY organization_archives_id DESC LIMIT ?,?", pageArgs.toArray());
@@ -186,6 +187,7 @@ public class UnitRegisterController {
                 + "enterprise_scale AS enterpriseScale, enterprise_scale_id AS enterpriseScaleId, "
                 + "address, post_code AS postCode, email, fax, legal_person AS legalPerson, "
                 + "legal_person_certificate_no AS legalPersonCertificateNo, "
+                + "legal_person_certificate_no AS legalIdCard, report_identify_no AS reportNo, "
                 + "hide_flag AS hideFlag, hide_flag_name AS hideFlagName "
                 + "FROM organization_archives WHERE organization_archives_id=?", id);
         if (rs.isEmpty()) return R.fail(BizCode.PARAM_NOT_FOUND, "单位不存在");

@@ -69,6 +69,10 @@ public class SysParamService {
     public static final String KEY_TAB_CLOSE_CONFIRM = "tab.close.confirm";
     public static final String DEFAULT_TAB_CLOSE_CONFIRM = "false";
 
+    /** 智能客服悬浮球是否显示（默认 true；false 隐藏，可从参数中心再打开）。 */
+    public static final String KEY_AI_FLOAT_SHOW = "ui.ai.float.show";
+    public static final String DEFAULT_AI_FLOAT_SHOW = "true";
+
     /**
      * 结算与收费是否合并：BOTH 结算+收费（同一界面收款，结算表与收费表同时写）；
      * SEPARATE 结算收费分开（登记收费界面只做结算与开票，收费由收费台单独完成）。
@@ -141,6 +145,10 @@ public class SysParamService {
         DEFS.put(KEY_TAB_CLOSE_CONFIRM, new ParamDef("关闭标签页是否提示", "bool",
                 DEFAULT_TAB_CLOSE_CONFIRM, "ui",
                 "false 点关闭按钮直接关掉标签（默认）；true 每次关闭前弹窗确认。未保存数据提醒不受该参数影响，始终提示",
+                true, List.of("true", "false")));
+        DEFS.put(KEY_AI_FLOAT_SHOW, new ParamDef("智能客服悬浮球显示", "bool",
+                DEFAULT_AI_FLOAT_SHOW, "ui",
+                "true 右下角显示智能客服悬浮球（可拖动到任意位置、双击复位）；false 隐藏悬浮球，需要时把该参数改回 true 即恢复",
                 true, List.of("true", "false")));
         DEFS.put(KEY_SETTLE_CHARGE_MODE, new ParamDef("结算与收费模式", "enum",
                 DEFAULT_SETTLE_CHARGE_MODE, "settle",

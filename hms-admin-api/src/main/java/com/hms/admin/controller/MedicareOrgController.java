@@ -2,6 +2,7 @@ package com.hms.admin.controller;
 
 import com.hms.admin.service.DeptOrder;
 import com.hms.admin.service.BizCodeService;
+import com.hms.admin.service.OccRosterComboService;
 import com.hms.common.core.R;
 import com.hms.security.context.LoginUser;
 import com.hms.security.context.LoginUserContext;
@@ -51,12 +52,15 @@ public class MedicareOrgController {
 
     private final JdbcTemplate jdbc;
     private final BizCodeService codeService;
+    private final OccRosterComboService occComboService;
     private final AtomicLong idSeq = new AtomicLong(System.currentTimeMillis() + 1_000_000L);
     private static final Logger log = LoggerFactory.getLogger(MedicareOrgController.class);
 
-    public MedicareOrgController(JdbcTemplate jdbc, BizCodeService codeService) {
+    public MedicareOrgController(JdbcTemplate jdbc, BizCodeService codeService,
+                                 OccRosterComboService occComboService) {
         this.jdbc = jdbc;
         this.codeService = codeService;
+        this.occComboService = occComboService;
     }
 
     private static String s(Object o, String d) { return o == null ? d : String.valueOf(o); }
@@ -122,7 +126,7 @@ public class MedicareOrgController {
 
     /**
      * 单位名单预分配体检号：TJ + yyyyMMdd + 4 位流水，与现场登记落库的体检号同一套规则。
-     * 取号时避开体检单（pe_exam_order）、人员档案（pe_person）、名单（pe_org_roster）三处已占用的号，
+     * 取号时避开体检单（pe_exam_order）、人员档案（pe_person）两处已占用的号，
      * 保证名单上先出现的体检号在真正办登记时不会再被重新分配。
      */
     private String nextRosterVisitNo(java.util.Set<String> used) {
@@ -139,11 +143,6 @@ public class MedicareOrgController {
                     + " FROM pe_person WHERE pe_no LIKE ?", Integer.class, off, prefix + "%");
             if (m != null) next = Math.max(next, m);
         } catch (Exception ignored) { }
-        try {
-            Integer m = jdbc.queryForObject("SELECT IFNULL(MAX(CAST(SUBSTRING(exam_no,?) AS UNSIGNED)),0)"
-                    + " FROM pe_org_roster WHERE exam_no LIKE ?", Integer.class, off, prefix + "%");
-            if (m != null) next = Math.max(next, m);
-        } catch (Exception ignored) { }
         for (int i = 0; i < 3000; i++) {
             next++;
             if (next > 9999) throw new IllegalStateException("当日体检号流水已用尽（0000-9999）");
@@ -152,8 +151,7 @@ public class MedicareOrgController {
             Integer cnt;
             try {
                 cnt = jdbc.queryForObject("SELECT (SELECT COUNT(*) FROM pe_exam_order WHERE pe_no=?)"
-                        + " + (SELECT COUNT(*) FROM pe_person WHERE pe_no=?)"
-                        + " + (SELECT COUNT(*) FROM pe_org_roster WHERE exam_no=?)", Integer.class, code, code, code);
+                        + " + (SELECT COUNT(*) FROM pe_person WHERE pe_no=?)", Integer.class, code, code);
             } catch (Exception e) { cnt = 0; }
             if (cnt != null && cnt > 0) continue;
             used.add(code);
@@ -223,6 +221,28 @@ public class MedicareOrgController {
 
     // ==================== P10 单位名单导入 ====================
 
+    /**
+     * 职业病名单：导入前按「体检阶段 + 职业病危害因素」预匹配组合项目（只算不落库）。
+     *
+     * <p>前端预览表拿它显示每行会自动带上哪些组合项目，导入时后端用同一套逻辑真正落成单位套餐。</p>
+     */
+    @PostMapping("/orgRoster/occComboMatch")
+    @Operation(summary = "职业病名单组合项目预匹配")
+    public R<List<Map<String, Object>>> occComboMatch(@RequestBody Map<String, Object> body) {
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> rows = (List<Map<String, Object>>) body.get("rows");
+        List<Map<String, Object>> out = new ArrayList<>();
+        if (rows == null) return R.ok(out);
+        for (Map<String, Object> r : rows) {
+            OccRosterComboService.Match mc = occComboService.preview(
+                    s(r.get("examStage"), ""), s(r.get("hazardFactors"), ""));
+            int count = mc.codes == null || mc.codes.isEmpty() ? 0 : mc.codes.split(",").length;
+            out.add(m("index", r.get("index"), "codes", mc.codes, "names", mc.names,
+                    "count", count, "unmatched", mc.unmatchedFactors));
+        }
+        return R.ok(out);
+    }
+
     /** 名单导入：接收 JSON 行（前端 xlsx 解析后提交），后端校验+落库。 */
     @PostMapping("/orgRoster/import")
     @Operation(summary = "名单导入（JSON 行）")
@@ -238,11 +258,14 @@ public class MedicareOrgController {
         if (orgId.isBlank()) return R.fail("400", "请选择单位");
         // 人员名单必须跟随合同：合同必填、必须存在、必须属于该单位
         if (contractId == null || contractId == 0L) return R.fail("400", "请先选择单位合同，人员名单必须跟随合同导入");
-        List<Map<String, Object>> cs = rows("SELECT id, contract_no, contract_name, company_id FROM grp_contract "
+        List<Map<String, Object>> cs = rows("SELECT id, contract_no, contract_name, company_id, exam_type FROM grp_contract "
                 + "WHERE id=? AND is_deleted=0", contractId);
         if (cs.isEmpty()) return R.fail("400", "合同不存在或已删除");
         String contractNo = s(cs.get(0).get("contract_no"), "");
         if (contractName.isBlank()) contractName = s(cs.get(0).get("contract_name"), "");
+        // 合同的体检类别决定名单的必填口径：职业病体检要工种 / 危害因素 / 接害工龄 / 体检阶段
+        String contractExamType = s(cs.get(0).get("exam_type"), "");
+        boolean occContract = isOccExamType(contractExamType);
         long contractUnit = safeLong(s(cs.get(0).get("company_id"), "0"));
         if (contractUnit == 0L) {
             // 历史合同可能没写单位归属，按当前单位回填，保证后续按单位过滤能命中
@@ -253,8 +276,9 @@ public class MedicareOrgController {
                 + String.format("%03d", Math.abs((int) (idSeq.get() % 1000)));
         long batchId = nextId();
         int success = 0, fail = 0;
+        int occMatched = 0, occNoCombo = 0;
+        java.util.Set<String> unmatchedFactors = new java.util.LinkedHashSet<>();
         List<Map<String, Object>> failRows = new ArrayList<>();
-        List<Object[]> batchRows = new ArrayList<>();
         java.util.Set<String> idSet = new java.util.HashSet<>();
         java.util.Set<String> visitNoSet = new java.util.HashSet<>();
         String examType = s(body.get("examType"), "HEALTH");
@@ -263,8 +287,20 @@ public class MedicareOrgController {
             String idCard = s(row.get("idCard"), "").trim();
             String phone = s(row.get("phone"), "").trim();
             String dept = s(row.get("department"), "").trim();
+            // 职业病体检专用字段（健康体检合同允许放空）
+            String workType = s(row.get("workType"), "").trim();
+            String hazardFactors = s(row.get("hazardFactors"), "").trim();
+            String exposureRaw = s(row.get("exposureYears"), "").trim();
+            String examStage = s(row.get("examStage"), "").trim();
             String reason = "";
             if (name.isEmpty()) reason = "姓名必填";
+            else if (occContract && workType.isEmpty()) reason = "职业病体检缺 工种";
+            else if (occContract && hazardFactors.isEmpty()) reason = "职业病体检缺 职业病危害因素";
+            else if (occContract && exposureRaw.isEmpty()) reason = "职业病体检缺 接害工龄(年)";
+            else if (occContract && !exposureRaw.isEmpty() && parseYears(exposureRaw) == null)
+                reason = "接害工龄(年)应为数字";
+            else if (occContract && !EXAM_STAGES.contains(examStage))
+                reason = "体检阶段应为 上岗前 / 在岗期间 / 离岗时 / 应急";
             else if (!idCard.isEmpty() && !validIdCard(idCard)) reason = "身份证号格式错误";
             else if (!phone.isEmpty() && !phone.matches("1\\d{10}")) reason = "手机号格式错误";
             else if (!idCard.isEmpty() && !idSet.add(idCard)) reason = "批次内身份证重复";
@@ -293,11 +329,30 @@ public class MedicareOrgController {
                 failRows.add(fr);
                 continue;
             }
-            batchRows.add(new Object[]{nextId(), batchId, orgId, orgName, dept, name, sex,
-                    idCard.isEmpty() ? null : idCard, phone.isEmpty() ? null : phone,
-                    birthday.isEmpty() ? null : birthday,
-                    0, s(row.get("comboName"), ""), examNo.isEmpty() ? null : examNo,
-                    null, 1, "登记", now(), contractId, contractName, contractNo});
+            // 职业病体检：按「体检阶段 + 职业病危害因素」自动匹配组合项目，并落成可复用的单位套餐
+            String autoComboId = null, autoComboName = null, autoComboCodes = null, autoComboNames = null;
+            if (occContract) {
+                try {
+                    OccRosterComboService.Match mc = occComboService.assign(orgId, orgName, contractId, contractNo,
+                            examStage, hazardFactors);
+                    if (mc.hit()) {
+                        autoComboId = mc.comboId;
+                        autoComboName = mc.comboName;
+                        autoComboCodes = mc.codes;
+                        autoComboNames = mc.names;
+                        occMatched++;
+                    } else {
+                        occNoCombo++;
+                    }
+                    unmatchedFactors.addAll(mc.unmatchedFactors);
+                } catch (Exception e) {
+                    log.warn("[OCC-AUTO] 名单自动匹配组合项目失败 org={} name={}: {}", orgId, name, e.toString());
+                }
+            }
+            upsertOrgPerson(batchId, nextId(), orgId, orgName, dept, name, sex, idCard, phone, birthday,
+                    examNo, contractId, contractNo, contractName, workType, hazardFactors,
+                    exposureRaw.isEmpty() ? null : parseYears(exposureRaw),
+                    examStage, autoComboId, autoComboName, autoComboCodes, autoComboNames, s(row.get("comboName"), ""));
             success++;
         }
         int status = success == 0 ? 3 : (fail == 0 ? 1 : 2);
@@ -306,21 +361,10 @@ public class MedicareOrgController {
                         "contract_id,contract_name,contract_no) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 batchId, batchNo, orgId, orgName, batchName, list.size(), success, fail,
                 status, statusName(status), operator(), now(), contractId, contractName, contractNo);
-        for (Object[] r : batchRows) {
-            jdbc.update("INSERT INTO pe_org_roster (roster_id,batch_id,org_id,org_name,department,person_name,sex," +
-                            "id_card,phone,birthday,marital_status,combo_name,exam_no,register_time,roster_status," +
-                            "roster_status_name,create_time,contract_id,contract_name,contract_no)" +
-                            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", r);
-            // 人员跟合同：已有档案的人员同步合同归属，登记时直接继承
-            String idCard = r[7] == null ? "" : String.valueOf(r[7]);
-            if (!idCard.isEmpty()) {
-                jdbc.update("UPDATE pe_person SET contract_id=?, contract_code=?, unit_id=?, unit_code=? "
-                                + "WHERE id_card_no=?",
-                        contractId, contractNo, orgId, orgId, idCard);
-            }
-        }
         return R.ok(m("batchId", batchId, "batchNo", batchNo, "total", list.size(),
-                "success", success, "fail", fail, "failRows", failRows));
+                "success", success, "fail", fail, "failRows", failRows,
+                "occMatched", occMatched, "occNoCombo", occNoCombo,
+                "unmatchedFactors", new ArrayList<>(unmatchedFactors)));
     }
 
     @GetMapping("/orgRoster/batch/page")
@@ -350,28 +394,79 @@ public class MedicareOrgController {
                                              @RequestParam(required = false) String comboName,
                                              @RequestParam(required = false) String examNo,
                                              @RequestParam(required = false) String rosterStatusName) {
-        StringBuilder sql = new StringBuilder("SELECT r.*, IFNULL(p.person_status,'10') AS person_status, "
+        StringBuilder sql = new StringBuilder("SELECT p.person_id AS roster_id, p.person_id, "
+                + "p.name AS person_name, p.id_card_no AS id_card, CAST(p.sex_flag AS CHAR) AS sex, p.phone, "
+                + "p.dept_name AS department, p.unit_package_name AS combo_name, p.pe_no AS exam_no, "
+                + "p.work_type, p.hazard_factors, p.exposure_years, p.exam_stage, p.contract_id, p.contract_code AS contract_no, "
+                + "p.roster_status, p.roster_status_name, p.create_time, p.batch_id, "
+                + "IFNULL(p.person_status,'10') AS person_status, "
                 + "IFNULL(d.status_color,'#86909C') AS status_color, IFNULL(d.status_name,'登记') AS status_name "
-                + "FROM pe_org_roster r LEFT JOIN pe_person p ON p.id_card_no=r.id_card "
-                + "LEFT JOIN pe_person_status_dict d ON d.status_code=IFNULL(p.person_status,'10') WHERE 1=1 ");
+                + "FROM pe_person p "
+                + "LEFT JOIN pe_person_status_dict d ON d.status_code=IFNULL(p.person_status,'10') "
+                + "WHERE (p.roster_source_id IS NOT NULL OR p.data_source_flag='org') AND IFNULL(p.is_deleted,0)=0 ");
         List<Object> a = new ArrayList<>();
-        if (batchId != null && !batchId.isBlank()) { sql.append("AND r.batch_id=? "); a.add(batchId); }
-        if (orgId != null && !orgId.isBlank()) { sql.append("AND r.org_id=? "); a.add(orgId); }
-        if (contractId != null && !contractId.isBlank()) { sql.append("AND r.contract_id=? "); a.add(safeLong(contractId)); }
+        if (batchId != null && !batchId.isBlank()) { sql.append("AND p.batch_id=? "); a.add(batchId); }
+        if (orgId != null && !orgId.isBlank()) { sql.append("AND p.unit_id=? "); a.add(orgId); }
+        if (contractId != null && !contractId.isBlank()) { sql.append("AND p.contract_id=? "); a.add(safeLong(contractId)); }
         if (keyword != null && !keyword.isBlank()) {
-            sql.append("AND (r.person_name LIKE ? OR r.id_card LIKE ?) ");
+            sql.append("AND (p.name LIKE ? OR p.id_card_no LIKE ?) ");
             a.add("%" + keyword + "%"); a.add("%" + keyword + "%");
         }
-        appendLike(sql, a, "r.person_name", personName);
-        appendLike(sql, a, "r.id_card", idCard);
-        appendLike(sql, a, "CAST(r.sex AS CHAR)", sex);
-        appendLike(sql, a, "r.phone", phone);
-        appendLike(sql, a, "r.department", department);
-        appendLike(sql, a, "r.combo_name", comboName);
-        appendLike(sql, a, "r.exam_no", examNo);
-        appendLike(sql, a, "r.roster_status_name", rosterStatusName);
-        sql.append("ORDER BY r.create_time DESC, r.roster_id DESC");
+        appendLike(sql, a, "p.name", personName);
+        appendLike(sql, a, "p.id_card_no", idCard);
+        appendLike(sql, a, "CAST(p.sex_flag AS CHAR)", sex);
+        appendLike(sql, a, "p.phone", phone);
+        appendLike(sql, a, "p.dept_name", department);
+        appendLike(sql, a, "p.unit_package_name", comboName);
+        appendLike(sql, a, "p.pe_no", examNo);
+        appendLike(sql, a, "p.roster_status_name", rosterStatusName);
+        sql.append("ORDER BY p.create_time DESC, p.person_id DESC");
         return R.ok(page(rows(sql.toString(), a.toArray()), current, size));
+    }
+
+    /**
+     * 未自动分配套餐的名单人员 + 原因。
+     *
+     * <p>导入抽屉里单独列一张表：把这批「套餐为空」的人摊开，并按导入时同一套
+     * 「体检阶段 + 危害因素」匹配逻辑写清为什么没匹配上（缺字段 / 阶段没配必检组合 /
+     * 因素名对不上主数据 / 非职业病合同不做自动匹配），方便补主数据或直接去手工分配。</p>
+     */
+    @GetMapping("/orgRoster/unassigned")
+    @Operation(summary = "未自动分配套餐的名单人员及原因")
+    public R<Map<String, Object>> rosterUnassigned(@RequestParam(defaultValue = "1") int current,
+                                                   @RequestParam(defaultValue = "20") int size,
+                                                   @RequestParam(required = false) String orgId,
+                                                   @RequestParam(required = false) String contractId,
+                                                   @RequestParam(required = false) String keyword) {
+        StringBuilder sql = new StringBuilder("SELECT p.person_id AS roster_id, p.name AS person_name, p.id_card_no AS id_card, "
+                + "p.dept_name AS department, p.phone, p.work_type, p.hazard_factors, p.exposure_years, p.exam_stage, p.pe_no AS exam_no, "
+                + "p.contract_id, p.contract_code AS contract_no, p.roster_status_name, p.create_time "
+                + "FROM pe_person p WHERE (p.roster_source_id IS NOT NULL OR p.data_source_flag='org') "
+                + "AND IFNULL(p.unit_package_name,'')='' AND IFNULL(p.roster_status,0)<>-1 AND IFNULL(p.is_deleted,0)=0 ");
+        List<Object> a = new ArrayList<>();
+        if (orgId != null && !orgId.isBlank()) { sql.append("AND p.unit_id=? "); a.add(orgId); }
+        if (contractId != null && !contractId.isBlank()) { sql.append("AND p.contract_id=? "); a.add(safeLong(contractId)); }
+        if (keyword != null && !keyword.isBlank()) {
+            sql.append("AND (p.name LIKE ? OR p.id_card_no LIKE ?) ");
+            a.add("%" + keyword + "%"); a.add("%" + keyword + "%");
+        }
+        sql.append("ORDER BY p.create_time DESC, p.person_id DESC");
+        List<Map<String, Object>> list = rows(sql.toString(), a.toArray());
+        boolean occContract = false;
+        if (contractId != null && !contractId.isBlank()) {
+            List<Map<String, Object>> cs = rows("SELECT exam_type FROM grp_contract WHERE id=? AND is_deleted=0",
+                    safeLong(contractId));
+            occContract = !cs.isEmpty() && isOccExamType(s(cs.get(0).get("exam_type"), ""));
+        }
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Map<String, Object> r : list) {
+            Map<String, Object> mm = new LinkedHashMap<>(r);
+            mm.put("reason", occContract
+                    ? occComboService.diagnose(s(r.get("exam_stage"), ""), s(r.get("hazard_factors"), ""))
+                    : "本合同不是职业病体检，不自动匹配，请手工分配套餐");
+            out.add(mm);
+        }
+        return R.ok(page(out, current, size));
     }
 
     // ==================== 导入字段映射（存 sys_import_mapping，可增删改） ====================
@@ -462,8 +557,8 @@ public class MedicareOrgController {
     @Operation(summary = "名单作废")
     public R<?> rosterVoid(@RequestBody Map<String, Object> body) {
         long id = Long.parseLong(s(body.get("rosterId"), "0"));
-        jdbc.update("UPDATE pe_org_roster SET roster_status=9, roster_status_name='已作废', " +
-                "fail_reason=? WHERE roster_id=?", s(body.get("reason"), "作废"), id);
+        jdbc.update("UPDATE pe_person SET roster_status=9, roster_status_name='已作废', " +
+                "import_fail_reason=? WHERE person_id=?", s(body.get("reason"), "作废"), id);
         return R.ok(m("rosterId", id));
     }
 
@@ -489,8 +584,8 @@ public class MedicareOrgController {
         List<Map<String, Object>> blocked = new ArrayList<>();
         for (Object idObj : ids) {
             long id = (Long) idObj;
-            List<Map<String, Object>> rs = rows("SELECT roster_id, person_name, id_card, exam_no, roster_status" +
-                    " FROM pe_org_roster WHERE roster_id=?", id);
+            List<Map<String, Object>> rs = rows("SELECT person_id, name AS person_name, id_card_no AS id_card, pe_no AS exam_no, roster_status" +
+                    " FROM pe_person WHERE person_id=? AND IFNULL(is_deleted,0)=0", id);
             if (rs.isEmpty()) { blocked.add(m("name", id, "reason", "名单记录不存在")); continue; }
             Map<String, Object> r = rs.get(0);
             String name = s(r.get("person_name"), "");
@@ -516,8 +611,8 @@ public class MedicareOrgController {
                 blocked.add(m("name", name, "reason", "已有体检单（" + examNo + "），不能删除（可作废）"));
                 continue;
             }
-            jdbc.update("UPDATE pe_org_roster SET roster_status=-1, roster_status_name='已删除'," +
-                    " fail_reason=? WHERE roster_id=?", "单位登记1 手工删除", id);
+            jdbc.update("UPDATE pe_person SET roster_status=-1, roster_status_name='已删除'," +
+                    " import_fail_reason=?, is_deleted=1 WHERE person_id=?", "单位登记1 手工删除", id);
             deleted++;
         }
         return R.ok(m("deleted", deleted, "blocked", blocked));
@@ -753,9 +848,9 @@ public class MedicareOrgController {
         String today = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new java.util.Date());
         java.util.Set<String> used = new java.util.HashSet<>();
         if (rosterIds != null) for (Object rid : rosterIds) {
-            long rosterId = Long.parseLong(s(rid, "0"));
-            List<Map<String, Object>> rs = rows("SELECT roster_id, IFNULL(exam_no,'') AS exam_no,"
-                    + " IFNULL(roster_status,0) AS roster_status FROM pe_org_roster WHERE roster_id=?", rosterId);
+            long personId = Long.parseLong(s(rid, "0"));
+            List<Map<String, Object>> rs = rows("SELECT person_id, IFNULL(pe_no,'') AS exam_no,"
+                    + " IFNULL(roster_status,0) AS roster_status FROM pe_person WHERE person_id=? AND IFNULL(is_deleted,0)=0", personId);
             if (rs.isEmpty()) continue;
             String examNo = s(rs.get(0).get("exam_no"), "");
             int st = rs.get(0).get("roster_status") == null ? 0 : ((Number) rs.get(0).get("roster_status")).intValue();
@@ -771,24 +866,24 @@ public class MedicareOrgController {
             if (!examNo.isEmpty()) used.add(examNo);
             // 只把「还没登记」的人置为登记，已体检/已作废的不回退状态
             boolean markRegistered = st == 0;
-            String sets = "org_combo_id=?, combo_name=?, register_time=?,"
-                    + " exam_no=COALESCE(NULLIF(?,''),exam_no)"
+            String sets = "unit_package_id=?, unit_package_name=?, register_date=COALESCE(?,register_date),"
+                    + " pe_no=COALESCE(NULLIF(?,''),pe_no)"
                     + (markRegistered ? ", roster_status=1, roster_status_name='登记'" : "");
-            updated += jdbc.update("UPDATE pe_org_roster SET " + sets + " WHERE roster_id=?",
-                    cid, comboName, today, examNo, rosterId);
-            // 分配即建档：同步生成 pe_person / pe_exam_order / pe_order_item，
+            updated += jdbc.update("UPDATE pe_person SET " + sets + " WHERE person_id=?",
+                    cid, comboName, today, examNo, personId);
+            // 分配即建档：同步生成 pe_exam_order / pe_order_item，
             // 这样名单里的人到科室接诊刷号就能直接打开（否则只会报「未找到体检号」）
             if (!examNo.isEmpty()) {
                 try {
-                    ensureRosterPerson(rosterId);
+                    ensureRosterPerson(personId);
                 } catch (Exception e) {
-                    log.warn("名单建档失败 rosterId={} examNo={}: {}", rosterId, examNo, e.toString());
+                    log.warn("名单建档失败 personId={} examNo={}: {}", personId, examNo, e.toString());
                 }
             }
         }
         // 已分配人数据实回填（按名单实际持有该套餐的人数统计）
         if (!cid.isEmpty() && !"0".equals(cid)) {
-            jdbc.update("UPDATE pe_org_combo SET used_count=(SELECT COUNT(*) FROM pe_org_roster WHERE org_combo_id=?) "
+            jdbc.update("UPDATE pe_org_combo SET used_count=(SELECT COUNT(*) FROM pe_person WHERE CAST(unit_package_id AS CHAR)=?) "
                     + "WHERE org_combo_id=?", cid, Long.parseLong(cid));
         }
         return R.ok(m("assignId", aid, "rosterUpdated", updated, "visitNoGenerated", noGenerated));
@@ -797,83 +892,51 @@ public class MedicareOrgController {
     // ==================== 名单即建档 ====================
 
     /**
-     * 名单人员建档：把「名单里已有体检号、但还没有人员档案」的人补建成正式体检档案
-     * （pe_person + pe_exam_order + pe_order_item 组合行），科室接诊刷这个体检号才能打开。
-     * 幂等：已有档案 / 已有订单的人员直接跳过，可反复调用。
+     * 单位名册人员并入 pe_person：身份证（兜底体检号）查重，已存在则回填名册/合同/套餐/职业病属性，
+     * 不存在则生成待登记档案。合并后 pe_person 为唯一人员主表，不再写 pe_org_roster。
      *
-     * @return true 表示该人员现在具备可接诊档案
+     * @return 人员档案 personId
      */
-    private boolean ensureRosterPerson(long rosterId) {
-        List<Map<String, Object>> rs = rows(
-                "SELECT roster_id, IFNULL(exam_no,'') exam_no, IFNULL(person_name,'') person_name,"
-                        + " IFNULL(sex,0) sex, IFNULL(id_card,'') id_card, IFNULL(birthday,'') birthday,"
-                        + " IFNULL(phone,'') phone, IFNULL(org_id,'') org_id, IFNULL(org_name,'') org_name,"
-                        + " IFNULL(department,'') department, contract_id, IFNULL(contract_no,'') contract_no,"
-                        + " IFNULL(org_combo_id,'') org_combo_id, IFNULL(combo_name,'') combo_name"
-                        + " FROM pe_org_roster WHERE roster_id=? AND IFNULL(roster_status,0)<>-1", rosterId);
-        if (rs.isEmpty()) return false;
-        Map<String, Object> r = rs.get(0);
-        String examNo = s(r.get("exam_no"), "").trim();
-        if (examNo.isEmpty()) return false;
-        String idCard = s(r.get("id_card"), "").trim();
-        String orgId = s(r.get("org_id"), "").trim();
-
-        // 1) 定位人员档案：先按体检号，再按证件号兜底（防同一个人建两份档案）
+    private Long upsertOrgPerson(Long batchId, Long rosterSourceId, String orgId, String orgName, String dept,
+                                 String name, Integer sex, String idCard, String phone, String birthday, String examNo,
+                                 Long contractId, String contractNo, String contractName, String workType, String hazardFactors,
+                                 java.math.BigDecimal exposureYears, String examStage, String autoComboId, String autoComboName,
+                                 String autoComboCodes, String autoComboNames, String fallbackComboName) {
         Long personId = null;
-        List<Map<String, Object>> p = rows(
-                "SELECT person_id FROM pe_person WHERE pe_no=? AND IFNULL(is_deleted,0)=0 LIMIT 1", examNo);
-        if (!p.isEmpty()) personId = ((Number) p.get(0).get("person_id")).longValue();
-        if (personId == null && !idCard.isEmpty()) {
-            List<Map<String, Object>> p2 = rows("SELECT person_id, IFNULL(pe_no,'') pe_no FROM pe_person"
-                    + " WHERE id_card_no=? AND IFNULL(is_deleted,0)=0 ORDER BY person_id DESC LIMIT 1", idCard);
-            if (!p2.isEmpty()) {
-                personId = ((Number) p2.get(0).get("person_id")).longValue();
-                if (s(p2.get(0).get("pe_no"), "").isEmpty()) {
-                    jdbc.update("UPDATE pe_person SET pe_no=?, unit_id=?, unit_code=?, contract_id=?, contract_code=?"
-                                    + " WHERE person_id=?", examNo, nullIfEmpty(orgId), nullIfEmpty(orgId),
-                            r.get("contract_id"), nullIfEmpty(s(r.get("contract_no"), "")), personId);
-                }
-            }
+        if (!idCard.isEmpty()) {
+            List<Map<String, Object>> ex = rows("SELECT person_id FROM pe_person WHERE id_card_no=? AND IFNULL(is_deleted,0)=0 ORDER BY person_id DESC LIMIT 1", idCard);
+            if (!ex.isEmpty()) personId = ((Number) ex.get(0).get("person_id")).longValue();
         }
-
-        // 2) 单位套餐（价格口径与组合明细）
-        String comboId = s(r.get("org_combo_id"), "").trim();
-        Map<String, Object> oc = null;
-        if (!comboId.isEmpty()) {
-            List<Map<String, Object>> list = rows("SELECT org_combo_id, IFNULL(combo_code,'') combo_code,"
-                    + " IFNULL(combo_name,'') combo_name, original_price, agreement_price"
-                    + " FROM pe_org_combo WHERE org_combo_id=?", comboId);
-            if (!list.isEmpty()) oc = list.get(0);
+        if (personId == null && !examNo.isEmpty()) {
+            List<Map<String, Object>> ex = rows("SELECT person_id FROM pe_person WHERE pe_no=? AND IFNULL(is_deleted,0)=0 LIMIT 1", examNo);
+            if (!ex.isEmpty()) personId = ((Number) ex.get(0).get("person_id")).longValue();
         }
-        BigDecimal origin = oc == null ? BigDecimal.ZERO : bd(oc.get("original_price"));
-        BigDecimal agreement = oc == null ? origin : bd(oc.get("agreement_price"));
-        if (agreement == null || agreement.compareTo(BigDecimal.ZERO) <= 0) agreement = origin;
-        String pkgCode = oc == null ? "" : s(oc.get("combo_code"), "");
-        String pkgName = oc == null ? s(r.get("combo_name"), "") : s(oc.get("combo_name"), "");
-
-        // 3) 建档
+        String pkgName = !autoComboName.isEmpty() ? autoComboName : fallbackComboName;
         if (personId == null) {
-            String birthday = s(r.get("birthday"), "");
-            birthday = birthday.length() >= 10 ? birthday.substring(0, 10) : null;
+            String bd = birthday == null ? null : (birthday.length() >= 10 ? birthday.substring(0, 10) : null);
             int age = 0;
-            try {
-                if (birthday != null) {
-                    LocalDate b = LocalDate.parse(birthday);
-                    LocalDate today = LocalDate.now();
-                    age = today.getYear() - b.getYear() - (today.getDayOfYear() < b.getDayOfYear() ? 1 : 0);
+            if (bd != null) {
+                try {
+                    LocalDate b = LocalDate.parse(bd);
+                    LocalDate t = LocalDate.now();
+                    age = t.getYear() - b.getYear() - (t.getDayOfYear() < b.getDayOfYear() ? 1 : 0);
                     if (age < 0) age = 0;
-                }
-            } catch (Exception ignore) { }
+                } catch (Exception ignore) { }
+            }
             String personSql = "INSERT INTO pe_person (pe_no,name,id_type_flag,id_card_no,sex_flag,birthday,age,phone,"
-                    + " work_unit,dept_name,register_date,physical_type_flag,person_status,unit_id,unit_code,"
-                    + " contract_id,contract_code,creator,remark)"
-                    + " VALUES (?,?,?,?,?,?,?,?,?,?,CURDATE(),?,?,?,?,?,?,?,?)";
-            Object[] pa = new Object[]{
-                    examNo, s(r.get("person_name"), ""), "1", nullIfEmpty(idCard), i(r.get("sex"), 1),
-                    birthday, age, nullIfEmpty(s(r.get("phone"), "")), nullIfEmpty(s(r.get("org_name"), "")),
-                    nullIfEmpty(s(r.get("department"), "")), "1", "10", nullIfEmpty(orgId), nullIfEmpty(orgId),
-                    r.get("contract_id"), nullIfEmpty(s(r.get("contract_no"), "")),
-                    "单位名单自动建档", "单位名单分配套餐时自动生成档案"
+                    + " work_unit,dept_name,register_date,physical_type_flag,person_status,"
+                    + " unit_id,unit_code,contract_id,contract_code,contract_name,work_type,hazard_factor,hazard_factors,"
+                    + " exposure_years,exam_stage,unit_package_id,unit_package_name,occ_combo_codes,occ_combo_names,"
+                    + " batch_id,roster_source_id,roster_status,roster_status_name,creator,remark) "
+                    + " VALUES (?,?,?,?,?,?,?,?,?,?,CURDATE(),'1','10',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
+            Object[] pa = {
+                    examNo.isEmpty() ? null : examNo, name, "1", idCard.isEmpty() ? null : idCard, sex, bd, age,
+                    phone.isEmpty() ? null : phone, orgName.isEmpty() ? null : orgName, dept.isEmpty() ? null : dept,
+                    nullIfEmpty(orgId), nullIfEmpty(orgId), contractId, nullIfEmpty(contractNo), nullIfEmpty(contractName),
+                    workType.isEmpty() ? null : workType, hazardFactors.isEmpty() ? null : hazardFactors,
+                    hazardFactors.isEmpty() ? null : hazardFactors, exposureYears, examStage.isEmpty() ? null : examStage,
+                    nullIfEmpty(autoComboId), pkgName.isEmpty() ? null : pkgName, autoComboCodes, autoComboNames,
+                    batchId, rosterSourceId, 1, "登记", "单位名单导入", "单位名册导入生成的待登记档案"
             };
             KeyHolder kh = new GeneratedKeyHolder();
             jdbc.update(con -> {
@@ -882,14 +945,60 @@ public class MedicareOrgController {
                 return ps;
             }, kh);
             Number key = kh.getKey();
-            if (key == null) return false;
-            personId = key.longValue();
-        } else {
-            // 已有档案：登记日期口径是「首次分配套餐保存日」，只补空不覆盖
-            jdbc.update("UPDATE pe_person SET register_date=IFNULL(register_date,CURDATE()) WHERE person_id=?", personId);
+            return key == null ? null : key.longValue();
         }
+        jdbc.update("UPDATE pe_person SET "
+                        + " unit_id=IFNULL(unit_id,?), unit_code=IFNULL(unit_code,?), work_unit=COALESCE(?,work_unit), dept_name=COALESCE(?,dept_name),"
+                        + " contract_id=?, contract_code=?, contract_name=?, "
+                        + " unit_package_id=IFNULL(unit_package_id,?), unit_package_name=COALESCE(?,unit_package_name), "
+                        + " work_type=COALESCE(?,work_type), hazard_factors=COALESCE(?,hazard_factors), hazard_factor=COALESCE(?,hazard_factor),"
+                        + " exposure_years=COALESCE(?,exposure_years), exam_stage=COALESCE(?,exam_stage),"
+                        + " occ_combo_codes=COALESCE(?,occ_combo_codes), occ_combo_names=COALESCE(?,occ_combo_names),"
+                        + " batch_id=IFNULL(batch_id,?), roster_source_id=IFNULL(roster_source_id,?),"
+                        + " pe_no=COALESCE(?,pe_no), roster_status=1, roster_status_name='登记' "
+                        + " WHERE person_id=?",
+                nullIfEmpty(orgId), nullIfEmpty(orgId), nullIfEmpty(orgName), nullIfEmpty(dept),
+                contractId, nullIfEmpty(contractNo), nullIfEmpty(contractName),
+                nullIfEmpty(autoComboId), nullIfEmpty(pkgName),
+                nullIfEmpty(workType), nullIfEmpty(hazardFactors), nullIfEmpty(hazardFactors),
+                exposureYears, nullIfEmpty(examStage), nullIfEmpty(autoComboCodes), nullIfEmpty(autoComboNames),
+                batchId, rosterSourceId, examNo.isEmpty() ? null : examNo, personId);
+        return personId;
+    }
 
-        // 4) 体检订单（已有就不重复建）
+    /**
+     * 名单人员建档：把「名单里已有体检号、但还没有人员档案」的人补建成正式体检档案
+     * （pe_person + pe_exam_order + pe_order_item 组合行），科室接诊刷这个体检号才能打开。
+     * 幂等：已有档案 / 已有订单的人员直接跳过，可反复调用。
+     *
+     * @return true 表示该人员现在具备可接诊档案
+     */
+    private boolean ensureRosterPerson(long personId) {
+        List<Map<String, Object>> rs = rows(
+                "SELECT person_id, IFNULL(pe_no,'') exam_no, IFNULL(unit_package_id,'') combo_id,"
+                        + " IFNULL(unit_package_name,'') combo_name"
+                        + " FROM pe_person WHERE person_id=? AND IFNULL(is_deleted,0)=0", personId);
+        if (rs.isEmpty()) return false;
+        Map<String, Object> r = rs.get(0);
+        String examNo = s(r.get("exam_no"), "").trim();
+        if (examNo.isEmpty()) return false;
+
+        // 单位套餐（价格口径与组合明细）
+        String comboId = s(r.get("combo_id"), "").trim();
+        Map<String, Object> oc = null;
+        if (!comboId.isEmpty()) {
+            List<Map<String, Object>> list = rows("SELECT org_combo_id, IFNULL(combo_code,'') combo_code,"
+                    + " IFNULL(combo_name,'') combo_name, original_price, agreement_price"
+                    + " FROM pe_org_combo WHERE CAST(org_combo_id AS CHAR)=?", comboId);
+            if (!list.isEmpty()) oc = list.get(0);
+        }
+        BigDecimal origin = oc == null ? BigDecimal.ZERO : bd(oc.get("original_price"));
+        BigDecimal agreement = oc == null ? origin : bd(oc.get("agreement_price"));
+        if (agreement == null || agreement.compareTo(BigDecimal.ZERO) <= 0) agreement = origin;
+        String pkgCode = oc == null ? "" : s(oc.get("combo_code"), "");
+        String pkgName = oc == null ? s(r.get("combo_name"), "") : s(oc.get("combo_name"), "");
+
+        // 体检订单（已有就不重复建）
         Long orderId = null;
         List<Map<String, Object>> o = rows(
                 "SELECT order_id FROM pe_exam_order WHERE pe_no=? ORDER BY order_id DESC LIMIT 1", examNo);
@@ -915,14 +1024,12 @@ public class MedicareOrgController {
             orderId = key2.longValue();
         }
 
-        // 5) 订单明细：单位套餐里的每个组合项目各写一条顶层行（parent_item_id=0）。
-        //    体检列表/在检管理的「组合项目」只展示顶层行，写成套餐父行的子行会只剩一行套餐名、看不到组合，
-        //    所以这里直接按拆解口径落下组合行，金额按组合单价（合计 = 单位套餐原价）。
+        // 订单明细：单位套餐里的每个组合项目各写一条顶层行（parent_item_id=0）。
         if (!comboId.isEmpty() && orderId != null) {
             List<Map<String, Object>> items = rows("SELECT ci.ref_id, ci.ref_code, ci.ref_name, ci.price, ci.discount,"
                     + " c.exec_dept_id, c.exec_dept_name FROM pe_org_combo_item ci"
                     + " LEFT JOIN pe_combo c ON c.combo_code=ci.ref_code"
-                    + " WHERE ci.org_combo_id=? AND ci.item_type=1"
+                    + " WHERE CAST(ci.org_combo_id AS CHAR)=? AND ci.item_type=1"
                     + " ORDER BY ci.sort, ci.org_combo_item_id", comboId);
             int sort = 1;
             for (Map<String, Object> it : items) {
@@ -941,9 +1048,9 @@ public class MedicareOrgController {
             }
         }
 
-        // 6) 名单状态：登记（不覆盖已有登记时间）
-        jdbc.update("UPDATE pe_org_roster SET roster_status=1, roster_status_name='登记',"
-                + " register_time=IFNULL(register_time,NOW()) WHERE roster_id=?", rosterId);
+        // 名单状态：登记（不覆盖已有登记日期）
+        jdbc.update("UPDATE pe_person SET roster_status=1, roster_status_name='登记',"
+                + " register_date=IFNULL(register_date,CURDATE()) WHERE person_id=?", personId);
         return true;
     }
 
@@ -953,23 +1060,24 @@ public class MedicareOrgController {
         String orgId = body == null ? "" : s(body.get("orgId"), "").trim();
         String contractId = body == null ? "" : s(body.get("contractId"), "").trim();
         StringBuilder sql = new StringBuilder(
-                "SELECT roster_id FROM pe_org_roster WHERE IFNULL(roster_status,0)<>-1");
+                "SELECT person_id FROM pe_person WHERE (roster_source_id IS NOT NULL OR data_source_flag='org') "
+                        + "AND IFNULL(is_deleted,0)=0 AND IFNULL(roster_status,0)<>-1");
         List<Object> args = new ArrayList<>();
-        if (!orgId.isEmpty()) { sql.append(" AND org_id=?"); args.add(orgId); }
+        if (!orgId.isEmpty()) { sql.append(" AND unit_id=?"); args.add(orgId); }
         if (!contractId.isEmpty()) { sql.append(" AND contract_id=?"); args.add(contractId); }
-        sql.append(" ORDER BY roster_id");
+        sql.append(" ORDER BY person_id");
         List<Map<String, Object>> list = rows(sql.toString(), args.toArray());
         int ok = 0;
         int fail = 0;
         for (Map<String, Object> row : list) {
-            long rosterId = ((Number) row.get("roster_id")).longValue();
+            long personId = ((Number) row.get("person_id")).longValue();
             try {
-                if (ensureRosterPerson(rosterId)) ok++; else fail++;
+                if (ensureRosterPerson(personId)) ok++; else fail++;
             } catch (Exception e) {
                 fail++;
                 Throwable root = e;
                 while (root.getCause() != null) root = root.getCause();
-                log.warn("名单补建档失败 rosterId={}: {} | {}", rosterId, e.toString(), root.toString());
+                log.warn("名单补建档失败 personId={}: {} | {}", personId, e.toString(), root.toString());
             }
         }
         log.info("名单批量建档完成 total={} ok={} fail={}", list.size(), ok, fail);
@@ -1017,28 +1125,28 @@ public class MedicareOrgController {
         // 名单驱动 + 左连接：单位名单导入的人员常处于「待登记」（尚无 pe_person / pe_exam_order），
         // 原内连接会将其全部过滤，导致合同结算人员为空。这里以名单为准，有订单取订单金额，
         // 无订单则回退单位套餐的原价/协议价，保证名单人员可见且可结算。
-        String sql = "SELECT DISTINCT r.exam_no, r.person_name, r.sex AS roster_sex, IFNULL(p.sex_flag,'') sex_flag, "
-                + "IFNULL(o.package_name, r.combo_name) package_name, "
+        String sql = "SELECT DISTINCT p.pe_no AS exam_no, p.name AS person_name, CAST(p.sex_flag AS CHAR) AS roster_sex, p.sex_flag, "
+                + "IFNULL(o.package_name, p.unit_package_name) package_name, "
                 + "IFNULL(o.total_origin, oc.original_price) total_origin, "
                 + "IFNULL(o.total_receivable, oc.agreement_price) total_receivable, "
-                + "DATE_FORMAT(IFNULL(p.exam_date, r.register_time),'%Y-%m-%d') exam_date, "
-                + "r.contract_id, r.contract_name, "
+                + "DATE_FORMAT(IFNULL(p.exam_date,p.register_date),'%Y-%m-%d') exam_date, "
+                + "p.contract_id, p.contract_name, "
                 + "IFNULL(ip.paid_flag,0) paid_flag, IFNULL(ip.paid_amount,0) paid_amount, "
                 + "IFNULL(ip.settle_mode,'package') settle_mode, "
-                + "(SELECT st.settlement_no FROM exam_settlement st WHERE st.visit_no=r.exam_no AND st.is_deleted=0 "
+                + "(SELECT st.settlement_no FROM exam_settlement st WHERE st.visit_no=p.pe_no AND st.is_deleted=0 "
                 + " ORDER BY st.created_at DESC, st.id DESC LIMIT 1) settlement_no, "
-                + "(SELECT st.created_at FROM exam_settlement st WHERE st.visit_no=r.exam_no AND st.is_deleted=0 "
+                + "(SELECT st.created_at FROM exam_settlement st WHERE st.visit_no=p.pe_no AND st.is_deleted=0 "
                 + " ORDER BY st.created_at DESC, st.id DESC LIMIT 1) settle_time, "
                 + "IFNULL(ip.settle_status,'未结算') settle_status "
-                + "FROM pe_org_roster r "
-                + "LEFT JOIN pe_person p ON p.id_card_no=r.id_card "
-                + "LEFT JOIN pe_exam_order o ON o.pe_no=r.exam_no "
-                + "  AND o.order_id=(SELECT o2.order_id FROM pe_exam_order o2 WHERE o2.pe_no=r.exam_no "
+                + "FROM pe_person p "
+                + "LEFT JOIN pe_exam_order o ON o.pe_no=p.pe_no "
+                + "  AND o.order_id=(SELECT o2.order_id FROM pe_exam_order o2 WHERE o2.pe_no=p.pe_no "
                 + "       ORDER BY o2.register_time DESC, o2.order_id DESC LIMIT 1) "
-                + "LEFT JOIN pe_org_combo oc ON CAST(oc.org_combo_id AS CHAR)=r.org_combo_id "
-                + "LEFT JOIN pe_org_settlement_item ip ON ip.exam_no=r.exam_no AND ip.settle_status='已结算' "
-                + "WHERE r.org_id=? AND r.contract_id IN (" + inIds + ") "
-                + "ORDER BY r.contract_id, exam_date, r.exam_no";
+                + "LEFT JOIN pe_org_combo oc ON CAST(oc.org_combo_id AS CHAR)=CAST(p.unit_package_id AS CHAR) "
+                + "LEFT JOIN pe_org_settlement_item ip ON ip.exam_no=p.pe_no AND ip.settle_status='已结算' "
+                + "WHERE p.unit_id=? AND p.contract_id IN (" + inIds + ") "
+                + "AND (p.roster_source_id IS NOT NULL OR p.data_source_flag='org') AND IFNULL(p.is_deleted,0)=0 "
+                + "ORDER BY p.contract_id, exam_date, p.pe_no";
         List<Map<String, Object>> out = new ArrayList<>();
         for (Map<String, Object> r : mapRows(rows(sql.toString(), rangeArgs.toArray()))) {
             String sex = s(r.get("sexFlag"), "");
@@ -1068,8 +1176,8 @@ public class MedicareOrgController {
             if (orderId == null) {
                 // 名单导入的待登记人员无订单：回退展示其单位套餐的组合项目 / 小项明细
                 // 取名单里首个 org_combo_id，避免名单重复行放大明细
-                List<Map<String, Object>> ocRows = rows("SELECT org_combo_id FROM pe_org_roster "
-                        + "WHERE exam_no=? AND org_combo_id IS NOT NULL AND org_combo_id<>'' LIMIT 1", visitNo);
+                List<Map<String, Object>> ocRows = rows("SELECT unit_package_id AS org_combo_id FROM pe_person "
+                        + "WHERE pe_no=? AND unit_package_id IS NOT NULL AND CAST(unit_package_id AS CHAR)<>'' LIMIT 1", visitNo);
                 if (ocRows.isEmpty()) return R.ok(new ArrayList<>());
                 Object comboId = ocRows.get(0).get("org_combo_id");
                 String ocId = s(comboId, "");
@@ -1142,9 +1250,9 @@ public class MedicareOrgController {
             agreement = bd(o.get("total_receivable"));
         } else {
             // 名单导入的待登记人员尚无订单：回退按名单关联单位套餐的原价/协议价结算
-            List<Map<String, Object>> roster = rows("SELECT oc.original_price,oc.agreement_price,r.person_name,r.combo_name "
-                    + "FROM pe_org_roster r LEFT JOIN pe_org_combo oc ON CAST(oc.org_combo_id AS CHAR)=r.org_combo_id "
-                    + "WHERE r.exam_no=? ORDER BY r.roster_id DESC LIMIT 1", visitNo);
+            List<Map<String, Object>> roster = rows("SELECT oc.original_price,oc.agreement_price,p.name person_name,p.unit_package_name combo_name "
+                    + "FROM pe_person p LEFT JOIN pe_org_combo oc ON CAST(oc.org_combo_id AS CHAR)=CAST(p.unit_package_id AS CHAR) "
+                    + "WHERE p.pe_no=? ORDER BY p.person_id DESC LIMIT 1", visitNo);
             if (roster.isEmpty()) return R.fail("404", "未找到体检号对应的订单或名单");
             Map<String, Object> rr = roster.get(0);
             origin = bd(rr.get("original_price"));
@@ -1423,22 +1531,15 @@ public class MedicareOrgController {
         String cid = s(r.get("contractId"), "0");
         boolean byContract = !cid.isEmpty() && !"0".equals(cid);
         String base = "SELECT COUNT(*) cnt, "
-                + "SUM(CASE WHEN sex=1 OR sex='1' OR sex='男' THEN 1 ELSE 0 END) male, "
-                + "SUM(CASE WHEN sex=2 OR sex='2' OR sex='女' THEN 1 ELSE 0 END) female "
-                + "FROM pe_org_roster WHERE org_id=? ";
+                + "SUM(CASE WHEN sex_flag='1' THEN 1 ELSE 0 END) male, "
+                + "SUM(CASE WHEN sex_flag='2' THEN 1 ELSE 0 END) female "
+                + "FROM pe_person WHERE IFNULL(is_deleted,0)=0 AND (roster_source_id IS NOT NULL OR data_source_flag='org') AND unit_id=? ";
         List<Map<String, Object>> st = byContract
                 ? rows(base + "AND contract_id=?", unitId, safeLong(cid))
                 : rows(base, unitId);
         int total = st.isEmpty() ? 0 : i(st.get(0).get("cnt"), 0);
         int male = st.isEmpty() ? 0 : i(st.get(0).get("male"), 0);
         int female = st.isEmpty() ? 0 : i(st.get(0).get("female"), 0);
-        if (total == 0) {
-            List<Map<String, Object>> p = rows("SELECT COUNT(*) cnt, "
-                    + "SUM(CASE WHEN sex_flag='1' THEN 1 ELSE 0 END) male, "
-                    + "SUM(CASE WHEN sex_flag='2' THEN 1 ELSE 0 END) female "
-                    + "FROM pe_person WHERE unit_id=? OR unit_code=?", unitId, unitId);
-            if (!p.isEmpty()) { total = i(p.get(0).get("cnt"), 0); male = i(p.get(0).get("male"), 0); female = i(p.get(0).get("female"), 0); }
-        }
         r.put("examTotalCount", total);
         r.put("maleCount", male);
         r.put("femaleCount", female);
@@ -1460,7 +1561,7 @@ public class MedicareOrgController {
                                                          @RequestParam(required = false) String comboName) {
         String target = s(comboName, "");
         if (rosterId != null && !rosterId.isBlank()) {
-            List<Map<String, Object>> rs = rows("SELECT combo_name FROM pe_org_roster WHERE roster_id=?", rosterId);
+            List<Map<String, Object>> rs = rows("SELECT unit_package_name AS combo_name FROM pe_person WHERE person_id=?", rosterId);
             if (!rs.isEmpty()) target = s(rs.get(0).get("combo_name"), target);
         }
         if (target.isBlank()) return R.ok(new ArrayList<>());
@@ -1512,6 +1613,34 @@ public class MedicareOrgController {
         if (id == null || id.length() < 14) return "";
         return id.substring(6, 10) + "-" + id.substring(10, 12) + "-" + id.substring(12, 14);
     }
+    /** 职业病体检的体检阶段取值（与前端下拉、名单模板保持一致）。 */
+    private static final List<String> EXAM_STAGES = List.of("上岗前", "在岗期间", "离岗时", "应急");
+
+    /**
+     * 合同体检类别是否属于职业健康（职业病）体检。
+     *
+     * <p>「职业健康体检」是职业卫生口径的总称，和「职业病体检 · 上岗前 / 在岗期间 / 离岗时 / 应急」
+     * 用同一套名单必填口径与组合项目自动匹配，不能只判「职业病」三个字。</p>
+     */
+    private static boolean isOccExamType(String examType) {
+        if (examType == null) return false;
+        return examType.contains("职业病") || examType.contains("职业健康");
+    }
+
+    /** 接害工龄：接受 3 / 3.5 这类数字，非法返回 null。 */
+    private static java.math.BigDecimal parseYears(String raw) {
+        if (raw == null) return null;
+        String v = raw.trim().replace("年", "").replace(" ", "");
+        if (v.isEmpty()) return null;
+        try {
+            java.math.BigDecimal d = new java.math.BigDecimal(v);
+            if (d.compareTo(java.math.BigDecimal.ZERO) < 0 || d.compareTo(new java.math.BigDecimal("100")) > 0) return null;
+            return d.setScale(1, java.math.RoundingMode.HALF_UP);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     private static Integer parseSex(String sex, String idCard) {
         // 身份证第 17 位奇偶优先（用户要求：性别以身份证号为准）
         if (idCard != null && idCard.length() >= 17) {

@@ -148,11 +148,30 @@ public class PdfTemplateService {
             switch (key) {
                 case "GUIDE": return renderGuide(body);
                 case "BARCODE": return renderBarcode(body);
-                case "CHECK_SHEET": return renderCheckSheet(body, "检查单");
+                case "CHECK_SHEET": {
+                    byte[] custom = renderByLayout("CHECK_SHEET", body);
+                    return custom != null ? custom : renderCheckSheet(body, "检查单");
+                }
                 case "ELECTRONIC_REQUEST": return renderCheckSheet(body, "电子申请单");
-                case "PERSONAL_REPORT": return renderPersonalReport(body);
+                case "PERSONAL_REPORT": {
+                    byte[] custom = renderByLayout("PERSONAL_REPORT", body);
+                    return custom != null ? custom : renderPersonalReport(body);
+                }
                 case "PERSONAL_REPORT_YZ": return renderPersonalReportYuzhong(body);
-                case "GROUP_REPORT": return renderGroupReport(body);
+                case "GROUP_REPORT": {
+                    byte[] custom = renderByLayout("GROUP_REPORT", body);
+                    return custom != null ? custom : renderGroupReport(body);
+                }
+                // 职业体检两类报告没有内置版式，完全按模板中心的字段布局渲染
+                case "OCC_PERSONAL_REPORT":
+                case "OCC_GROUP_REPORT": {
+                    byte[] custom = renderByLayout(key, body);
+                    if (custom == null) {
+                        throw new IllegalArgumentException("「" + ("OCC_PERSONAL_REPORT".equals(key) ? "职业体检个人报告" : "职业体检团体报告")
+                                + "」还没有字段布局：到主数据管理 → 套打模板，点「修改 → 从内置版式载入」生成一版并保存后即可出图");
+                    }
+                    return custom;
+                }
                 case "SETTLEMENT": {
                     String style = s(body, "style").toUpperCase(Locale.ROOT);
                     switch (style) {
@@ -196,6 +215,13 @@ public class PdfTemplateService {
             case "检查单": return "CHECK_SHEET";
             case "个人报告": return "PERSONAL_REPORT";
             case "团体报告": return "GROUP_REPORT";
+            case "PERSONAL_REPORT": return "PERSONAL_REPORT";
+            case "GROUP_REPORT": return "GROUP_REPORT";
+            case "CHECK_SHEET": return "CHECK_SHEET";
+            case "OCC_PERSONAL_REPORT": case "职业体检个人报告": case "职业健康检查报告":
+                return "OCC_PERSONAL_REPORT";
+            case "OCC_GROUP_REPORT": case "职业体检团体报告": case "职业健康检查团体报告":
+                return "OCC_GROUP_REPORT";
             case "电子申请单": return "ELECTRONIC_REQUEST";
             default: return v;
         }
@@ -927,7 +953,8 @@ public class PdfTemplateService {
             try {
                 List<Map<String, Object>> rs = jdbc.queryForList(
                         "SELECT title,font_size,barcode_height,barcode_show_text,fields_json "
-                                + "FROM sys_slip_template WHERE template_type='SETTLEMENT'");
+                                + "FROM sys_slip_template WHERE template_type='SETTLEMENT' AND IFNULL(is_deleted,0)=0"
+                                + " ORDER BY is_default DESC, sort_no ASC, id ASC LIMIT 1");
                 if (!rs.isEmpty()) applySettleSpec(spec, rs.get(0));
             } catch (Exception e) {
                 LOGGER.debug("[PDF-TPL] 读取结算单模板失败，用内置版式：{}", e.getMessage());
@@ -1693,7 +1720,8 @@ public class PdfTemplateService {
             List<Map<String, Object>> rows = jdbc.queryForList(
                     "SELECT page_width,page_height,page_orientation,title,font_size,fields_json,"
                             + "barcode_style,barcode_height,barcode_show_text "
-                            + "FROM sys_slip_template WHERE template_type=?", type);
+                            + "FROM sys_slip_template WHERE template_type=? AND IFNULL(is_deleted,0)=0"
+                            + " ORDER BY is_default DESC, sort_no ASC, id ASC LIMIT 1", type);
             if (rows.isEmpty()) return null;
             Map<String, Object> meta = rows.get(0);
             List<Map<String, Object>> fields = parseFields(str(meta.get("fields_json"), ""));
@@ -1732,8 +1760,41 @@ public class PdfTemplateService {
 
     /** 有可用模板则按模板渲染，返回 null 表示应回退内置版式。 */
     private byte[] renderByLayout(String type, Map<String, Object> body) {
+        return renderWithSnapshot(template(type), type, body);
+    }
+
+    /**
+     * 按模板 id 渲染（模板中心「预览」用）：该模板自己的字段布局优先，
+     * 没有字段布局就回退这个类型的内置 iText 版式。
+     */
+    public byte[] renderByTemplateId(long templateId, Map<String, Object> body) throws Exception {
+        if (jdbc == null) throw new IllegalArgumentException("模板库未就绪");
+        List<Map<String, Object>> rows = jdbc.queryForList(
+                "SELECT template_type,page_width,page_height,page_orientation,title,font_size,fields_json,"
+                        + "barcode_style,barcode_height,barcode_show_text "
+                        + "FROM sys_slip_template WHERE id=? AND IFNULL(is_deleted,0)=0 LIMIT 1", templateId);
+        if (rows.isEmpty()) throw new IllegalArgumentException("模板不存在或已删除：" + templateId);
+        Map<String, Object> meta = rows.get(0);
+        String type = str(meta.get("template_type"), "GUIDE");
+        // PdfFont 与 PdfDocument 绑定：布局渲染与内置版式渲染是两个文档，先把线程里的字体清掉再用
+        threadFont.remove();
         try {
-            TemplateSnapshot snap = template(type);
+            // 导检单的真实版式由系统参数 print.guide.layout（+ 单据设计器）决定，在检管理1 预览/出单走的
+            // 就是 render("GUIDE")；模板中心的字段布局只在版式=CUSTOM 时参与，所以这里直接复用打印链路，
+            // 保证「套打模板预览」与「在检管理1 导检单」是同一版式、同一份 PDF。
+            if ("GUIDE".equals(type)) return render(type, body);
+            TemplateSnapshot snap = new TemplateSnapshot(meta, parseFields(str(meta.get("fields_json"), "")));
+            byte[] custom = renderWithSnapshot(snap, type, body);
+            if (custom != null) return custom;
+            threadFont.remove();
+            return render(type, body);
+        } finally {
+            threadFont.remove();
+        }
+    }
+
+    private byte[] renderWithSnapshot(TemplateSnapshot snap, String type, Map<String, Object> body) {
+        try {
             if (snap == null || snap.fields.isEmpty()) return null;
 
             Map<String, Object> meta = snap.meta;
@@ -1908,7 +1969,10 @@ public class PdfTemplateService {
         }
         if (v == null || String.valueOf(v).isBlank()) v = f.get("value");
         if (v == null || String.valueOf(v).isBlank()) v = f.get("label");
-        return v == null ? "" : String.valueOf(v).trim();
+        String text = v == null ? "" : String.valueOf(v).trim();
+        // 历史数据里 label 曾被误存成坐标 JSON（{"x":10,...}），打印出来是一堆乱码，这里直接吞掉
+        if (text.startsWith("{") || text.startsWith("[")) return "";
+        return text;
     }
 
     @SuppressWarnings("unchecked")

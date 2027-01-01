@@ -1,0 +1,1060 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>职业病体检配置 · 重排设计稿</title>
+<style>
+/* ==========================================================================
+   职业病体检配置（8094 #/occupationExamItem）重排设计稿
+   原界面：四五个独立面板硬拼一屏，右侧被挤成 40px 窄列、浮层遮挡、底部 13 列宽表横向滚动 863px
+   本稿：主从工作台 —— 左「检查因素 + 危害因素」列表，右「当前危害因素」五页签详情
+   ========================================================================== */
+:root{
+  --ink:#0d2b4e; --ink-2:#33445c; --muted:#7c8b9c;
+  --line:#e5ecea; --line-soft:#eef3f2; --bg:#f2f6f5; --card:#fff;
+  --brand:#0f766e; --brand-2:#14b8a6; --brand-soft:#e6f4f2;
+  --danger:#dc2626; --danger-soft:#fdecec;
+  --warn:#d97706; --warn-soft:#fdf3e3;
+  --info:#2563eb; --info-soft:#eaf0fd;
+  --radius:12px; --shadow:0 1px 2px rgba(13,43,78,.05),0 6px 18px rgba(13,43,78,.05);
+  --shadow-lg:0 18px 44px rgba(13,43,78,.18);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;font-size:13px;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
+button{font-family:inherit;cursor:pointer}
+input,textarea,select{font-family:inherit;font-size:13px;color:var(--ink)}
+.num{font-variant-numeric:tabular-nums}
+
+/* ---------------- 顶栏 ---------------- */
+.appbar{height:56px;display:flex;align-items:center;gap:14px;padding:0 18px;background:linear-gradient(90deg,#0d2b4e 0%,#113a5e 62%,#0f4f52 100%);color:#fff;position:sticky;top:0;z-index:30}
+.appbar .brand{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600;letter-spacing:.3px}
+.appbar .brand svg{width:22px;height:22px}
+.appbar .divider{width:1px;height:20px;background:rgba(255,255,255,.18)}
+.appbar .crumb{font-size:12.5px;color:#a9c2d6}
+.appbar .crumb b{color:#fff;font-weight:600}
+.appbar .spacer{flex:1}
+.btn{height:30px;padding:0 12px;border-radius:7px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);color:#eaf4f3;font-size:12.5px;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{background:rgba(255,255,255,.16)}
+.btn.primary{background:#14b8a6;border-color:#14b8a6;color:#062b29;font-weight:600}
+.btn.primary:hover{background:#2ecfbd}
+.btn.quiet{border-color:rgba(255,255,255,.12);background:transparent}
+
+/* ---------------- 布局 ---------------- */
+.page{padding:12px 16px 40px;max-width:1920px;margin:0 auto}
+.titlebar{display:flex;align-items:flex-end;gap:12px;margin-bottom:10px}
+.titlebar h1{font-size:17px;margin:0;font-weight:600}
+.titlebar .desc{font-size:12px;color:var(--muted);padding-bottom:2px}
+.titlebar .spacer{flex:1}
+.kpis{display:flex;gap:8px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:9px;padding:5px 11px;display:flex;align-items:baseline;gap:6px;box-shadow:var(--shadow)}
+.kpi b{font-size:15px;font-weight:600}
+.kpi span{font-size:11.5px;color:var(--muted)}
+
+.layout{display:grid;grid-template-columns:322px minmax(0,1fr);gap:12px;height:calc(100vh - 172px);min-height:520px}
+@media (max-width:1279px){.layout{grid-template-columns:288px minmax(0,1fr)}}
+.card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);display:flex;flex-direction:column;min-height:0;overflow:hidden}
+
+/* ---------------- 左：主数据列表 ---------------- */
+.master{min-height:0}
+.factor-head{padding:10px 12px 8px;border-bottom:1px solid var(--line);flex:none}
+.factor-head .row{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.factor-head .row .t{font-size:12.5px;font-weight:600}
+.factor-head .row .lk{font-size:11.5px;color:var(--brand);border:0;background:none;padding:0}
+.tree{display:flex;flex-direction:column;gap:2px}
+.tree-item{display:flex;align-items:center;gap:7px;padding:6px 8px;border-radius:7px;font-size:12.5px;color:var(--ink-2);cursor:pointer;border:1px solid transparent}
+.tree-item:hover{background:#f7fbfa}
+.tree-item.on{background:var(--brand-soft);border-color:#cfe9e5;color:#0b5f59;font-weight:600}
+.tree-item .dot{width:7px;height:7px;border-radius:2px;background:#c7d5d3;flex:none}
+.tree-item.on .dot{background:var(--brand-2)}
+.tree-item .c{margin-left:auto;font-size:11px;color:var(--muted)}
+.tree-item.on .c{color:#0b5f59}
+
+.list-head{padding:10px 12px 8px;border-top:8px solid var(--bg);border-bottom:1px solid var(--line);flex:none}
+.search{position:relative}
+.search input{height:30px;width:100%;border:1px solid var(--line);border-radius:7px;padding:0 10px 0 30px;background:#fff}
+.search input:focus{outline:none;border-color:var(--brand-2);box-shadow:0 0 0 3px rgba(20,184,166,.14)}
+.search svg{position:absolute;left:9px;top:8px}
+.list-tools{display:flex;align-items:center;gap:6px;margin-top:8px}
+.chip-toggle{height:24px;padding:0 9px;border-radius:6px;border:1px solid var(--line);background:#fff;font-size:11.5px;color:var(--ink-2)}
+.chip-toggle.on{background:var(--brand-soft);border-color:#cfe9e5;color:#0b5f59;font-weight:600}
+.list-tools .spacer{flex:1}
+.list-tools .cnt{font-size:11.5px;color:var(--muted)}
+
+.factor-list{flex:1;min-height:0;overflow:auto;padding:4px 6px 8px}
+.fi{display:flex;flex-direction:column;gap:2px;padding:7px 8px;border-radius:8px;cursor:pointer;border:1px solid transparent}
+.fi:hover{background:#f7fbfa}
+.fi.on{background:var(--brand-soft);border-color:#cfe9e5}
+.fi .l1{display:flex;align-items:center;gap:6px}
+.fi .code{font-size:11px;color:var(--muted);font-family:ui-monospace,Consolas,monospace;flex:none}
+.fi .nm{font-size:12.5px;font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fi.on .nm{color:#0b5f59;font-weight:600}
+.fi .l2{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);padding-left:2px}
+.fi .badge{margin-left:auto;font-size:10.5px;padding:1px 6px;border-radius:5px;background:#f2f6f5;color:var(--ink-2);border:1px solid var(--line-soft)}
+.fi .badge.has{background:var(--brand-soft);color:#0b5f59;border-color:#cfe9e5}
+.fi .badge.zero{background:#f6f6f7;color:#98a2ad}
+.fi .pip{width:5px;height:5px;border-radius:50%;background:#cbd8d6}
+.fi .pip.off{background:#d9dee2}
+
+/* ---------------- 右：详情 ---------------- */
+.detail{min-height:0}
+.dhead{padding:11px 14px;border-bottom:1px solid var(--line);flex:none;display:flex;align-items:center;gap:10px}
+.dhead .fname{font-size:15px;font-weight:600}
+.dhead .fcode{font-size:11.5px;color:var(--muted);font-family:ui-monospace,Consolas,monospace}
+.dhead .spacer{flex:1}
+.tag{display:inline-flex;align-items:center;gap:4px;font-size:11px;padding:2px 7px;border-radius:5px;background:var(--brand-soft);color:#0b5f59;border:1px solid #cfe9e5;white-space:nowrap}
+.tag.grey{background:#f4f7f6;color:var(--ink-2);border-color:var(--line)}
+.tag.warn{background:var(--warn-soft);color:#98510a;border-color:#f5dfb8}
+.tag.info{background:var(--info-soft);color:#1d4ed8;border-color:#d6e2fb}
+.mini-btn{height:27px;padding:0 10px;border-radius:6px;border:1px solid var(--line);background:#fff;color:var(--ink-2);font-size:12px;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.mini-btn:hover{border-color:#bcd8d4;color:#0b5f59;background:#f7fbfa}
+.mini-btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.mini-btn.primary:hover{background:#0c655e;color:#fff}
+.mini-btn.sm{height:24px;padding:0 8px;font-size:11.5px}
+.mini-btn.danger{color:#b0201f;border-color:#f0cdcd}
+
+.tabs{display:flex;gap:2px;padding:0 12px;border-bottom:1px solid var(--line);flex:none;background:#fff;overflow-x:auto}
+.tabs button{position:relative;height:40px;padding:0 12px;border:0;background:none;font-size:12.5px;color:var(--ink-2);white-space:nowrap}
+.tabs button.on{color:var(--brand);font-weight:600}
+.tabs button.on::after{content:"";position:absolute;left:8px;right:8px;bottom:-1px;height:2px;border-radius:2px;background:var(--brand)}
+.tabs button .c{font-size:11px;color:var(--muted);margin-left:4px}
+.tabs button.on .c{color:var(--brand-2)}
+
+.pane{display:none;flex:1;min-height:0;flex-direction:column}
+.pane.on{display:flex}
+.pane-tools{display:flex;align-items:center;gap:8px;padding:9px 14px;border-bottom:1px solid var(--line-soft);flex:none;flex-wrap:wrap;background:#fbfdfc}
+.pane-tools .grp{display:flex;align-items:center;gap:6px}
+.pane-tools .lbl{font-size:12px;color:var(--muted);white-space:nowrap}
+.pane-tools .spacer{flex:1}
+.seg{display:inline-flex;background:#fff;border:1px solid var(--line);border-radius:8px;padding:2px}
+.seg button{height:24px;padding:0 9px;border:0;background:transparent;border-radius:6px;font-size:12px;color:var(--ink-2)}
+.seg button.on{background:var(--brand);color:#fff;font-weight:600}
+.pane-body{padding:12px 14px;overflow:auto;flex:1;min-height:0}
+
+/* 基本信息表单 */
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 18px}
+.form-grid .full{grid-column:1/-1}
+.fld{display:flex;flex-direction:column;gap:5px;min-width:0}
+.fld label{font-size:11.5px;color:var(--muted)}
+.fld label .req{color:var(--danger)}
+.fld input,.fld select,.fld textarea{height:32px;border:1px solid var(--line);border-radius:7px;padding:0 10px;background:#fff;width:100%}
+.fld textarea{height:auto;min-height:66px;padding:8px 10px;resize:vertical;line-height:1.6}
+.fld input:focus,.fld select:focus,.fld textarea:focus{outline:none;border-color:var(--brand-2);box-shadow:0 0 0 3px rgba(20,184,166,.14)}
+.fld .hint{font-size:11px;color:var(--muted)}
+.switch-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.switch-row .lbl{font-size:12px;color:var(--ink-2)}
+.sect-title{grid-column:1/-1;font-size:12px;font-weight:600;color:var(--ink);padding-top:4px;display:flex;align-items:center;gap:8px}
+.sect-title::before{content:"";width:3px;height:11px;border-radius:2px;background:var(--brand-2)}
+.sect-title .sub{font-weight:400;color:var(--muted);font-size:11.5px}
+
+/* 表格 */
+table.t{width:100%;border-collapse:collapse;table-layout:fixed}
+table.t th{position:sticky;top:0;z-index:2;background:#f7faf9;color:var(--muted);font-weight:500;font-size:11.5px;text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+table.t td{padding:8px 10px;border-bottom:1px solid var(--line-soft);font-size:12.5px;vertical-align:middle}
+table.t tr:hover td{background:#fbfdfc}
+table.t td.c,table.t th.c{text-align:center}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;color:var(--muted)}
+.empty{padding:38px 10px;text-align:center;color:var(--muted);font-size:12.5px}
+
+/* 开关 */
+.sw{width:34px;height:18px;border-radius:10px;background:#d9e2e0;position:relative;display:inline-block;cursor:pointer;transition:.15s;flex:none;border:0;padding:0}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:.15s;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.sw.on{background:var(--brand)}
+.sw.on::after{left:18px}
+
+/* 双列表（禁忌 / 疑似） */
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:12px;min-height:0;flex:1}
+@media (max-width:1200px){.two-col{grid-template-columns:1fr}}
+.mini-card{border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;min-height:0;overflow:hidden;background:#fff}
+.mini-card .mh{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line-soft);background:#fbfdfc;flex:none}
+.mini-card .mh .t{font-size:12.5px;font-weight:600}
+.mini-card .mh .c{font-size:11px;color:var(--muted)}
+.mini-card .mh .spacer{flex:1}
+.mini-card .mlist{overflow:auto;flex:1;min-height:0;padding:6px 8px}
+.mrow{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:7px;font-size:12.5px}
+.mrow:hover{background:#f7fbfa}
+.mrow .idx{width:18px;font-size:11px;color:var(--muted)}
+.mrow .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mrow .x{border:0;background:none;color:#b9c6cf;font-size:13px}
+.mrow .x:hover{color:var(--danger)}
+
+/* 判断标准宽表 */
+.wide-wrap{overflow:auto;flex:1;min-height:0}
+table.wide{min-width:1040px;width:100%;border-collapse:collapse;table-layout:fixed}
+table.wide th{position:sticky;top:0;z-index:2;background:#f7faf9;color:var(--muted);font-weight:500;font-size:11px;padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+table.wide td{padding:6px 8px;border-bottom:1px solid var(--line-soft);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+table.wide tr:hover td{background:#fbfdfc}
+table.wide th:nth-child(1),table.wide td:nth-child(1){position:sticky;left:0;z-index:3;background:#fff}
+table.wide th:nth-child(2),table.wide td:nth-child(2){position:sticky;left:80px;z-index:3;background:#fff;box-shadow:1px 0 0 var(--line-soft)}
+table.wide th:nth-child(1){background:#f7faf9;z-index:4}
+table.wide th:nth-child(2){background:#f7faf9;z-index:4}
+table.wide th:last-child,table.wide td:last-child{position:sticky;right:0;z-index:3;background:#fff;box-shadow:-1px 0 0 var(--line-soft)}
+table.wide th:last-child{background:#f7faf9;z-index:4}
+table.wide tr:hover td:first-child,table.wide tr:hover td:nth-child(2),table.wide tr:hover td:last-child{background:#fbfdfc}
+.cell-input{width:100%;height:26px;border:1px solid transparent;border-radius:5px;padding:0 6px;background:transparent;font-size:12px}
+.cell-input:hover{border-color:var(--line);background:#fff}
+.cell-input:focus{outline:none;border-color:var(--brand-2);background:#fff;box-shadow:0 0 0 2px rgba(20,184,166,.15)}
+
+/* 底部保存条 */
+.dfoot{display:flex;align-items:center;gap:10px;padding:9px 14px;border-top:1px solid var(--line);background:#fbfdfc;flex:none;font-size:12px;color:var(--muted)}
+.dfoot .dirty{display:inline-flex;align-items:center;gap:6px;color:#98510a}
+.dfoot .spacer{flex:1}
+
+/* 状态条 */
+.statusbar{position:fixed;left:0;right:0;bottom:0;height:34px;z-index:25;background:#fff;border-top:1px solid var(--line);display:flex;align-items:center;gap:14px;padding:0 16px;font-size:11.5px;color:var(--muted)}
+.statusbar b{color:var(--ink-2);font-weight:500}
+.statusbar .spacer{flex:1}
+.statusbar .lk{border:0;background:none;color:var(--brand);font-size:11.5px;padding:0}
+
+/* ---------------- 弹窗 / 抽屉 ---------------- */
+.overlay{position:fixed;inset:0;background:rgba(13,43,78,.42);display:none;z-index:40;align-items:center;justify-content:center;padding:24px}
+.overlay.on{display:flex}
+.modal{background:#fff;border-radius:14px;box-shadow:var(--shadow-lg);width:100%;max-width:1120px;max-height:88vh;display:flex;flex-direction:column;overflow:hidden}
+.modal .m-head{padding:13px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;flex:none}
+.modal .m-head .t{font-size:14px;font-weight:600}
+.modal .m-head .sub{font-size:11.5px;color:var(--muted)}
+.modal .m-head .spacer{flex:1}
+.modal .m-body{padding:14px 16px;overflow:auto;flex:1;min-height:0}
+.modal .m-foot{padding:11px 16px;border-top:1px solid var(--line);display:flex;align-items:center;gap:8px;background:#fbfdfc;flex:none}
+.modal .m-foot .spacer{flex:1}
+.x-btn{width:26px;height:26px;border-radius:6px;border:1px solid var(--line);background:#fff;color:var(--muted);font-size:14px;line-height:1}
+.x-btn:hover{color:var(--ink);border-color:#c9d8d5}
+
+.transfer{display:grid;grid-template-columns:1fr 46px 1fr;gap:10px;min-height:0;height:min(58vh,520px)}
+.tcol{border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.tcol .th{display:flex;align-items:center;gap:8px;padding:9px 11px;border-bottom:1px solid var(--line-soft);background:#fbfdfc;flex:none}
+.tcol .th .t{font-size:12.5px;font-weight:600}
+.tcol .th .c{font-size:11px;color:var(--muted)}
+.tcol .th .spacer{flex:1}
+.tcol .tb{overflow:auto;flex:1;min-height:0}
+.tcol .tb table{width:100%;border-collapse:collapse;table-layout:fixed}
+.tcol .tb th{position:sticky;top:0;background:#f7faf9;font-size:11px;color:var(--muted);font-weight:500;text-align:left;padding:7px 9px;border-bottom:1px solid var(--line-soft)}
+.tcol .tb td{padding:7px 9px;border-bottom:1px solid var(--line-soft);font-size:12px}
+.tcol .tb tr:hover td{background:#f7fbfa}
+.arrows{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
+.arrows button{width:32px;height:32px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--brand);font-size:14px}
+.arrows button:hover{background:var(--brand-soft);border-color:#cfe9e5}
+.arrows .tip{font-size:10.5px;color:var(--muted);text-align:center;line-height:1.3}
+
+/* 抽屉：病种库 */
+.drawer-mask{position:fixed;inset:0;background:rgba(13,43,78,.32);display:none;z-index:45}
+.drawer-mask.on{display:block}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(1080px,92vw);background:#fff;box-shadow:-10px 0 34px rgba(13,43,78,.18);display:flex;flex-direction:column;transform:translateX(100%);transition:transform .22s ease;z-index:46}
+.drawer.on{transform:translateX(0)}
+.drawer .d-head{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;flex:none}
+.drawer .d-head .t{font-size:14px;font-weight:600}
+.drawer .d-head .spacer{flex:1}
+.drawer .d-tools{padding:10px 16px;border-bottom:1px solid var(--line-soft);display:flex;align-items:center;gap:8px;flex:none;flex-wrap:wrap;background:#fbfdfc}
+.drawer .d-body{overflow:auto;flex:1;min-height:0;padding:0 16px 16px}
+.drawer .d-body table{margin-top:6px}
+
+/* ---------------- 说明视图 ---------------- */
+.notes{display:none;padding:16px;max-width:1180px;margin:0 auto 40px}
+.notes.on{display:block}
+.notes h1{font-size:20px;margin:4px 0 6px}
+.notes .lead{color:var(--muted);font-size:13px;line-height:1.75;margin:0 0 16px}
+.ncard{background:#fff;border-radius:var(--radius);box-shadow:var(--shadow);padding:16px 18px;margin-bottom:14px}
+.ncard h2{font-size:14px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+.ncard h2 .n{width:20px;height:20px;border-radius:6px;background:var(--brand-soft);color:var(--brand);font-size:11.5px;display:inline-flex;align-items:center;justify-content:center;font-weight:600}
+.ncard p{margin:0 0 8px;color:var(--ink-2);line-height:1.75;font-size:12.5px}
+.ncard ul{margin:6px 0 0;padding-left:18px;color:var(--ink-2);line-height:1.9;font-size:12.5px}
+.ncard code{background:#f2f6f5;border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:11.5px}
+table.map{width:100%;border-collapse:collapse;font-size:12px}
+table.map th{background:#f7faf9;color:var(--muted);font-weight:500;text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+table.map td{padding:8px 10px;border-bottom:1px solid var(--line-soft);color:var(--ink-2);vertical-align:top}
+.switch-view{display:flex;gap:8px;margin-bottom:12px}
+
+.toast{position:fixed;left:50%;bottom:52px;transform:translateX(-50%) translateY(8px);background:#0d2b4e;color:#fff;font-size:12.5px;padding:8px 14px;border-radius:8px;opacity:0;transition:.2s;pointer-events:none;z-index:60;box-shadow:var(--shadow-lg)}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+
+<!-- ================= 顶栏 ================= -->
+<header class="appbar">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true">
+      <circle cx="16" cy="16" r="12.4" fill="none" stroke="#eaf4f3" stroke-width="3.4" stroke-linecap="round" stroke-dasharray="52 26"/>
+      <path d="M10.6 16.4l3.6 3.7 7.4-8.6" fill="none" stroke="#14b8a6" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    职业病体检配置
+  </div>
+  <div class="divider"></div>
+  <div class="crumb">首页 › 总院管理 › <b>职业病体检配置</b></div>
+  <div class="spacer"></div>
+  <button class="btn quiet" id="btnImport" data-toast="已打开 excel 导入">excel 导入</button>
+  <button class="btn quiet" id="btnExport" data-toast="正在导出「危害因素及组合项目」">导出</button>
+  <button class="btn quiet" id="btnSort" data-toast="已打开表格列排序">表格列排序</button>
+  <button class="btn primary" data-toast="已保存当前危害因素配置">保存</button>
+</header>
+
+<div class="page">
+  <div class="titlebar">
+    <h1>职业病危害因素配置</h1>
+    <span class="desc">危害因素 → 体检组合项目 / 复检项目 / 职业禁忌与疑似 / 判断标准</span>
+    <div class="spacer"></div>
+    <div class="kpis">
+      <div class="kpi"><b class="num">428</b><span>危害因素</span></div>
+      <div class="kpi"><b class="num">96</b><span>已配关联</span></div>
+      <div class="kpi"><b class="num">332</b><span>未配</span></div>
+      <div class="kpi"><b class="num">27</b><span>禁忌病种</span></div>
+    </div>
+  </div>
+
+  <div class="layout">
+
+    <!-- ---------- 左：检查因素 + 危害因素 ---------- -->
+    <aside class="card master">
+      <div class="factor-head">
+        <div class="row">
+          <span class="t">检查因素</span>
+          <button class="lk" id="allFactors">全部 428</button>
+        </div>
+        <div class="tree" id="tree"><!-- JS --></div>
+      </div>
+
+      <div class="list-head">
+        <div class="search">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="#9fb2c2" stroke-width="1.7"><circle cx="7" cy="7" r="4.6"/><path d="M10.6 10.6L14 14" stroke-linecap="round"/></svg>
+          <input id="kw" placeholder="危害因素名称 / 编码 / 拼音简码" />
+        </div>
+        <div class="list-tools">
+          <button class="chip-toggle on" id="fltAll">全部</button>
+          <button class="chip-toggle" id="fltUsed">已配关联</button>
+          <button class="chip-toggle" id="fltNone">未配</button>
+          <span class="spacer"></span>
+          <span class="cnt" id="listCnt">20 / 428</span>
+        </div>
+      </div>
+
+      <div class="factor-list" id="flist"><!-- JS --></div>
+    </aside>
+
+    <!-- ---------- 右：当前危害因素详情 ---------- -->
+    <section class="card detail">
+      <div class="dhead">
+        <span class="fname" id="curName">丙烷</span>
+        <span class="fcode" id="curCode">WH101135</span>
+        <span class="tag" id="curScope">化学因素类</span>
+        <span class="tag grey" id="curType">危害类型：化学物质</span>
+        <span class="spacer"></span>
+        <span class="tag" id="curEnable">启用</span>
+        <button class="mini-btn" data-toast="已复制为新的危害因素">复制</button>
+        <button class="mini-btn danger" data-toast="删除前需先解除 12 个组合项目关联">删除</button>
+      </div>
+
+      <div class="tabs" id="tabs">
+        <button data-pane="basic" class="on">基本信息</button>
+        <button data-pane="link">关联项目<span class="c num" id="cntLink">3</span></button>
+        <button data-pane="recheck">复检项目<span class="c num" id="cntRecheck">2</span></button>
+        <button data-pane="ban">禁忌与疑似<span class="c num" id="cntBan">5</span></button>
+        <button data-pane="rule">判断标准<span class="c num" id="cntRule">6</span></button>
+      </div>
+
+      <!-- 基本信息 -->
+      <div class="pane on" data-pane="basic">
+        <div class="pane-body">
+          <div class="form-grid">
+            <div class="sect-title">因素定义<span class="sub">职业病危害因素主数据</span></div>
+            <div class="fld"><label>危害因素名称 <span class="req">*</span></label><input id="fName" value="丙烷" /></div>
+            <div class="fld"><label>代码 <span class="req">*</span></label><input id="fCode" value="WH101135" class="mono" /></div>
+            <div class="fld"><label>危害因素类型</label>
+              <select id="fType">
+                <option selected>化学物质</option><option>粉尘</option><option>物理因素</option>
+                <option>放射性因素</option><option>生物因素</option><option>特殊作业</option>
+              </select>
+            </div>
+            <div class="fld"><label>检查因素</label>
+              <select id="fScope">
+                <option>粉尘类</option><option selected>化学因素类</option><option>物理因素类</option>
+                <option>放射性因素类</option><option>生物因素类</option><option>其他因素类</option><option>特殊作业类</option>
+              </select>
+            </div>
+            <div class="fld"><label>拼音简码</label><input value="bw" class="mono" /></div>
+            <div class="fld"><label>排序</label><input value="10" class="num" /></div>
+
+            <div class="sect-title">体检周期与监测<span class="sub">决定该因素人员的复查提醒与主动监测名单</span></div>
+            <div class="fld"><label>在岗检查周期</label>
+              <select><option>6 个月</option><option selected>12 个月</option><option>24 个月</option><option>36 个月</option></select>
+            </div>
+            <div class="fld"><label>离岗随访周期</label>
+              <select><option selected>不随访</option><option>6 个月</option><option>12 个月</option><option>24 个月</option></select>
+            </div>
+            <div class="fld full">
+              <label>开关</label>
+              <div class="switch-row">
+                <button class="sw on" data-sw></button><span class="lbl">启用</span>
+                <span style="width:14px"></span>
+                <button class="sw" data-sw></button><span class="lbl">主动监测（纳入职业健康监护名单）</span>
+              </div>
+            </div>
+
+            <div class="sect-title">判断依据<span class="sub">随报告与告知书带出</span></div>
+            <div class="fld full"><label>判断标准</label><textarea rows="3">GBZ 188 职业健康监护技术规范；接触丙烷作业人员上岗前、在岗期间职业健康检查，重点检查肝功能、血脂与神经系统。</textarea></div>
+            <div class="fld"><label>评价依据</label><textarea rows="2">GBZ 2.1 工作场所有害因素职业接触限值；作业场所浓度检测报告。</textarea></div>
+            <div class="fld"><label>防护措施</label><textarea rows="2">密闭操作、局部排风；佩戴防毒口罩与防护手套；定期检测作业场所浓度。</textarea></div>
+            <div class="fld full"><label>关联症状</label><textarea rows="2">头晕、乏力、恶心、食欲减退、肝功能异常。</textarea></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 关联项目 -->
+      <div class="pane" data-pane="link">
+        <div class="pane-tools">
+          <span class="lbl">职业病体检类别</span>
+          <div class="seg" id="catSeg">
+            <button class="on" data-cat="上岗前">上岗前</button>
+            <button data-cat="在岗期间">在岗期间</button>
+            <button data-cat="离岗时">离岗时</button>
+            <button data-cat="应急">应急健康检查</button>
+          </div>
+          <span class="spacer"></span>
+          <button class="mini-btn" data-toast="已从其它危害因素同步组合项目">同步</button>
+          <button class="mini-btn" data-toast="清空前需二次确认">清空</button>
+          <button class="mini-btn primary" id="btnPickCombo">设置关联项目</button>
+        </div>
+        <div class="pane-body" style="padding:0">
+          <table class="t" id="linkTable">
+            <colgroup><col style="width:52px"/><col/><col style="width:120px"/><col style="width:120px"/><col style="width:96px"/><col style="width:96px"/><col style="width:88px"/></colgroup>
+            <thead><tr><th class="c">#</th><th>组合项目名称</th><th>是否必检</th><th>科室名称</th><th>项目状态</th><th>科室状态</th><th>操作</th></tr></thead>
+            <tbody id="linkBody"><!-- JS --></tbody>
+          </table>
+        </div>
+        <div class="dfoot">
+          <span>当前类别：<b style="color:var(--ink-2);font-weight:500" id="linkCat">上岗前</b> · 已选 3 个组合项目，其中必检 2 个</span>
+          <span class="spacer"></span>
+          <span>组合项目顺序与「主数据 · 组合项目」科室排序一致</span>
+        </div>
+      </div>
+
+      <!-- 复检项目 -->
+      <div class="pane" data-pane="recheck">
+        <div class="pane-tools">
+          <span class="lbl">复检项目与该危害因素独立，仅在「复查」结论下带出</span>
+          <span class="spacer"></span>
+          <button class="mini-btn primary" id="btnPickRecheck">设置复检项目</button>
+        </div>
+        <div class="pane-body" style="padding:0">
+          <table class="t">
+            <colgroup><col style="width:52px"/><col/><col style="width:120px"/><col style="width:120px"/><col style="width:96px"/><col style="width:96px"/></colgroup>
+            <thead><tr><th class="c">#</th><th>组合项目名称</th><th>是否必检</th><th>科室名称</th><th>项目状态</th><th>科室状态</th></tr></thead>
+            <tbody id="recheckBody"><!-- JS --></tbody>
+          </table>
+        </div>
+        <div class="dfoot">
+          <span>复检项目 <b class="num" id="recheckCntFoot">2</b> 个 · 复检台账在「复查管理」中按危害因素汇总</span>
+          <span class="spacer"></span>
+          <button class="mini-btn sm" data-toast="已打开复查管理">去复查管理</button>
+        </div>
+      </div>
+
+      <!-- 禁忌与疑似 -->
+      <div class="pane" data-pane="ban">
+        <div class="pane-body" style="display:flex;flex-direction:column;gap:10px">
+          <div class="two-col">
+            <div class="mini-card">
+              <div class="mh">
+                <span class="t">职业禁忌证</span><span class="c num" id="banCnt">5</span>
+                <span class="spacer"></span>
+                <button class="mini-btn sm" id="openBanLib">病种库</button>
+                <button class="mini-btn sm primary" data-toast="从病种库勾选加入职业禁忌证">添加</button>
+              </div>
+              <div class="mlist" id="banList"><!-- JS --></div>
+            </div>
+            <div class="mini-card">
+              <div class="mh">
+                <span class="t">疑似职业病</span><span class="c num" id="susCnt">2</span>
+                <span class="spacer"></span>
+                <button class="mini-btn sm" id="openSusLib">病种库</button>
+                <button class="mini-btn sm primary" data-toast="从病种库勾选加入疑似职业病">添加</button>
+              </div>
+              <div class="mlist" id="susList"><!-- JS --></div>
+            </div>
+          </div>
+          <div style="font-size:11.5px;color:var(--muted);line-height:1.7">
+            病种库维护在独立页面「病种及禁忌症」：病种名称、职业病上传编码、职业病禁忌症编码、类型（禁忌症 / 职业病）、诊断结果；本处只做勾选，不直接改病种属性。
+          </div>
+        </div>
+      </div>
+
+      <!-- 判断标准 -->
+      <div class="pane" data-pane="rule">
+        <div class="pane-tools">
+          <div class="search" style="max-width:280px">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="#9fb2c2" stroke-width="1.7"><circle cx="7" cy="7" r="4.6"/><path d="M10.6 10.6L14 14" stroke-linecap="round"/></svg>
+            <input id="ruleKw" placeholder="体检项目名称 / 编码" />
+          </div>
+          <span class="lbl">共 6 项体检项目，右侧为该项目在本危害因素下的判定阈值</span>
+          <span class="spacer"></span>
+          <button class="mini-btn" data-toast="已导出「危害因素判断标准」">导出判断标准</button>
+          <button class="mini-btn primary" data-toast="从体检项目库添加">添加体检项目</button>
+        </div>
+        <div class="wide-wrap">
+          <table class="wide" id="ruleTable">
+            <thead>
+              <tr>
+                <th style="width:80px">项目编码</th><th style="width:132px">项目名称</th><th style="width:56px">数据类型</th>
+                <th style="width:60px">性别限制</th><th style="width:62px">年龄限制</th><th style="width:78px">年龄区间</th>
+                <th style="width:86px">结果区间</th><th style="width:84px">关键字</th>
+                <th style="width:76px">定性结论</th><th style="width:66px">职业病建议</th><th style="width:96px">诊断结果</th><th style="width:140px">诊断建议</th><th style="width:50px">操作</th>
+              </tr>
+            </thead>
+            <tbody id="ruleBody"><!-- JS --></tbody>
+          </table>
+        </div>
+        <div class="dfoot">
+          <span>单元格可直接改写；数值型按「结果下限 / 上限」判异常，定性型按「关键字」匹配</span>
+          <span class="spacer"></span>
+          <span>改动随危害因素一起保存</span>
+        </div>
+      </div>
+
+      <div class="dfoot">
+        <span class="dirty" id="dirtyTip" style="display:none">● 有未保存的改动</span>
+        <span id="noDirtyTip">当前危害因素：丙烷（WH101135）· 最后修改 2026-12-20 10:24</span>
+        <span class="spacer"></span>
+        <button class="mini-btn" data-toast="已放弃未保存的改动">取消</button>
+        <button class="mini-btn primary" data-toast="已保存：丙烷（WH101135）">保存</button>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- ================= 状态条 ================= -->
+<footer class="statusbar">
+  <span>操作人 <b>管理员</b></span>
+  <span>机构 <b>长沙市第八医院东院区</b></span>
+  <span>数据版本 <b class="num">v2.4.1</b></span>
+  <span class="spacer"></span>
+  <span>危害因素 428 · 组合项目 549 · 禁忌病种 27</span>
+  <button class="lk" id="toNotes">功能与重排说明 ›</button>
+</footer>
+
+<!-- ================= 弹窗：组合项目选择器 ================= -->
+<div class="overlay" id="ovPick">
+  <div class="modal">
+    <div class="m-head">
+      <span class="t" id="pickTitle">丙烷（上岗前）项目配置</span>
+      <span class="sub" id="pickSub">左侧为已选，右侧为可选库；双击或箭头移动</span>
+      <span class="spacer"></span>
+      <button class="x-btn" data-close="ovPick">×</button>
+    </div>
+    <div class="m-body">
+      <div class="transfer">
+        <div class="tcol">
+          <div class="th"><span class="t">已选组合项目</span><span class="c num" id="pickedCnt">3</span><span class="spacer"></span><button class="mini-btn sm" data-toast="已清空已选">清空</button></div>
+          <div class="tb">
+            <table>
+              <thead><tr><th style="width:40px">#</th><th>组合项目名称</th><th style="width:72px">是否必检</th><th style="width:92px">科室</th></tr></thead>
+              <tbody id="pickedBody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="arrows">
+          <button data-toast="把勾选的库项目移到左侧">‹</button>
+          <div class="tip">移动</div>
+          <button data-toast="把勾选的已选项目移回右侧">›</button>
+        </div>
+        <div class="tcol">
+          <div class="th">
+            <span class="t">可选组合项目</span><span class="c num">549</span>
+            <span class="spacer"></span>
+            <div class="search" style="max-width:200px">
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="#9fb2c2" stroke-width="1.7"><circle cx="7" cy="7" r="4.6"/><path d="M10.6 10.6L14 14" stroke-linecap="round"/></svg>
+              <input placeholder="名称 / 拼音码" style="height:26px;font-size:12px" />
+            </div>
+          </div>
+          <div class="tb">
+            <table>
+              <thead><tr><th style="width:40px">#</th><th>组合项目名称</th><th style="width:92px">科室</th></tr></thead>
+              <tbody id="libBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="m-foot">
+      <span style="font-size:11.5px;color:var(--muted)">「是否必检」在左侧行内切换；取消勾选必检后，缺项不再阻断总检</span>
+      <span class="spacer"></span>
+      <button class="mini-btn" data-close="ovPick">取消</button>
+      <button class="mini-btn primary" data-toast="已保存关联项目">确定</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 抽屉：病种库 ================= -->
+<div class="drawer-mask" id="drawerMask"></div>
+<aside class="drawer" id="drawer">
+  <div class="d-head">
+    <span class="t" id="drawerTitle">病种及禁忌症</span>
+    <span class="sub" style="font-size:11.5px;color:var(--muted)">病种库 · 27 条</span>
+    <span class="spacer"></span>
+    <button class="x-btn" id="closeDrawer">×</button>
+  </div>
+  <div class="d-tools">
+    <div class="seg" id="drawerSeg">
+      <button class="on" data-t="all">全部</button>
+      <button data-t="ban">禁忌症</button>
+      <button data-t="occ">职业病</button>
+    </div>
+    <div class="search" style="max-width:220px">
+      <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="#9fb2c2" stroke-width="1.7"><circle cx="7" cy="7" r="4.6"/><path d="M10.6 10.6L14 14" stroke-linecap="round"/></svg>
+      <input placeholder="病种名称 / 编码" />
+    </div>
+    <span class="spacer" style="flex:1"></span>
+    <button class="mini-btn" data-toast="已打开新建病种">新增</button>
+    <button class="mini-btn danger" data-toast="批量删除需二次确认">批量删除</button>
+    <button class="mini-btn" data-toast="已导入病种">导入</button>
+    <button class="mini-btn" data-toast="正在导出病种">导出</button>
+    <button class="mini-btn" data-toast="已下载模板">下载模板</button>
+  </div>
+  <div class="d-body">
+    <table class="t">
+      <thead><tr><th class="c" style="width:44px"><input type="checkbox" /></th><th>病种名称</th><th style="width:96px">职业病上传编码</th><th style="width:122px">禁忌症编码/病种编码</th><th style="width:80px">类型</th><th style="width:132px">诊断结果</th><th style="width:74px">操作</th></tr></thead>
+      <tbody id="libLeadBody"></tbody>
+    </table>
+  </div>
+  <div class="m-foot" style="padding:11px 16px;border-top:1px solid var(--line);display:flex;align-items:center;gap:8px;background:#fbfdfc">
+    <span style="font-size:11.5px;color:var(--muted)">病种属性在独立页面维护，这里只做勾选加入当前危害因素</span>
+    <span class="spacer" style="flex:1"></span>
+    <button class="mini-btn" id="closeDrawer2">关闭</button>
+    <button class="mini-btn primary" data-toast="已加入所选病种">加入当前危害因素</button>
+  </div>
+</aside>
+
+<!-- ================= 说明视图 ================= -->
+<div class="notes" id="notesView">
+  <div class="switch-view">
+    <button class="mini-btn on" id="backBtn">‹ 返回配置工作台</button>
+  </div>
+  <h1>职业病体检配置 · 功能与重排说明</h1>
+  <p class="lead">原界面（8094 <code>#/occupationExamItem</code>）把「检查因素树 / 危害因素列表 / 关联项目 / 复检项目 / 职业禁忌 / 疑似职业病 / 体检项目 / 判断标准」八块内容硬塞进一屏：右半部分的禁忌、疑似病种被压成约 40px 的窄条，标签与按钮互相压盖；底部 13 列判断标准表横向滚动 863px 才能看到「诊断建议」；四处「暂无数据」同时出现，无法判断是没选危害因素还是真的没配。</p>
+
+  <div class="ncard">
+    <h2><span class="n">1</span>先摸清的功能（一处不能少）</h2>
+    <ul>
+      <li><b>检查因素树</b>：粉尘类、化学因素类、物理因素类、放射性因素类、生物因素类、其他因素类、特殊作业类；点选即筛选右侧危害因素。</li>
+      <li><b>危害因素列表</b>：名称搜索、启停用筛选、查询；列 项目编码 / 危害因素 / 危害类型 / 拼音简码 / 检查因素 / 排序号；工具 新增、复制、编辑、删除、excel 导入、导出危害因素及组合项目、下载模板、调换组合项目、表格列排序。</li>
+      <li><b>危害因素属性</b>（「修改危害因素」弹窗 13 项）：危害因素名称、类型、检查因素、代码、排序、是否启用、是否主动监测、在岗检查周期、离岗随访周期、判断标准、评价依据、防护措施、关联症状。</li>
+      <li><b>关联项目</b>：按「职业病体检类别」（上岗前 / 在岗期间 / 离岗时 / 应急）分别配置；双栏穿梭选组合项目（带科室）与体检项目；行内「是否必检」；设 置 / 同步 / 清空。</li>
+      <li><b>复检项目</b>：与关联项目并列的独立集合，同一套选择器（设置复检项目）。</li>
+      <li><b>职业禁忌证 / 疑似职业病</b>：各自一张病种清单（#、病种名称），「设置病种及禁忌症」跳病种维护页，支持 excel 导入、导出病种、下载模板、添加。</li>
+      <li><b>病种及禁忌症页</b>：病种名称、职业病上传编码、禁忌症编码 / 病种编码、类型（禁忌症 / 职业病）、诊断结果、编辑；工具 新增、批量删除、查询、导入、导出、模板。</li>
+      <li><b>判断标准</b>：体检项目（编码 / 名称 / 数据类型）配 性别限制、年龄限制、年龄上下限、结果上下限、关键字、定性结论、是否职业病建议、诊断结果、诊断建议；导出危害因素判断标准。</li>
+    </ul>
+  </div>
+
+  <div class="ncard">
+    <h2><span class="n">2</span>重排做了什么</h2>
+    <table class="map">
+      <thead><tr><th style="width:34%">原界面问题</th><th>本稿处理</th></tr></thead>
+      <tbody>
+        <tr><td>八块内容并列硬拼，宽度按百分比硬分，右侧被挤成窄条</td><td>改主从结构：左侧 322px 放「检查因素树 + 危害因素列表」，右侧整块给「当前危害因素」的五页签详情，宽度不再互相抢</td></tr>
+        <tr><td>「职业禁忌 / 疑似职业病」两个标签浮在中间区上，压住工具栏</td><td>收进右侧第 4 个页签「禁忌与疑似」，左右并列两张清单，互不遮挡</td></tr>
+        <tr><td>关联项目与复检项目两个 tab 共用一块窄区域，行宽不够看科室状态</td><td>拆成第 2、3 个页签，各自独占整行宽；类别切换变成分段控件，始终可见</td></tr>
+        <tr><td>判断标准 13 列挤在底部，横向滚动 863px</td><td>第 5 个页签给整行宽度，单元格改为可直改的内联输入，粘性表头固定项目编码与名称</td></tr>
+        <tr><td>四处「暂无数据」不区分「没选危害因素」还是「确实没配」</td><td>左列表选中态明确（当前危害因素标题条），每个空态写明原因与下一步动作（如「该类别尚未配置，点『设置关联项目』开始」）</td></tr>
+        <tr><td>修改危害因素要在弹窗里填 13 项，弹窗关闭即丢失上下文</td><td>13 项移进「基本信息」页签，按 定义 / 周期与监测 / 判断依据 三组排布，和右侧其它页签同属一个保存单元</td></tr>
+        <tr><td>旧蓝白配色、按钮高低不一、字号混排</td><td>沿用系统青绿 #0f766e + 深蓝 #0d2b4e 顶栏，统一 27px 按钮、12.5px 正文、11.5px 辅助字</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="ncard">
+    <h2><span class="n">3</span>字段与动作对照（原 → 新）</h2>
+    <table class="map">
+      <thead><tr><th style="width:26%">原位置</th><th style="width:30%">原字段 / 动作</th><th>新位置</th></tr></thead>
+      <tbody>
+        <tr><td>左侧树</td><td>检查因素 7 类</td><td>左栏上部，带每类数量，选中即筛选列表</td></tr>
+        <tr><td>中间列表</td><td>项目编码 / 危害因素 / 危害类型 / 拼音简码 / 检查因素 / 排序号</td><td>左栏下部列表：编码 + 名称 + 因素 + 关联数徽标；搜索支持编码/拼音</td></tr>
+        <tr><td>列表工具栏</td><td>新增 / 复制 / 编辑 / 删除 / excel导入 / 导出 / 模板 / 调换组合项目 / 表格列排序</td><td>「新增 / 导入 / 导出 / 表格列排序」进顶栏动作，「复制 / 删除」进详情标题条，编辑即左侧表单</td></tr>
+        <tr><td>修改危害因素弹窗</td><td>13 项属性</td><td>「基本信息」页签（三组）</td></tr>
+        <tr><td>关联项目 tab</td><td>体检类别下拉 / 设置 / 同步 / 清空 / 组合项目表（必检、科室、项目状态、科室状态）</td><td>「关联项目」页签：类别分段 + 设置关联项目 + 表格 + 选项目穿梭弹窗</td></tr>
+        <tr><td>复检项目 tab</td><td>设置复检项目 / 同结构表格</td><td>「复检项目」页签</td></tr>
+        <tr><td>右侧两栏</td><td>职业禁忌证 / 疑似职业病 · 设置病种及禁忌症 / excel导入 / 导出 / 模板 / 添加</td><td>「禁忌与疑似」页签：两张清单 + 病种库抽屉（含导入导出模板）</td></tr>
+        <tr><td>病种及禁忌症页</td><td>病种名称 / 上传编码 / 禁忌症编码 / 类型 / 诊断结果</td><td>病种库抽屉（同字段、同动作），不再跳页丢上下文</td></tr>
+        <tr><td>底部两表</td><td>体检项目表 + 判断标准 13 列</td><td>合并为「判断标准」页签的一张宽表（项目信息 + 阈值 + 诊断建议）</td></tr>
+        <tr><td>弹窗</td><td>双栏穿梭（已选 / 可选）</td><td>保留，放大为 1120px 双栏，左栏行内切换「是否必检」</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="ncard">
+    <h2><span class="n">4</span>交互与落地</h2>
+    <ul>
+      <li>本稿可点：左侧因素树与列表筛选、五个页签、类别分段、必检开关、穿梭弹窗、病种库抽屉、内联编辑判断标准。</li>
+      <li>「保存」以危害因素为单位提交（基本信息 + 关联项目 + 复检项目 + 禁忌疑似 + 判断标准），顶部保存条常显未保存计数。</li>
+      <li>落地时挂在「总院管理 → 职业病体检配置」，复用旧系统接口：危害因素分页、组合项目库、病种库、判断标准；新增接口只需按「危害因素 × 类别」读写关联集合。</li>
+      <li>若要保持与旧系统一致的入口，也可继续用 <code>#/occupationExamItem</code>，只替换页面组件。</li>
+    </ul>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================== 数据 ============================== */
+const TREE = [
+  { name:'粉尘类', n:12 }, { name:'化学因素类', n:286 }, { name:'物理因素类', n:34 },
+  { name:'放射性因素类', n:18 }, { name:'生物因素类', n:9 }, { name:'其他因素类', n:26 }, { name:'特殊作业类', n:43 }
+];
+
+const FACTORS = [
+  { code:'WH101135', name:'丙烷', pinyin:'bw', scope:'化学因素类', links:3, enabled:true },
+  { code:'WH100963', name:'激光(激光辐射)', pinyin:'jgjgfs', scope:'物理因素类', links:2, enabled:true },
+  { code:'WH101154', name:'环四次甲基四硝胺(奥克托今)', pinyin:'hscjjsxaaktj', scope:'化学因素类', links:0, enabled:true },
+  { code:'WH100935', name:'α射线', pinyin:'sx', scope:'放射性因素类', links:4, enabled:true },
+  { code:'WH100926', name:'刮研作业', pinyin:'gyzy', scope:'其他因素类', links:1, enabled:true },
+  { code:'WH100954', name:'枯草杆菌蛋白酶', pinyin:'kcgjdbm', scope:'生物因素类', links:0, enabled:true },
+  { code:'WH101145', name:'二硫化硒', pinyin:'elhx', scope:'化学因素类', links:0, enabled:true },
+  { code:'WH101117', name:'锑及其化合物', pinyin:'tjqhhw', scope:'化学因素类', links:2, enabled:true },
+  { code:'WH100768', name:'多氯萘', pinyin:'dln', scope:'化学因素类', links:0, enabled:false },
+  { code:'WH100872', name:'二缩水甘油醚', pinyin:'essgym', scope:'化学因素类', links:0, enabled:true },
+  { code:'WH100945', name:'视屏作业', pinyin:'spzy', scope:'特殊作业类', links:3, enabled:true },
+  { code:'WH100964', name:'低温', pinyin:'dw', scope:'物理因素类', links:2, enabled:true },
+  { code:'WH101011', name:'三氧化铬、铬酸盐、重铬酸盐(按Cr计)', pinyin:'syhggsyzgsyacrj', scope:'化学因素类', links:1, enabled:true },
+  { code:'WH100850', name:'二氯二氟甲烷', pinyin:'elefjw', scope:'化学因素类', links:0, enabled:true },
+  { code:'WH100920', name:'巯基乙酸', pinyin:'qjys', scope:'化学因素类', links:0, enabled:true },
+  { code:'WH100984', name:'磷酸', pinyin:'ls', scope:'化学因素类', links:0, enabled:true },
+  { code:'WH100678', name:'铅及其化合物(不包括四乙基铅)', pinyin:'qjqhhwbbksyjq', scope:'化学因素类', links:6, enabled:true },
+  { code:'WH101175', name:'吖啶', pinyin:'ad', scope:'化学因素类', links:0, enabled:true },
+  { code:'WH100669', name:'双氯甲醚', pinyin:'sljm', scope:'化学因素类', links:0, enabled:false },
+  { code:'WH100956', name:'以上未提及的可导致职业病的其他生物因素', pinyin:'yswtjdkdzzybdqtswys', scope:'生物因素类', links:0, enabled:true }
+];
+
+const LINKS_BY_CAT = {
+  '上岗前': [
+    { name:'尿毒品试验1项（吗啡）', dept:'检验科(体液)', must:true, itemState:'启用', deptState:'启用' },
+    { name:'血脂两项', dept:'检验科', must:true, itemState:'启用', deptState:'启用' },
+    { name:'神经电图+神经传导速度测定', dept:'呼吸内科', must:false, itemState:'启用', deptState:'启用' }
+  ],
+  '在岗期间': [
+    { name:'肝功能全套', dept:'检验科', must:true, itemState:'启用', deptState:'启用' },
+    { name:'血脂四项', dept:'检验科', must:true, itemState:'启用', deptState:'启用' },
+    { name:'腹部彩超', dept:'超声科', must:false, itemState:'启用', deptState:'启用' }
+  ],
+  '离岗时': [
+    { name:'肝功能全套', dept:'检验科', must:true, itemState:'启用', deptState:'启用' },
+    { name:'神经系统检查', dept:'神经内科', must:false, itemState:'停用', deptState:'启用' }
+  ],
+  '应急': []
+};
+
+const RECHECKS = [
+  { name:'肝功能全套', dept:'检验科', must:true, itemState:'启用', deptState:'启用' },
+  { name:'腹部彩超', dept:'超声科', must:false, itemState:'启用', deptState:'启用' }
+];
+
+const BAN = [
+  { name:'活动性肺结核病', code:'BZ100304' },
+  { name:'慢性阻塞性肺病', code:'BZ100305' },
+  { name:'伴肺功能损害的疾病', code:'BZ100307' },
+  { name:'中度贫血', code:'BZ100309' },
+  { name:'慢性肾脏疾病', code:'BZ100313' }
+];
+const SUS = [
+  { name:'职业性化学中毒（有机溶剂）', code:'BZ100401' },
+  { name:'职业性哮喘', code:'BZ100422' }
+];
+
+const LIB = [
+  { name:'主任医师院内会诊', dept:'体检中心' },
+  { name:'神经电图+神经传导速度测定', dept:'呼吸内科' },
+  { name:'副主任医师院内会诊', dept:'体检中心' },
+  { name:'血脂两项', dept:'检验科' },
+  { name:'垂体泌乳素', dept:'检验科' },
+  { name:'眼底照相（呼吸内科）', dept:'眼底照相室' },
+  { name:'高血压三项（卧位）', dept:'检验科' },
+  { name:'高血压三项（站位）', dept:'检验科' },
+  { name:'尿毒品试验1项（吗啡）', dept:'检验科(体液)' },
+  { name:'肝功能全套', dept:'检验科' },
+  { name:'腹部彩超', dept:'超声科' },
+  { name:'纯音听阈测试', dept:'耳鼻喉科' }
+];
+
+const LIB_LEAD = [
+  { name:'活动性肺结核病', up:'10001', code:'BZ100304', type:'禁忌症', diag:'' },
+  { name:'慢性阻塞性肺病', up:'10002', code:'BZ100305', type:'禁忌症', diag:'' },
+  { name:'慢性间质性肺病', up:'10003', code:'BZ100306', type:'禁忌症', diag:'' },
+  { name:'伴肺功能损害的疾病', up:'10004', code:'BZ100307', type:'禁忌症', diag:'' },
+  { name:'伴肺功能损害的心血管系统疾病', up:'10005', code:'BZ100308', type:'禁忌症', diag:'' },
+  { name:'中度贫血', up:'10006', code:'BZ100309', type:'禁忌症', diag:'' },
+  { name:'卟啉病', up:'10007', code:'BZ100310', type:'禁忌症', diag:'' },
+  { name:'多发性周围神经病', up:'10008', code:'BZ100311', type:'禁忌症', diag:'' },
+  { name:'中枢神经系统器质性疾病', up:'10009', code:'BZ100312', type:'禁忌症', diag:'' },
+  { name:'慢性肾脏疾病', up:'10011', code:'BZ100313', type:'禁忌症', diag:'' },
+  { name:'职业性化学中毒（有机溶剂）', up:'20001', code:'BZ100401', type:'职业病', diag:'职业性化学中毒' },
+  { name:'职业性哮喘', up:'20022', code:'BZ100422', type:'职业病', diag:'职业性哮喘' }
+];
+
+const RULES = [
+  { code:'XM100231', name:'白细胞计数', type:'数值', sex:'不限', ageLimit:'不限', ageMin:'—', ageMax:'—', min:'4.0', max:'10.0', kw:'白细胞↓', concl:'复查', occ:'否', diag:'白细胞减少', advice:'定期复查血常规，必要时血液内科就诊' },
+  { code:'XM100246', name:'丙氨酸氨基转移酶 ALT', type:'数值', sex:'不限', ageLimit:'不限', ageMin:'—', ageMax:'—', min:'9', max:'50', kw:'ALT↑', concl:'复查', occ:'是', diag:'职业性肝病观察对象', advice:'复查肝功能，必要时调离丙烷作业岗位' },
+  { code:'XM100318', name:'尿吗啡', type:'定性', sex:'不限', ageLimit:'不限', ageMin:'—', ageMax:'—', min:'—', max:'—', kw:'阳性', concl:'职业禁忌', occ:'是', diag:'药物滥用', advice:'建议专科就诊，暂不安排丙烷作业' },
+  { code:'XM100402', name:'FEV1 占预计值', type:'数值', sex:'不限', ageLimit:'不限', ageMin:'—', ageMax:'—', min:'80', max:'—', kw:'FEV1↓', concl:'疑似职业病', occ:'是', diag:'职业性哮喘', advice:'脱离接触，肺功能复查，呼吸内科就诊' },
+  { code:'XM100415', name:'血压', type:'数值', sex:'不限', ageLimit:'≥40', ageMin:'40', ageMax:'—', min:'90/60', max:'139/89', kw:'血压↑', concl:'复查', occ:'否', diag:'血压偏高', advice:'非同日复查血压三次' },
+  { code:'XM100520', name:'腹部彩超', type:'文本', sex:'不限', ageLimit:'不限', ageMin:'—', ageMax:'—', min:'—', max:'—', kw:'脂肪肝', concl:'其他疾病', occ:'否', diag:'脂肪肝', advice:'低脂饮食，定期复查肝脏 B 超' }
+];
+
+/* ============================== 渲染 ============================== */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const toastEl = $('#toast');
+let tt = null;
+function toast(m){ toastEl.textContent = m; toastEl.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => toastEl.classList.remove('on'), 1700); }
+document.addEventListener('click', e => { const t = e.target.closest('[data-toast]'); if (t) toast(t.getAttribute('data-toast')); });
+
+/* 因素树 */
+let scope = '全部';
+$('#tree').innerHTML = TREE.map(t => `<div class="tree-item${t.name === '化学因素类' ? ' on' : ''}" data-scope="${t.name}"><span class="dot"></span>${t.name}<span class="c num">${t.n}</span></div>`).join('');
+scope = '化学因素类';
+$('#tree').addEventListener('click', e => {
+  const el = e.target.closest('.tree-item'); if (!el) return;
+  $$('#tree .tree-item').forEach(x => x.classList.toggle('on', x === el));
+  scope = el.dataset.scope;
+  $('#allFactors').textContent = '全部 428';
+  renderList();
+});
+$('#allFactors').addEventListener('click', () => {
+  $$('#tree .tree-item').forEach(x => x.classList.remove('on'));
+  scope = '全部'; renderList();
+});
+
+/* 列表 */
+let flt = 'all', kw = '';
+let current = FACTORS[0];
+
+function match(f){
+  if (flt === 'used' && !f.links) return false;
+  if (flt === 'none' && f.links) return false;
+  if (scope !== '全部' && f.scope !== scope) return false;
+  if (kw) {
+    const q = kw.toLowerCase();
+    if (!(f.name.toLowerCase().includes(q) || f.code.toLowerCase().includes(q) || f.pinyin.includes(q))) return false;
+  }
+  return true;
+}
+function renderList(){
+  const rows = FACTORS.filter(match);
+  $('#listCnt').textContent = `${rows.length} / 428`;
+  $('#flist').innerHTML = rows.map(f => `
+    <div class="fi${f.code === current.code ? ' on' : ''}" data-code="${f.code}">
+      <div class="l1">
+        <span class="pip${f.enabled ? '' : ' off'}"></span>
+        <span class="nm">${f.name}</span>
+        <span class="badge ${f.links ? 'has' : 'zero'}">${f.links ? f.links + ' 项' : '未配'}</span>
+      </div>
+      <div class="l2"><span class="code">${f.code}</span><span>·</span><span>${f.scope}</span><span>·</span><span class="mono">${f.pinyin}</span></div>
+    </div>`).join('') || '<div class="empty">没有匹配的危害因素</div>';
+  $$('#flist .fi').forEach(el => el.addEventListener('click', () => {
+    const f = FACTORS.find(x => x.code === el.dataset.code);
+    if (!f) return;
+    current = f; renderList(); renderDetail();
+  }));
+}
+$('#kw').addEventListener('input', e => { kw = e.target.value; renderList(); });
+$$('.list-tools .chip-toggle').forEach(b => b.addEventListener('click', () => {
+  $$('.list-tools .chip-toggle').forEach(x => x.classList.toggle('on', x === b));
+  flt = b.id === 'fltUsed' ? 'used' : (b.id === 'fltNone' ? 'none' : 'all');
+  renderList();
+}));
+
+/* 详情 */
+function renderDetail(){
+  $('#curName').textContent = current.name;
+  $('#curCode').textContent = current.code;
+  $('#curScope').textContent = current.scope;
+  $('#fName').value = current.name;
+  $('#fCode').value = current.code;
+  const list = LINKS_BY_CAT['上岗前'];
+  $('#cntLink').textContent = list.length;
+  $('#cntRecheck').textContent = RECHECKS.length;
+  $('#cntBan').textContent = BAN.length + SUS.length;
+  $('#cntRule').textContent = RULES.length;
+  renderLinks();
+  renderRecheck();
+  renderBanSus();
+  renderRules();
+  $('#curEnable').textContent = current.enabled ? '启用' : '停用';
+  $('#curEnable').className = 'tag' + (current.enabled ? '' : ' grey');
+  $('#noDirtyTip').textContent = `当前危害因素：${current.name}（${current.code}）· 最后修改 2026-12-20 10:24`;
+}
+
+/* 关联项目 */
+let cat = '上岗前';
+function renderLinks(){
+  const rows = LINKS_BY_CAT[cat] || [];
+  const body = $('#linkBody');
+  $('#linkCat').textContent = cat;
+  if (!rows.length) {
+    body.innerHTML = `<tr><td colspan="7"><div class="empty">「${cat}」尚未配置组合项目<br/><span style="font-size:11.5px">点右上「设置关联项目」从组合项目库中选择</span></div></td></tr>`;
+    return;
+  }
+  body.innerHTML = rows.map((r, i) => `
+    <tr>
+      <td class="c num">${i + 1}</td>
+      <td>${r.name}</td>
+      <td><button class="sw${r.must ? ' on' : ''}" data-must="${i}"></button><span style="margin-left:6px;font-size:11.5px;color:${r.must ? '#0b5f59' : '#7c8b9c'}">${r.must ? '必检' : '选检'}</span></td>
+      <td>${r.dept}</td>
+      <td><span class="tag${r.itemState === '停用' ? ' grey' : ''}">${r.itemState}</span></td>
+      <td><span class="tag${r.deptState === '停用' ? ' grey' : ''}">${r.deptState}</span></td>
+      <td><button class="mini-btn sm" data-toast="已移除：${r.name}">移除</button></td>
+    </tr>`).join('');
+  $$('#linkBody .sw').forEach(sw => sw.addEventListener('click', () => {
+    const i = +sw.dataset.must;
+    rows[i].must = !rows[i].must;
+    renderLinks();
+    toast(rows[i].must ? '已设为必检' : '已改为选检');
+  }));
+}
+$('#catSeg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  $$('#catSeg button').forEach(x => x.classList.toggle('on', x === b));
+  cat = b.dataset.cat;
+  renderLinks();
+});
+
+/* 复检项目 */
+function renderRecheck(){
+  $('#recheckBody').innerHTML = RECHECKS.map((r, i) => `
+    <tr>
+      <td class="c num">${i + 1}</td>
+      <td>${r.name}</td>
+      <td><span class="tag${r.must ? '' : ' grey'}">${r.must ? '必检' : '选检'}</span></td>
+      <td>${r.dept}</td>
+      <td><span class="tag${r.itemState === '停用' ? ' grey' : ''}">${r.itemState}</span></td>
+      <td><span class="tag${r.deptState === '停用' ? ' grey' : ''}">${r.deptState}</span></td>
+    </tr>`).join('') || '<tr><td colspan="6"><div class="empty">尚未配置复检项目</div></td></tr>';
+  $('#recheckCntFoot').textContent = RECHECKS.length;
+}
+
+/* 禁忌 / 疑似 */
+function renderBanSus(){
+  $('#banCnt').textContent = BAN.length;
+  $('#susCnt').textContent = SUS.length;
+  $('#banList').innerHTML = BAN.map((b, i) => `
+    <div class="mrow"><span class="idx num">${i + 1}</span><span class="nm">${b.name}</span>
+    <span class="mono">${b.code}</span><button class="x" data-toast="已从职业禁忌证移除">×</button></div>`).join('')
+    || '<div class="empty">尚未添加职业禁忌证</div>';
+  $('#susList').innerHTML = SUS.map((b, i) => `
+    <div class="mrow"><span class="idx num">${i + 1}</span><span class="nm">${b.name}</span>
+    <span class="mono">${b.code}</span><button class="x" data-toast="已从疑似职业病移除">×</button></div>`).join('')
+    || '<div class="empty">尚未添加目标职业病</div>';
+}
+
+/* 判断标准 */
+let ruleKw = '';
+function dim(v){ return (v === '不限' || v === '—') ? '<span style="color:#b9c6cf">' + v + '</span>' : v; }
+function renderRules(){
+  const rows = RULES.filter(r => !ruleKw || r.name.includes(ruleKw) || r.code.toLowerCase().includes(ruleKw.toLowerCase()));
+  $('#ruleBody').innerHTML = rows.map(r => `
+    <tr>
+      <td class="mono">${r.code}</td>
+      <td title="${r.name}">${r.name}</td>
+      <td><span class="tag grey">${r.type}</span></td>
+      <td>${dim(r.sex)}</td>
+      <td>${dim(r.ageLimit)}</td>
+      <td class="num">${r.ageMin === '—' && r.ageMax === '—' ? '<span style="color:#b9c6cf">—</span>' : dim(r.ageMin) + ' ~ ' + dim(r.ageMax)}</td>
+      <td class="num">${r.min === '—' && r.max === '—' ? '<span style="color:#b9c6cf">—</span>' : dim(r.min) + ' ~ ' + dim(r.max)}</td>
+      <td><input class="cell-input" value="${r.kw}" /></td>
+      <td><input class="cell-input" value="${r.concl}" /></td>
+      <td><input class="cell-input" value="${r.occ}" /></td>
+      <td><input class="cell-input" value="${r.diag}" /></td>
+      <td><input class="cell-input" value="${r.advice}" title="${r.advice}" /></td>
+      <td><button class="mini-btn sm" data-toast="已移除该判断标准">移除</button></td>
+    </tr>`).join('') || '<tr><td colspan="13"><div class="empty">没有匹配的体检项目</div></td></tr>';
+}
+$('#ruleKw').addEventListener('input', e => { ruleKw = e.target.value; renderRules(); });
+
+/* 页签 */
+$('#tabs').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  $$('#tabs button').forEach(x => x.classList.toggle('on', x === b));
+  $$('.pane').forEach(p => p.classList.toggle('on', p.dataset.pane === b.dataset.pane));
+});
+
+/* 开关 */
+document.addEventListener('click', e => {
+  const sw = e.target.closest('[data-sw]');
+  if (sw) sw.classList.toggle('on');
+});
+
+/* 弹窗：组合项目选择器 */
+function openPick(kind){
+  $('#pickTitle').textContent = `${current.name}（${kind === 'recheck' ? '复检' : cat}）项目配置`;
+  $('#pickSub').textContent = '左侧为已选，右侧为可选库；双击或箭头移动';
+  const picked = kind === 'recheck' ? RECHECKS : (LINKS_BY_CAT[cat] || []);
+  $('#pickedCnt').textContent = picked.length;
+  $('#pickedBody').innerHTML = picked.map((r, i) => `
+    <tr><td class="c num">${i + 1}</td><td>${r.name}</td>
+    <td><button class="sw${r.must ? ' on' : ''}" data-sw></button></td><td>${r.dept}</td></tr>`).join('')
+    || '<tr><td colspan="4"><div class="empty">还没有选择项目</div></td></tr>';
+  $('#libBody').innerHTML = LIB.map((r, i) => `
+    <tr><td class="c num">${i + 1}</td><td>${r.name}</td><td>${r.dept}</td></tr>`).join('');
+  $('#ovPick').classList.add('on');
+}
+$('#btnPickCombo').addEventListener('click', () => openPick('link'));
+$('#btnPickRecheck').addEventListener('click', () => openPick('recheck'));
+$$('[data-close]').forEach(b => b.addEventListener('click', () => $('#' + b.dataset.close).classList.remove('on')));
+$('#ovPick').addEventListener('click', e => { if (e.target.id === 'ovPick') $('#ovPick').classList.remove('on'); });
+
+/* 抽屉：病种库 */
+function renderLead(type){
+  const rows = LIB_LEAD.filter(x => type === 'all' || (type === 'ban' ? x.type === '禁忌症' : x.type === '职业病'));
+  $('#libLeadBody').innerHTML = rows.map(r => `
+    <tr>
+      <td class="c"><input type="checkbox" /></td>
+      <td>${r.name}</td>
+      <td class="mono">${r.up}</td>
+      <td class="mono">${r.code}</td>
+      <td><span class="tag ${r.type === '职业病' ? 'info' : ''}">${r.type}</span></td>
+      <td>${r.diag || '<span style="color:#b9c6cf">—</span>'}</td>
+      <td><button class="mini-btn sm" data-toast="已打开病种编辑">编辑</button></td>
+    </tr>`).join('');
+}
+function openDrawer(title){
+  $('#drawerTitle').textContent = title;
+  renderLead('all');
+  $('#drawer').classList.add('on');
+  $('#drawerMask').classList.add('on');
+}
+$('#openBanLib').addEventListener('click', () => openDrawer('病种及禁忌症 · 职业禁忌证'));
+$('#openSusLib').addEventListener('click', () => openDrawer('病种及禁忌症 · 疑似职业病'));
+function closeDrawer(){ $('#drawer').classList.remove('on'); $('#drawerMask').classList.remove('on'); }
+$('#closeDrawer').addEventListener('click', closeDrawer);
+$('#closeDrawer2').addEventListener('click', closeDrawer);
+$('#drawerMask').addEventListener('click', closeDrawer);
+$('#drawerSeg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  $$('#drawerSeg button').forEach(x => x.classList.toggle('on', x === b));
+  renderLead(b.dataset.t);
+});
+
+/* 保存 / 脏标记 */
+$$('.dfoot .mini-btn').forEach(b => b.addEventListener('click', () => {
+  if (b.textContent.includes('保存')) {
+    $('#dirtyTip').style.display = 'none';
+    $('#noDirtyTip').textContent = `当前危害因素：${current.name}（${current.code}）· 最后修改 ${new Date().toLocaleString('zh-CN', {hour12: false}).slice(0, 16)}`;
+  }
+}));
+$$('.fld input, .fld textarea').forEach(el => el.addEventListener('input', () => { $('#dirtyTip').style.display = ''; }));
+
+/* 视图切换 */
+function showView(n){
+  const notes = n === 'notes';
+  $('#notesView').classList.toggle('on', notes);
+  $('.page').style.display = notes ? 'none' : '';
+  window.scrollTo({ top: 0 });
+  location.hash = notes ? '#notes' : '';
+}
+$('#toNotes').addEventListener('click', () => showView('notes'));
+$('#backBtn').addEventListener('click', () => showView('workbench'));
+
+/* 初始化 */
+renderList();
+renderDetail();
+if (location.hash === '#notes') showView('notes');
+</script>
+</body>
+</html>

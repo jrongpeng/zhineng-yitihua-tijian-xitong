@@ -439,6 +439,7 @@ public class OnsiteRegisterController {
                     + " IFNULL(a.area,'') AS area, IFNULL(a.organization_type_name,'') AS organizationTypeName, "
                     + " DATE_FORMAT(c.start_date,'%Y-%m-%d') AS startDate, DATE_FORMAT(c.end_date,'%Y-%m-%d') AS endDate, "
                     + " c.status, IFNULL(c.contract_amount,0) AS amount, IFNULL(c.contract_people,0) AS people, "
+                    + " IFNULL(c.quota_settle,0) AS quotaSettle, IFNULL(c.quota_amount,0) AS quotaAmount, "
                     + " DATE_FORMAT(c.created_at,'%Y-%m-%d %H:%i') AS createdAt "
                     + " FROM grp_contract c LEFT JOIN organization_archives a ON a.organization_archives_id=c.company_id "
                     + " WHERE c.is_deleted=0 ");
@@ -450,6 +451,54 @@ public class OnsiteRegisterController {
             rs = rows(sql.toString(), like, like, like, like);
         } catch (Exception e) { rs = new ArrayList<>(); }
         return R.ok(rs);
+    }
+
+    // ------------------------------------------------------------------ 费用行 / 报表统计
+
+    /**
+     * 超定额自付报表：按登记日期区间统计「定额结算」单据里超出人均定额、由个人自付的差额。
+     *
+     * <p>口径：定额体检单位只按人均定额支付（如 500），项目合计 520 时多出的 20 不挂到任何检查项目上，
+     * 而是落成一条 fee_type=OVER_QUOTA 的费用行。这里按订单快照 over_quota_amount 汇总，
+     * 项目统计、科室工作量、导检单都不受影响。</p>
+     */
+    @Operation(summary = "报表统计：超定额自付明细与合计")
+    @GetMapping("/fee/over-quota")
+    public R<?> overQuotaReport(@RequestParam(required = false, defaultValue = "") String dateFrom,
+                                @RequestParam(required = false, defaultValue = "") String dateTo,
+                                @RequestParam(required = false, defaultValue = "") String unit,
+                                @RequestParam(required = false, defaultValue = "1") int current,
+                                @RequestParam(required = false, defaultValue = "20") int size) {
+        StringBuilder where = new StringBuilder(" WHERE o.status<>'9' AND IFNULL(o.over_quota_amount,0)>0 ");
+        List<Object> args = new ArrayList<>();
+        String from = dateFrom.trim();
+        String to = dateTo.trim();
+        if (!from.isEmpty()) { where.append(" AND o.register_time>=? "); args.add(from + " 00:00:00"); }
+        if (!to.isEmpty()) { where.append(" AND o.register_time<=? "); args.add(to + " 23:59:59"); }
+        if ("散客".equals(unit)) where.append(" AND IFNULL(p.work_unit,'')='' ");
+        else if (!unit.isEmpty() && !"全部单位".equals(unit) && !"全部单位 / 散客".equals(unit)) {
+            where.append(" AND p.work_unit=? ");
+            args.add(unit);
+        }
+        String base = " FROM pe_exam_order o JOIN pe_person p ON p.person_id=o.person_id " + where;
+        Map<String, Object> sum = jdbc.queryForMap("SELECT COUNT(*) cnt, IFNULL(SUM(o.over_quota_amount),0) overTotal, "
+                + "IFNULL(SUM(o.total_receivable),0) receivable" + base, args.toArray());
+        int pg = Math.max(1, current);
+        int sz = Math.max(1, Math.min(100, size));
+        List<Object> pageArgs = new ArrayList<>(args);
+        pageArgs.add((pg - 1) * sz);
+        pageArgs.add(sz);
+        List<Map<String, Object>> records = rows("SELECT o.pe_no peNo, p.name, IFNULL(p.work_unit,'散客') unitName, "
+                + "o.package_name packageName, IFNULL(o.quota_amount,0) quotaAmount, o.over_quota_amount overQuota, "
+                + "o.total_receivable receivable, o.total_paid paid, IFNULL(o.fee_remark,'') feeRemark, "
+                + "DATE_FORMAT(o.register_time,'%Y-%m-%d %H:%i') registerTime, "
+                + "(SELECT GROUP_CONCAT(CONCAT(f.fee_name,' ',f.amount)) FROM pe_order_fee f "
+                + " WHERE f.order_id=o.order_id AND f.fee_type='OVER_QUOTA') feeDetail "
+                + base + " ORDER BY o.order_id DESC LIMIT ?,?", pageArgs.toArray());
+        return R.ok(map("records", records, "total", i(sum.get("cnt"), 0), "current", pg, "size", sz,
+                "summary", map("count", i(sum.get("cnt"), 0),
+                        "overTotal", bd(sum.get("overTotal")).setScale(2, RoundingMode.HALF_UP),
+                        "receivableTotal", bd(sum.get("receivable")).setScale(2, RoundingMode.HALF_UP))));
     }
 
     // ------------------------------------------------------------------ 现场照片（身份证读卡照 + 摄像头拍照）
@@ -527,6 +576,8 @@ public class OnsiteRegisterController {
         List<Map<String, Object>> items = (List<Map<String, Object>>) body.getOrDefault("items", new ArrayList<>());
         List<Map<String, Object>> payments = (List<Map<String, Object>>) body.getOrDefault("payments", new ArrayList<>());
         List<Map<String, Object>> logs = (List<Map<String, Object>>) body.getOrDefault("logs", new ArrayList<>());
+        // 费用行（定额结算超定额自付等）：不进 pe_order_item，只落 pe_order_fee
+        List<Map<String, Object>> fees = (List<Map<String, Object>>) body.getOrDefault("fees", new ArrayList<>());
 
         // 结算收费模式（系统参数 settle.charge.mode）：BOTH 结算+收费 / SEPARATE 结算收费分开
         String chargeMode = paramService.get(com.hms.service.v2.SysParamService.DEFAULT_INSTITUTION_ID,
@@ -635,13 +686,32 @@ public class OnsiteRegisterController {
                 s(order.get("voiceConfidence")).isEmpty() ? null : bd(order.get("voiceConfidence")),
                 printFlag ? 1 : 0, printFlag ? new java.sql.Timestamp(System.currentTimeMillis()) : null);
 
+        // 定额结算快照：合同「是否定额结算」=是时，单位只按人均定额支付，超出部分转个人自付（费用行承载）
+        String quotaSettleFlag = "1".equals(s(order.get("quotaSettleFlag"))) ? "1" : "0";
+        BigDecimal quotaAmount = bd(order.get("quotaAmount")).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal overQuota = bd(order.get("overQuotaAmount")).setScale(2, RoundingMode.HALF_UP);
+        if ("1".equals(quotaSettleFlag) || overQuota.compareTo(BigDecimal.ZERO) > 0) {
+            jdbc.update("UPDATE pe_exam_order SET quota_settle=?, quota_amount=?, over_quota_amount=? WHERE order_id=?",
+                    quotaSettleFlag, quotaAmount, overQuota, orderId);
+            // 合同上记住人均定额：下一位同单位人员登记时直接带出，不用每次手输
+            String quotaContractId = s(person.get("contractId"));
+            if ("1".equals(quotaSettleFlag) && !quotaContractId.isEmpty() && quotaAmount.compareTo(BigDecimal.ZERO) > 0) {
+                try {
+                    jdbc.update("UPDATE grp_contract SET quota_amount=? WHERE id=? AND is_deleted=0 AND IFNULL(quota_settle,0)=1",
+                            quotaAmount, Long.parseLong(quotaContractId));
+                } catch (Exception e) {
+                    log.warn("[定额] 回写合同人均定额失败：{}", e.getMessage());
+                }
+            }
+        }
+
         // 单位名单联动：此人来自单位名单时，把名单行标成「登记」并回填体检号，名单与单据保持同一个号
         if (!idCard.isEmpty()) {
             try {
-                jdbc.update("UPDATE pe_org_roster SET exam_no=?, roster_status=1, roster_status_name='登记',"
-                                + " register_time=COALESCE(register_time,?)"
-                                + " WHERE id_card=? AND IFNULL(roster_status,0) NOT IN (-1,9,2)",
-                        peNo, new java.sql.Timestamp(System.currentTimeMillis()), idCard);
+                jdbc.update("UPDATE pe_person SET pe_no=COALESCE(pe_no,?), roster_status=1, roster_status_name='登记',"
+                                + " register_date=COALESCE(register_date,CURDATE())"
+                                + " WHERE id_card_no=? AND roster_source_id IS NOT NULL AND IFNULL(roster_status,0) NOT IN (-1,9,2)",
+                        peNo, idCard);
             } catch (Exception e) {
                 log.warn("[现场登记] 回填单位名单体检号失败：peNo={}, {}", peNo, e.getMessage());
             }
@@ -698,6 +768,21 @@ public class OnsiteRegisterController {
         }
 
         String firstPayType = "";
+        // 费用行落库（超定额自付）：前端未单列时按订单超定额金额补一条，保证结算单与报表都查得到；
+        // 不进 pe_order_item，因此不参与检查、不打印导检单、不计入项目统计。
+        if (fees.isEmpty() && overQuota.compareTo(BigDecimal.ZERO) > 0) {
+            fees = new ArrayList<>(List.of(map("feeType", "OVER_QUOTA", "feeName", "超定额自付",
+                    "amount", overQuota, "payWay", "2", "remark", "项目合计超出人均定额部分，由本人自付")));
+        }
+        for (Map<String, Object> f : fees) {
+            BigDecimal amt = bd(f.get("amount")).setScale(2, RoundingMode.HALF_UP);
+            if (amt.compareTo(BigDecimal.ZERO) <= 0) continue;
+            insert("INSERT INTO pe_order_fee (order_id,pe_no,fee_type,fee_name,amount,pay_way,remark) VALUES (?,?,?,?,?,?,?)",
+                    orderId, peNo,
+                    s(f.get("feeType")).isEmpty() ? "OVER_QUOTA" : s(f.get("feeType")).toUpperCase(),
+                    s(f.get("feeName")).isEmpty() ? "超定额自付" : s(f.get("feeName")),
+                    amt, s(f.get("payWay")).isEmpty() ? "2" : s(f.get("payWay")), s(f.get("remark")));
+        }
         if (chargeTogether) {
             for (Map<String, Object> pay : payments) {
                 BigDecimal amt = bd(pay.get("amount"));
@@ -714,7 +799,7 @@ public class OnsiteRegisterController {
         // 结算单：两种模式都落 exam_settlement；合并模式 paid_amount 为本次实收，分开模式为 0（等收费台回写）
         BigDecimal settlePaid = chargeTogether ? sumPaid(orderId) : BigDecimal.ZERO;
         writeSettlement(peNo, totalOrigin, totalReceivable, settlePaid,
-                chargeTogether ? changeAmount : BigDecimal.ZERO, firstPayType, chargeTogether);
+                chargeTogether ? changeAmount : BigDecimal.ZERO, firstPayType, chargeTogether, quotaAmount, overQuota);
         // 开票信息（有填才落库，同一体检号覆盖）
         settleCharge.upsertInvoice(peNo, body, s(body.get("userName")));
         for (Map<String, Object> lg : logs) {
@@ -785,7 +870,8 @@ public class OnsiteRegisterController {
      * 由收费台 {@code /admin/v2/settle-charge/pay} 收费后回写。</p>
      */
     private void writeSettlement(String peNo, BigDecimal origin, BigDecimal receivable, BigDecimal paid,
-                                 BigDecimal change, String payMethod, boolean chargeTogether) {
+                                 BigDecimal change, String payMethod, boolean chargeTogether,
+                                 BigDecimal quotaAmount, BigDecimal overQuota) {
         String op = "系统管理员";
         List<Map<String, Object>> ex = rows("SELECT id FROM exam_settlement WHERE visit_no=? AND IFNULL(is_deleted,0)=0 "
                 + "ORDER BY id DESC LIMIT 1", peNo);
@@ -794,20 +880,22 @@ public class OnsiteRegisterController {
         if (ex.isEmpty()) {
             insert("INSERT INTO exam_settlement (id,institution_id,settlement_no,visit_no,original_amount,discount_mode,"
                             + "discount_amount,payable_amount,paid_amount,change_amount,pay_method,status,"
-                            + "oper_user_name,page_code,button_code) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                            + "oper_user_name,page_code,button_code,quota_amount,over_quota_amount) "
+                            + "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     settleCharge.nextId(),
                     com.hms.service.v2.SysParamService.DEFAULT_INSTITUTION_ID, settleCharge.nextSettlementNo(peNo),
                     peNo, origin, 0, discount, receivable, paid, change,
-                    payMethod.isEmpty() ? null : payMethod, 1, op, "onsite-register", button);
+                    payMethod.isEmpty() ? null : payMethod, 1, op, "onsite-register", button,
+                    quotaAmount, overQuota);
         } else {
             jdbc.update("UPDATE exam_settlement SET original_amount=?,discount_amount=?,payable_amount=?,paid_amount=?,"
                             + "change_amount=?,pay_method=?,status=1,oper_user_name=?,page_code='onsite-register',"
-                            + "button_code=?,updated_at=NOW() WHERE id=?",
+                            + "button_code=?,quota_amount=?,over_quota_amount=?,updated_at=NOW() WHERE id=?",
                     origin, discount, receivable, paid, change, payMethod.isEmpty() ? null : payMethod,
-                    op, button, ex.get(0).get("id"));
+                    op, button, quotaAmount, overQuota, ex.get(0).get("id"));
         }
-        log.info("[REG-SETTLE] 体检号 {} 结算单已写入：应收 {} 实收 {} 模式 {}", peNo, receivable, paid,
-                chargeTogether ? "BOTH" : "SEPARATE");
+        log.info("[REG-SETTLE] 体检号 {} 结算单已写入：应收 {} 实收 {} 定额 {} 超定额自付 {} 模式 {}", peNo, receivable, paid,
+                quotaAmount, overQuota, chargeTogether ? "BOTH" : "SEPARATE");
     }
 
     /**
@@ -816,9 +904,9 @@ public class OnsiteRegisterController {
      */
     private String preassignedPeNo(String idCard) {
         if (idCard == null || idCard.isBlank()) return "";
-        List<Map<String, Object>> rs = rows("SELECT IFNULL(exam_no,'') AS exam_no FROM pe_org_roster"
-                + " WHERE id_card=? AND IFNULL(exam_no,'')<>'' AND IFNULL(roster_status,0) NOT IN (-1,9)"
-                + " ORDER BY roster_id DESC LIMIT 1", idCard);
+        List<Map<String, Object>> rs = rows("SELECT IFNULL(pe_no,'') AS exam_no FROM pe_person"
+                + " WHERE id_card_no=? AND roster_source_id IS NOT NULL AND IFNULL(pe_no,'')<>'' AND IFNULL(roster_status,0) NOT IN (-1,9)"
+                + " ORDER BY person_id DESC LIMIT 1", idCard);
         if (rs.isEmpty()) return "";
         String no = s(rs.get(0).get("exam_no"));
         if (no.isBlank()) return "";
@@ -838,7 +926,7 @@ public class OnsiteRegisterController {
         // 兜底：万一仍撞号（并发/异常数据/单位名单已预占该号），顺延到第一个未占用的号
         for (int i = 0; i < 2000; i++) {
             Long cnt = jdbc.queryForObject("SELECT (SELECT COUNT(*) FROM pe_exam_order WHERE pe_no=?)"
-                    + " + (SELECT COUNT(*) FROM pe_org_roster WHERE exam_no=?)", Long.class, no, no);
+                    + " + (SELECT COUNT(*) FROM pe_person WHERE pe_no=?)", Long.class, no, no);
             if (cnt == null || cnt == 0) break;
             seq++;
             no = prefix + String.format("%04d", seq);
@@ -936,7 +1024,11 @@ public class OnsiteRegisterController {
         }
         List<Map<String, Object>> pays = rows("SELECT pay_type payType, amount, "
                 + "DATE_FORMAT(pay_time,'%Y-%m-%d %H:%i') payTime FROM pe_payment WHERE order_id=? AND reverse_flag=0", orderId);
-        return R.ok(map("order", o, "person", person, "items", items, "payments", pays));
+        // 费用行（超定额自付）：结算单重打、收费台核对时都要能看到，且与检查项目分开列
+        List<Map<String, Object>> fees = rows("SELECT IFNULL(fee_type,'OVER_QUOTA') feeType, "
+                + "IFNULL(fee_name,'超定额自付') feeName, amount, IFNULL(pay_way,'2') payWay, IFNULL(remark,'') remark "
+                + "FROM pe_order_fee WHERE order_id=? ORDER BY fee_id", orderId);
+        return R.ok(map("order", o, "person", person, "items", items, "payments", pays, "fees", fees));
     }
 
     @Operation(summary = "已登记单据（保存成功后回填与跳转）")
@@ -1033,29 +1125,30 @@ public class OnsiteRegisterController {
         // 单位名单：已分配套餐但尚未现场登记（未生成体检订单）的人员也纳入在检管理，状态「待登记」。
         // 这样在单位登记里分配套餐后，无需先单独登记即可在在检管理看到这些人。
         StringBuilder rsql = new StringBuilder(
-                "SELECT r.roster_id AS id, IFNULL(r.exam_no,'') AS visitNo, r.person_name AS name, "
-                        + "CASE r.sex WHEN 1 THEN '男' WHEN 2 THEN '女' ELSE '' END AS gender, "
-                        + "CASE WHEN r.birthday IS NOT NULL THEN TIMESTAMPDIFF(YEAR,r.birthday,CURDATE()) "
-                        + "WHEN CHAR_LENGTH(r.id_card)>=14 AND SUBSTRING(r.id_card,7,8) REGEXP '^[0-9]{8}$' "
-                        + "THEN TIMESTAMPDIFF(YEAR,STR_TO_DATE(SUBSTRING(r.id_card,7,8),'%Y%m%d'),CURDATE()) ELSE NULL END AS age, "
-                        + "IFNULL(r.phone,'') AS phone, IFNULL(r.id_card,'') AS idCard, IFNULL(r.org_name,'') AS orgName, "
-                        + "IFNULL(r.combo_name,'') AS packageName, NULL AS campusId, NULL AS examDate, NULL AS registerDate, "
-                        + "r.register_time AS checkinTime, '0' AS status, '登记' AS statusText, '#86909C' AS statusColor, "
-                        + "'10' AS personStatus, NULL AS personId, NULL AS totalReceivable, '1' AS rosterPending "
-                        + "FROM pe_org_roster r WHERE r.org_combo_id IS NOT NULL AND r.org_combo_id<>'' "
-                        + "AND NOT EXISTS (SELECT 1 FROM pe_exam_order o2 WHERE CAST(o2.person_id AS CHAR)=CAST(r.roster_id AS CHAR) "
-                        + "OR (r.exam_no<>'' AND o2.pe_no=r.exam_no)) ");
+                "SELECT p.person_id AS id, p.person_id AS personId, IFNULL(p.pe_no,'') AS visitNo, p.name AS name, "
+                        + "CASE p.sex_flag WHEN 1 THEN '男' WHEN 2 THEN '女' ELSE '' END AS gender, "
+                        + "CASE WHEN p.birthday IS NOT NULL THEN TIMESTAMPDIFF(YEAR,p.birthday,CURDATE()) "
+                        + "WHEN CHAR_LENGTH(p.id_card_no)>=14 AND SUBSTRING(p.id_card_no,7,8) REGEXP '^[0-9]{8}$' "
+                        + "THEN TIMESTAMPDIFF(YEAR,STR_TO_DATE(SUBSTRING(p.id_card_no,7,8),'%Y%m%d'),CURDATE()) ELSE NULL END AS age, "
+                        + "IFNULL(p.phone,'') AS phone, IFNULL(p.id_card_no,'') AS idCard, IFNULL(p.work_unit,'') AS orgName, "
+                        + "IFNULL(p.unit_package_name,'') AS packageName, NULL AS campusId, NULL AS examDate, NULL AS registerDate, "
+                        + "p.register_date AS checkinTime, '0' AS status, '登记' AS statusText, '#86909C' AS statusColor, "
+                        + "'10' AS personStatus, NULL AS totalReceivable, '1' AS rosterPending "
+                        + "FROM pe_person p WHERE (p.roster_source_id IS NOT NULL OR p.data_source_flag='org') "
+                        + "AND p.unit_package_id IS NOT NULL AND CAST(p.unit_package_id AS CHAR)<>'' AND IFNULL(p.is_deleted,0)=0 "
+                        + "AND NOT EXISTS (SELECT 1 FROM pe_exam_order o2 WHERE o2.person_id=p.person_id "
+                        + "OR (p.pe_no<>'' AND o2.pe_no=p.pe_no)) ");
         List<Object> ra = new ArrayList<>();
-        if (!kw.isEmpty()) { rsql.append(" AND (r.person_name LIKE ? OR r.id_card LIKE ?) "); ra.add(like); ra.add(like); }
-        if (!s(orgName).isEmpty()) { rsql.append(" AND r.org_name LIKE ? "); ra.add("%" + s(orgName).trim() + "%"); }
-        if (!s(packageName).isEmpty()) { rsql.append(" AND r.combo_name LIKE ? "); ra.add("%" + s(packageName).trim() + "%"); }
-        if (!s(visitNo).isEmpty()) { rsql.append(" AND r.exam_no LIKE ? "); ra.add("%" + s(visitNo).trim() + "%"); }
-        if (!s(name).isEmpty()) { rsql.append(" AND r.person_name LIKE ? "); ra.add("%" + s(name).trim() + "%"); }
+        if (!kw.isEmpty()) { rsql.append(" AND (p.name LIKE ? OR p.id_card_no LIKE ?) "); ra.add(like); ra.add(like); }
+        if (!s(orgName).isEmpty()) { rsql.append(" AND p.work_unit LIKE ? "); ra.add("%" + s(orgName).trim() + "%"); }
+        if (!s(packageName).isEmpty()) { rsql.append(" AND p.unit_package_name LIKE ? "); ra.add("%" + s(packageName).trim() + "%"); }
+        if (!s(visitNo).isEmpty()) { rsql.append(" AND p.pe_no LIKE ? "); ra.add("%" + s(visitNo).trim() + "%"); }
+        if (!s(name).isEmpty()) { rsql.append(" AND p.name LIKE ? "); ra.add("%" + s(name).trim() + "%"); }
         if (!s(gender).isEmpty()) {
             String g = s(gender).trim();
             String code = "女".equals(g) ? "2" : "男".equals(g) ? "1" : "";
             if (code.isEmpty()) rsql.append(" AND 1=0 ");
-            else { rsql.append(" AND r.sex=? "); ra.add(Integer.parseInt(code)); }
+            else { rsql.append(" AND p.sex_flag=? "); ra.add(Integer.parseInt(code)); }
         }
         if (!s(statusText).isEmpty() && !"待登记".equals(s(statusText).trim())
                 && !"登记".equals(s(statusText).trim())) rsql.append(" AND 1=0 ");
@@ -1064,7 +1157,7 @@ public class OnsiteRegisterController {
         // 待登记人员没有体检日期/登记日期，一旦按这两个维度筛选就应排除，避免淹没有日期的结果
         if (!s(examDateStart).isEmpty() || !s(examDateEnd).isEmpty()) rsql.append(" AND 1=0 ");
         if (!s(registerDateStart).isEmpty() || !s(registerDateEnd).isEmpty()) rsql.append(" AND 1=0 ");
-        rsql.append(" ORDER BY r.create_time DESC, r.roster_id DESC LIMIT ? ");
+        rsql.append(" ORDER BY p.create_time DESC, p.person_id DESC LIMIT ? ");
         ra.add(Math.min(Math.max(size, 1), 1000));
         try {
             List<Map<String, Object>> rosterRows = rows(rsql.toString(), ra.toArray());
@@ -1143,9 +1236,9 @@ public class OnsiteRegisterController {
         String no = s(visitNo).trim();
         if (no.isEmpty()) return out;
         List<Map<String, Object>> roster = rows(
-                "SELECT roster_id, org_combo_id, combo_name FROM pe_org_roster "
-                        + "WHERE exam_no=? AND org_combo_id IS NOT NULL AND org_combo_id<>'' "
-                        + "ORDER BY create_time DESC, roster_id DESC LIMIT 1", no);
+                "SELECT person_id, unit_package_id AS org_combo_id, unit_package_name AS combo_name FROM pe_person "
+                        + "WHERE pe_no=? AND unit_package_id IS NOT NULL AND CAST(unit_package_id AS CHAR)<>'' "
+                        + "ORDER BY create_time DESC, person_id DESC LIMIT 1", no);
         if (roster.isEmpty()) return out;
         String orgComboId = s(roster.get(0).get("org_combo_id"));
         String comboName = s(roster.get(0).get("combo_name")).trim();

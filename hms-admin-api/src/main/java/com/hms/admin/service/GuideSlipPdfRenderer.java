@@ -119,13 +119,13 @@ public class GuideSlipPdfRenderer {
     // ==================== 版式 1：标准表格 ====================
 
     private void standardBody(Document doc, List<Item> items) {
-        sectionTitle(doc, "检查项目（请按顺序逐项完成）");
+        sectionTitle(doc, "检查项目（同科室合并一栏，请按顺序逐项完成）");
         Table t = new Table(UnitValue.createPercentArray(new float[]{7, 50, 19, 8, 16})).useAllAvailableWidth();
         for (String h : new String[]{"序号", "检查项目", "科室", "完成", "医师签名"}) t.addHeaderCell(headCell(h));
+        // 同一科室的项目合并到一行（项目名用英文逗号分隔）；科室缺失的项目各自成行，避免被并进同一个「—」格
         Map<String, List<Item>> groups = groupByDept(items);
         int i = 0;
         for (Map.Entry<String, List<Item>> e : groups.entrySet()) {
-            // 同一科室的组合项目合并到一行，项目名之间用英文逗号分隔
             StringBuilder names = new StringBuilder();
             for (Item it : e.getValue()) {
                 if (names.length() > 0) names.append(", ");
@@ -133,7 +133,7 @@ public class GuideSlipPdfRenderer {
             }
             t.addCell(bodyCell(two(++i), TextAlignment.CENTER, 8.5f, false));
             t.addCell(bodyCell(names.toString(), TextAlignment.LEFT, 8.5f, false));
-            t.addCell(bodyCell(e.getKey(), TextAlignment.LEFT, 8f, false));
+            t.addCell(bodyCell(deptCellOf(e.getValue().get(0)), TextAlignment.LEFT, 8f, false));
             t.addCell(bodyCell("□", TextAlignment.CENTER, 9f, false));
             t.addCell(bodyCell("", TextAlignment.LEFT, 8.5f, false));
         }
@@ -142,16 +142,30 @@ public class GuideSlipPdfRenderer {
         doc.add(p("本次共 " + groups.size() + " 个科室 / " + items.size() + " 项，请按序号依次完成。", 8, MUTED, TextAlignment.LEFT));
     }
 
-    /** 同科室合并：科室名 → 该科室的组合项目（保持导检单排序的首现顺序）。 */
+    /**
+     * 同科室合并：科室名 → 该科室的项目（保持导检单排序的首现顺序）。
+     *
+     * <p>科室（位置）都取不到的 项目用每项唯一的 key，保证它们各自单独成行，
+     * 不会被合并成一个「检查科室」大格。</p>
+     */
     private Map<String, List<Item>> groupByDept(List<Item> items) {
         Map<String, List<Item>> map = new LinkedHashMap<>();
+        int seq = 0;
         for (Item it : items) {
-            String key = it.dept == null || it.dept.isBlank()
-                    ? (it.place == null || it.place.isBlank() ? "检查科室" : it.place)
-                    : it.dept.trim();
+            String dept = deptCellOf(it);
+            String key = "—".equals(dept) ? "§" + (++seq) : dept;
             map.computeIfAbsent(key, k -> new ArrayList<>()).add(it);
         }
         return map;
+    }
+
+    /** 科室列取值：有真实科室用科室，缺失时用位置，都没有留「—」。 */
+    private String deptCellOf(Item it) {
+        String dept = it.dept == null ? "" : it.dept.trim();
+        if (!dept.isEmpty() && !"检查科室".equals(dept) && !"未分科室".equals(dept)) return dept;
+        String place = it.place == null ? "" : it.place.trim();
+        if (!place.isEmpty() && !"检查科室".equals(place)) return place;
+        return "—";
     }
 
     // ==================== 版式 2：分区勾选 ====================
@@ -524,8 +538,9 @@ public class GuideSlipPdfRenderer {
 
     @SuppressWarnings("unchecked")
     private List<Item> items(Map<String, Object> body) {
-        Object rows = body.get("combos");
-        if (rows == null) rows = body.get("items");
+        // 明细（items）里带每个项目的科室/位置，优先用它；只有当调用方只给组合清单时才回落到 combos / rows
+        Object rows = body.get("items");
+        if (rows == null) rows = body.get("combos");
         if (rows == null) rows = body.get("rows");
         List<Item> out = new ArrayList<>();
         if (rows instanceof List<?> list) {

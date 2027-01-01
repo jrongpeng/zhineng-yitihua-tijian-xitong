@@ -84,14 +84,9 @@ INSERT IGNORE INTO sys_unit_dict (dict_key,dict_code,dict_name,dict_id,sort_no) 
  ('industryCategory','IND08','建筑业','DICT-IND-008',80),
  ('industryCategory','IND09','其他行业','DICT-IND-009',90);
 
--- 经济类型 6 项
-INSERT IGNORE INTO sys_unit_dict (dict_key,dict_code,dict_name,dict_id,sort_no) VALUES
- ('economicType','ECO01','国有','DICT-ECO-001',10),
- ('economicType','ECO02','集体','DICT-ECO-002',20),
- ('economicType','ECO03','民营','DICT-ECO-003',30),
- ('economicType','ECO04','外资','DICT-ECO-004',40),
- ('economicType','ECO05','混合所有制','DICT-ECO-005',50),
- ('economicType','ECO06','其他','DICT-ECO-006',60);
+-- 经济类型：已改用老系统国标登记注册类型（见 unit-dict-industry-migrate.sql，22 条）。
+-- 早期演示内置的简化 6 项（国有/集体/民营/外资/混合所有制/其他）已删除，避免下拉重复，
+-- 备份见 sql/backup-eco-dict-20261228.sql。
 
 -- 企业规模 4 项（R4 普通下拉）
 INSERT IGNORE INTO sys_unit_dict (dict_key,dict_code,dict_name,dict_id,sort_no) VALUES
@@ -114,34 +109,34 @@ SET @ddl = IF((SELECT COUNT(*) FROM information_schema.COLUMNS
 PREPARE s FROM @ddl; EXECUTE s; DEALLOCATE PREPARE s;
 
 -- -----------------------------------------------------------------------------
--- 4. 演示单位（含 1 条已隐藏，供「选择单位」过滤验收）
+-- 4. 演示单位（已停用演示种子；引用的 ECO 经济类型字典已删除，重跑将悬空，故整段注释）
 -- -----------------------------------------------------------------------------
-INSERT IGNORE INTO organization_archives (
-  organization_code,credit_code,organization_type,organization_type_name,name,area,area_code,alphabet,
-  organization_structure_code,industry_category,industry_category_id,economic_type,economic_type_id,
-  enterprise_scale,enterprise_scale_id,address,post_code,email,fax,legal_person,legal_person_certificate_no,
-  hide_flag,hide_flag_name) VALUES
- ('DW000001','91310000MA1K1234X1',1,'单位','上海示例科技有限公司','上海市','310000','SHDSJS',
-  'GRP-001','信息技术','DICT-IND-002','民营','DICT-ECO-003','大型','DICT-SCALE-001',
-  '上海市浦东新区张江路 100 号','201203','contact@example.com','021-58888888','李建国','310101199001011234',0,'否'),
- ('DW000002','91440300MA5F1234X2',1,'单位','深圳市第一人民医院','深圳市','440300','SZSYYY',
-  'GRP-002','医疗卫生','DICT-IND-005','国有','DICT-ECO-001','大型','DICT-SCALE-001',
-  '深圳市南山区南海大道 88 号','518000','office@hospital.cn','0755-66666666','王志强','440301198203074321',0,'否'),
- ('DW000003','91330100MA2G1234X3',3,'学校','杭州电子科技大学','杭州市','330100','HZDZKJ',
-  'GRP-003','教育','DICT-IND-004','国有','DICT-ECO-001','中型','DICT-SCALE-002',
-  '杭州市钱塘区白杨街道 2 号','310018','hr@hdu.edu.cn','0571-88888888','陈明','330106197512066543',0,'否'),
- ('DW000004','91110100MA01ABCD4X',2,'机关','北京市朝阳区卫生健康委员会','北京市','110000','BJCQWJ',
-  'GRP-004','医疗卫生','DICT-IND-005','国有','DICT-ECO-001','中型','DICT-SCALE-002',
-  '北京市朝阳区建国路 36 号','100022','admin@bj.gov.cn','010-85999999','赵红','110105198806123456',0,'否'),
- ('DW000005','91320100MA1M1234X5',1,'单位','南京某某制造集团','南京市','320100','NJZZJT',
-  'GRP-005','制造业','DICT-IND-001','混合所有制','DICT-ECO-005','大型','DICT-SCALE-001',
-  '南京市江宁区将军大道 18 号','211100','hr@njzz.com','025-52222222','刘海','320121197907154321',0,'否'),
- ('DW000006','91510100MA6C1234X6',1,'单位','成都远望信息技术有限公司','成都市','510100','CDYWXX',
-  'GRP-006','信息技术','DICT-IND-002','民营','DICT-ECO-003','小型','DICT-SCALE-003',
-  '成都市高新区天府大道 66 号','610000','hr@ywinfo.cn','028-63333333','孙杰','510107198411095678',0,'否'),
- ('DW000007','91320500MA1N1234X7',1,'单位','苏州工业园区职工服务中心','苏州市','320500','SZGYZG',
-  'GRP-007','其他行业','DICT-IND-009','集体','DICT-ECO-002','小型','DICT-SCALE-003',
-  '苏州市工业园区星湖街 218 号','215000','service@szip.gov.cn','0512-67777777','周敏','320594199202033344',1,'是'),
- ('DW000008','91610100MA7A1234X8',5,'社会团体','西安市健康行业协会','西安市','610100','XAJKXH',
-  'GRP-008','其他行业','DICT-IND-009','其他','DICT-ECO-006','微型','DICT-SCALE-004',
-  '西安市雁塔区科技路 12 号','710000','contact@xajk.org','029-85555555','吴涛','610113198705124567',0,'否');
+-- [已停用演示种子] INSERT IGNORE INTO organization_archives (
+-- [已停用演示种子]   organization_code,credit_code,organization_type,organization_type_name,name,area,area_code,alphabet,
+-- [已停用演示种子]   organization_structure_code,industry_category,industry_category_id,economic_type,economic_type_id,
+-- [已停用演示种子]   enterprise_scale,enterprise_scale_id,address,post_code,email,fax,legal_person,legal_person_certificate_no,
+-- [已停用演示种子]   hide_flag,hide_flag_name) VALUES
+-- [已停用演示种子]  ('DW000001','91310000MA1K1234X1',1,'单位','上海示例科技有限公司','上海市','310000','SHDSJS',
+-- [已停用演示种子]   'GRP-001','信息技术','DICT-IND-002','民营','DICT-ECO-003','大型','DICT-SCALE-001',
+-- [已停用演示种子]   '上海市浦东新区张江路 100 号','201203','contact@example.com','021-58888888','李建国','310101199001011234',0,'否'),
+-- [已停用演示种子]  ('DW000002','91440300MA5F1234X2',1,'单位','深圳市第一人民医院','深圳市','440300','SZSYYY',
+-- [已停用演示种子]   'GRP-002','医疗卫生','DICT-IND-005','国有','DICT-ECO-001','大型','DICT-SCALE-001',
+-- [已停用演示种子]   '深圳市南山区南海大道 88 号','518000','office@hospital.cn','0755-66666666','王志强','440301198203074321',0,'否'),
+-- [已停用演示种子]  ('DW000003','91330100MA2G1234X3',3,'学校','杭州电子科技大学','杭州市','330100','HZDZKJ',
+-- [已停用演示种子]   'GRP-003','教育','DICT-IND-004','国有','DICT-ECO-001','中型','DICT-SCALE-002',
+-- [已停用演示种子]   '杭州市钱塘区白杨街道 2 号','310018','hr@hdu.edu.cn','0571-88888888','陈明','330106197512066543',0,'否'),
+-- [已停用演示种子]  ('DW000004','91110100MA01ABCD4X',2,'机关','北京市朝阳区卫生健康委员会','北京市','110000','BJCQWJ',
+-- [已停用演示种子]   'GRP-004','医疗卫生','DICT-IND-005','国有','DICT-ECO-001','中型','DICT-SCALE-002',
+-- [已停用演示种子]   '北京市朝阳区建国路 36 号','100022','admin@bj.gov.cn','010-85999999','赵红','110105198806123456',0,'否'),
+-- [已停用演示种子]  ('DW000005','91320100MA1M1234X5',1,'单位','南京某某制造集团','南京市','320100','NJZZJT',
+-- [已停用演示种子]   'GRP-005','制造业','DICT-IND-001','混合所有制','DICT-ECO-005','大型','DICT-SCALE-001',
+-- [已停用演示种子]   '南京市江宁区将军大道 18 号','211100','hr@njzz.com','025-52222222','刘海','320121197907154321',0,'否'),
+-- [已停用演示种子]  ('DW000006','91510100MA6C1234X6',1,'单位','成都远望信息技术有限公司','成都市','510100','CDYWXX',
+-- [已停用演示种子]   'GRP-006','信息技术','DICT-IND-002','民营','DICT-ECO-003','小型','DICT-SCALE-003',
+-- [已停用演示种子]   '成都市高新区天府大道 66 号','610000','hr@ywinfo.cn','028-63333333','孙杰','510107198411095678',0,'否'),
+-- [已停用演示种子]  ('DW000007','91320500MA1N1234X7',1,'单位','苏州工业园区职工服务中心','苏州市','320500','SZGYZG',
+-- [已停用演示种子]   'GRP-007','其他行业','DICT-IND-009','集体','DICT-ECO-002','小型','DICT-SCALE-003',
+-- [已停用演示种子]   '苏州市工业园区星湖街 218 号','215000','service@szip.gov.cn','0512-67777777','周敏','320594199202033344',1,'是'),
+-- [已停用演示种子]  ('DW000008','91610100MA7A1234X8',5,'社会团体','西安市健康行业协会','西安市','610100','XAJKXH',
+-- [已停用演示种子]   'GRP-008','其他行业','DICT-IND-009','其他','DICT-ECO-006','微型','DICT-SCALE-004',
+-- [已停用演示种子]   '西安市雁塔区科技路 12 号','710000','contact@xajk.org','029-85555555','吴涛','610113198705124567',0,'否');

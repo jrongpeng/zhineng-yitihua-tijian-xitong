@@ -612,3 +612,15 @@ UPDATE pe_dept_combo dc
 
 -- 15.5 主数据遗留：pe_exam_item 仍有 203 组同名不同编码的体检项目（如「其他」5 条），
 --      程序已按「模板内编码 > 同科室 > 编码最小」唯一择优，主数据重命名需业务确认后单独处理。
+
+-- 16. 表格列设置（按操作人员记忆显示列与列顺序）
+CREATE TABLE IF NOT EXISTS sys_table_column_pref (
+  id bigint NOT NULL AUTO_INCREMENT,
+  institution_id bigint NOT NULL DEFAULT '0',
+  user_id bigint NOT NULL,
+  page_code varchar(128) NOT NULL COMMENT '表格存储键（前端 ProTable storageKey）',
+  columns_json json DEFAULT NULL COMMENT '列设置：{visible:{prop:bool}, order:[prop]}',
+  updated_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_user_page (institution_id, user_id, page_code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='表格列设置（按操作人员记忆，V6 新增）';

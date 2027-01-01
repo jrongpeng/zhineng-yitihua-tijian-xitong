@@ -84,14 +84,9 @@ INSERT IGNORE INTO sys_unit_dict (dict_key,dict_code,dict_name,dict_id,sort_no) 
  ('industryCategory','IND08','建筑业','DICT-IND-008',80),
  ('industryCategory','IND09','其他行业','DICT-IND-009',90);
 
--- 经济类型 6 项
-INSERT IGNORE INTO sys_unit_dict (dict_key,dict_code,dict_name,dict_id,sort_no) VALUES
- ('economicType','ECO01','国有','DICT-ECO-001',10),
- ('economicType','ECO02','集体','DICT-ECO-002',20),
- ('economicType','ECO03','民营','DICT-ECO-003',30),
- ('economicType','ECO04','外资','DICT-ECO-004',40),
- ('economicType','ECO05','混合所有制','DICT-ECO-005',50),
- ('economicType','ECO06','其他','DICT-ECO-006',60);
+-- 经济类型：已改用老系统国标登记注册类型（见 unit-dict-industry-migrate.sql，22 条）。
+-- 早期演示内置的简化 6 项（国有/集体/民营/外资/混合所有制/其他）已删除，避免下拉重复，
+-- 备份见 sql/backup-eco-dict-20261228.sql。
 
 -- 企业规模 4 项（R4 普通下拉）
 INSERT IGNORE INTO sys_unit_dict (dict_key,dict_code,dict_name,dict_id,sort_no) VALUES
