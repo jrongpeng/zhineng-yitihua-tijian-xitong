@@ -103,6 +103,9 @@ public class LoginService {
         if (user.getLockUntil() != null && user.getLockUntil().isAfter(LocalDateTime.now())) {
             throw new BizException(BizCode.NO_LOGIN, "账号已锁定，请30分钟后重试");
         }
+        if (user.getStatus() == null || user.getStatus() != 1) {
+            throw new BizException(BizCode.NO_LOGIN, "账号已停用，请联系管理员");
+        }
         if (!passwordEncoder.matches(password, user.getPassword())) {
             int fail = (user.getLoginFailCount() == null ? 0 : user.getLoginFailCount()) + 1;
             User upd = new User();
@@ -233,6 +236,9 @@ public class LoginService {
         User user = userMapper.selectById(userId);
         if (user == null || (user.getIsDeleted() != null && user.getIsDeleted() != 0)) {
             throw new BizException(BizCode.NO_LOGIN, "账号不存在或已停用，请重新登录");
+        }
+        if (user.getStatus() == null || user.getStatus() != 1) {
+            throw new BizException(BizCode.NO_LOGIN, "账号已停用，请联系管理员");
         }
         if (user.getLockUntil() != null && user.getLockUntil().isAfter(LocalDateTime.now())) {
             throw new BizException(BizCode.NO_LOGIN, "账号已锁定，请30分钟后重试");
