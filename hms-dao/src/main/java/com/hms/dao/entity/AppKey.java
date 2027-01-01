@@ -36,4 +36,19 @@ public class AppKey {
 
     /** status */
     private Integer status;
+
+    /** 对接机构 */
+    private Long institutionId;
+
+    /** 外部系统：LIS / PACS / HIS / DEVICE */
+    private String systemCode;
+
+    /** 接入名称 */
+    private String appName;
+
+    /** 最近调用时间 */
+    private LocalDateTime lastUsedAt;
+
+    /** 累计调用次数 */
+    private Long callCount;
 }
