@@ -1,5 +1,6 @@
 package com.hms.admin.controller;
 
+import com.hms.admin.service.BizCodeService;
 import com.hms.common.core.R;
 import com.hms.security.context.LoginUser;
 import com.hms.security.context.LoginUserContext;
@@ -39,16 +40,23 @@ import java.util.concurrent.atomic.AtomicLong;
 public class MedicareController {
 
     private final JdbcTemplate jdbc;
+    private final BizCodeService bizCode;
     private final AtomicLong idSeq = new AtomicLong(System.currentTimeMillis());
 
-    public MedicareController(JdbcTemplate jdbc) {
+    public MedicareController(JdbcTemplate jdbc, BizCodeService bizCode) {
         this.jdbc = jdbc;
+        this.bizCode = bizCode;
     }
 
     // ==================== 通用工具 ====================
 
     private static String s(Object o, String d) { return o == null ? d : String.valueOf(o); }
-    private static int i(Object o, int d) { return o == null ? d : ((Number) o).intValue(); }
+    /** 数值兜底：前端 JSON 里 specimen_type 是 varchar 落成字符串，这里兼容 Number 与数字字符串。 */
+    private static int i(Object o, int d) {
+        if (o == null) return d;
+        if (o instanceof Number n) return n.intValue();
+        try { return (int) Double.parseDouble(String.valueOf(o).trim()); } catch (Exception e) { return d; }
+    }
     private static BigDecimal bd(Object o) {
         if (o == null) return BigDecimal.ZERO;
         return new BigDecimal(String.valueOf(o));
@@ -242,7 +250,7 @@ public class MedicareController {
                 "CASE p.sex_flag WHEN '1' THEN '男' WHEN '2' THEN '女' ELSE '' END AS sex_name, " +
                 "i.specimen_type AS sample_type, i.exec_dept_name AS hospital_department_name, " +
                 "CASE i.specimen_type WHEN 1 THEN '血' WHEN 2 THEN '尿' WHEN 3 THEN '便' ELSE '其他' END AS sample_type_name, " +
-                "CASE i.specimen_type WHEN 2 THEN '尿杯' WHEN 3 THEN '便盒' ELSE '紫管' END AS container_name " +
+                "IFNULL(i.container_name, CASE i.specimen_type WHEN 2 THEN '尿杯' WHEN 3 THEN '便盒' WHEN 1 THEN '紫管' ELSE '' END) AS container_name " +
                 "FROM pe_order_item oi JOIN pe_exam_order o ON o.order_id=oi.order_id " +
                 "LEFT JOIN pe_person p ON CAST(p.person_id AS CHAR)=CAST(o.person_id AS CHAR) " +
                 "JOIN pe_combo_item ci ON ci.combo_code=oi.source_id " +
@@ -270,7 +278,6 @@ public class MedicareController {
         if (items == null || items.isEmpty()) return R.fail("400", "请选择待采集项目");
         String collectBy = s(body.get("collectBy"), operator());
         String collectTime = s(body.get("collectTime"), now());
-        String prefix = new SimpleDateFormat("yyMMdd").format(new Date());
         int ok = 0;
         List<Long> sampleIds = new ArrayList<>();
         for (Map<String, Object> it : items) {
@@ -284,7 +291,7 @@ public class MedicareController {
                 int st = i(it.get("sampleType"), 4);
                 String container = s(it.get("containerName"), "紫管");
                 long sid = nextId();
-                String sampleNo = nextSampleNo(prefix, st);
+                String sampleNo = bizCode.nextSampleBarcode(st);
                 jdbc.update("INSERT INTO pe_sample (sample_id,sample_no,barcode,sample_type,sample_type_name,container_name," +
                                 "person_id,exam_no,person_name,sex_name,age,org_name,collect_status,collect_status_name," +
                                 "collect_by,collect_time,create_time) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
@@ -318,8 +325,8 @@ public class MedicareController {
                 int n;
                 if ("send".equals(action)) {
                     // 仅已确认(2)可送检 -> 3
-                    n = jdbc.update("UPDATE pe_sample SET collect_status=3, collect_status_name='已送检', send_time=? " +
-                            "WHERE sample_id=? AND collect_status=2", now(), id);
+                    n = jdbc.update("UPDATE pe_sample SET collect_status=3, collect_status_name='已送检', send_by=?, send_time=? " +
+                            "WHERE sample_id=? AND collect_status=2", operator(), now(), id);
                 } else if ("cancel".equals(action)) {
                     // 作废：记录原因 -> 9
                     n = jdbc.update("UPDATE pe_sample SET collect_status=9, collect_status_name='已作废', remark=? " +
@@ -360,18 +367,6 @@ public class MedicareController {
     @Operation(summary = "样本关联项目")
     public R<List<Map<String, Object>>> sampleItems(@PathVariable String id) {
         return R.ok(mapRows(rows("SELECT * FROM pe_sample_item WHERE sample_id=? ORDER BY sample_item_id", id)));
-    }
-
-    private String nextSampleNo(String prefix, int type) {
-        // 当日流水：取当日同类型最大号 +1（简单可靠，避免额外表）
-        Long max = jdbc.queryForObject("SELECT MAX(sample_no) FROM pe_sample WHERE sample_no LIKE ?",
-                Long.class, prefix + type + "%");
-        long seq = 1;
-        if (max != null) {
-            String s = String.valueOf(max);
-            if (s.length() >= 10) { try { seq = Long.parseLong(s.substring(s.length() - 4)) + 1; } catch (Exception ignored) { } }
-        }
-        return prefix + type + String.format("%04d", seq % 10000);
     }
 
     private static String sampleTypeName(int t) {

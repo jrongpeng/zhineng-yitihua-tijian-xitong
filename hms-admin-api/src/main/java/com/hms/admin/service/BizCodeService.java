@@ -39,6 +39,19 @@ public class BizCodeService {
         return next("DT", "DT", 6);
     }
 
+    /**
+     * 样本条码 / 样本号：BC + yyMMdd + 样本类型 1 位 + 5 位流水，如 BC270101100001。
+     *
+     * <p>按「日 + 样本类型」独立流水，同一天不同类型不会互相占号；
+     * 全大写字母与数字，Code39/Code128 均可直接打印识别。</p>
+     */
+    public String nextSampleBarcode(int sampleType) {
+        String day = new SimpleDateFormat("yyMMdd").format(new Date());
+        int type = sampleType <= 0 || sampleType > 9 ? 4 : sampleType;
+        String key = "BC" + day + type;
+        return next(key, key, 5);
+    }
+
     /** 预览下一个合同编号（不占号），用于页面无合同时的占位显示。 */
     public String peekContractNo() {
         String yy = new SimpleDateFormat("yy").format(new Date());
