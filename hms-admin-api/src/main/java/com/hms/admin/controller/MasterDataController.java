@@ -99,7 +99,7 @@ public class MasterDataController {
                 "deptName", "dept_name", "categoryFlag", "category_flag", "itemTypeFlag", "item_type_flag",
                 "resultType", "result_type", "unit", "unit", "refLow", "ref_low", "refHigh", "ref_high",
                 "refRange", "ref_range", "defaultResult", "default_result", "specimenType", "specimen_type",
-                "clinicalSign", "clinical_sign", "price", "price", "execDeptId", "exec_dept_id",
+                "containerName", "container_name", "clinicalSign", "clinical_sign", "price", "price", "execDeptId", "exec_dept_id",
                 "execDeptName", "exec_dept_name", "sexFlag", "sex_flag", "sortNo", "sort_no",
                 "statusFlag", "status_flag", "remark", "remark", "optionsJson", "options_json",
                 "referencedCount", "referencedCount", "creator", "creator", "createTime", "create_time",
