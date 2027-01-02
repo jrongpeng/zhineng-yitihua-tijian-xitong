@@ -39,31 +39,26 @@ public class CReportController {
 
     private static final Logger log = LoggerFactory.getLogger(CReportController.class);
 
-    /** 令牌有效期（毫秒）：30 分钟。 */
-    private static final long TOKEN_TTL = 30 * 60 * 1000L;
     /** 连续失败上限与锁定时长。 */
     private static final int MAX_FAIL = 5;
     private static final long LOCK_MS = 10 * 60 * 1000L;
 
-    /** token -> {no, expireAt, hits} */
-    private static final Map<String, long[]> GUARD = new ConcurrentHashMap<>();
-    private static final Map<String, Token> TOKENS = new ConcurrentHashMap<>();
     /** no -> {failCount, lockedUntil}；失败清零后移除。 */
     private static final Map<String, long[]> FAILS = new ConcurrentHashMap<>();
 
     private final JdbcTemplate jdbc;
     private final PdfTemplateService pdfTemplateService;
     private final com.hms.admin.service.report.PersonalReportDataService personalReportDataService;
+    private final com.hms.admin.service.cend.CReportTokenStore tokenStore;
 
     public CReportController(JdbcTemplate jdbc,
                              PdfTemplateService pdfTemplateService,
-                             com.hms.admin.service.report.PersonalReportDataService personalReportDataService) {
+                             com.hms.admin.service.report.PersonalReportDataService personalReportDataService,
+                             com.hms.admin.service.cend.CReportTokenStore tokenStore) {
         this.jdbc = jdbc;
         this.pdfTemplateService = pdfTemplateService;
         this.personalReportDataService = personalReportDataService;
-    }
-
-    private record Token(String no, long expireAt) {
+        this.tokenStore = tokenStore;
     }
 
     /** 身份校验：体检号 + 手机号后四位 → 查询令牌。 */
@@ -111,15 +106,13 @@ public class CReportController {
         }
         FAILS.remove(no);
 
-        String token = UUID.randomUUID().toString().replace("-", "");
-        TOKENS.put(token, new Token(no, now + TOKEN_TTL));
-        GUARD.put(token, new long[]{now + TOKEN_TTL, 0});
+        String token = tokenStore.issue(no);
         cleanup(now);
 
         Map<String, Object> out = new LinkedHashMap<>();
         Map<String, Object> rep = reportOf(no);
         out.put("token", token);
-        out.put("expireIn", TOKEN_TTL / 1000);
+        out.put("expireIn", com.hms.admin.service.cend.CReportTokenStore.TTL_MS / 1000);
         out.put("no", no);
         out.put("nameMasked", maskName(str(p.get("name"))));
         out.put("sex", "2".equals(str(p.get("sex_flag"))) ? "女" : "男");
@@ -237,13 +230,7 @@ public class CReportController {
 
     /** 令牌 → 体检号；过期或不存在返回 null。 */
     private String validNo(String token) {
-        if (token == null || token.isEmpty()) return null;
-        Token t = TOKENS.get(token);
-        if (t == null || t.expireAt() < System.currentTimeMillis()) {
-            TOKENS.remove(token);
-            return null;
-        }
-        return t.no();
+        return tokenStore.noOf(token);
     }
 
     /**
@@ -307,11 +294,8 @@ public class CReportController {
         return h == null || h.isEmpty() ? String.valueOf(req.getRemoteAddr()) : h.split(",")[0].trim();
     }
 
-    /** 清理过期令牌，避免长期运行内存增长。 */
+    /** 令牌池自行清理过期令牌；此处只清理失败计数与锁。 */
     private void cleanup(long now) {
-        if (TOKENS.size() < 5000) return;
-        TOKENS.entrySet().removeIf(e -> e.getValue().expireAt() < now);
-        GUARD.keySet().removeIf(k -> GUARD.get(k)[0] < now);
         FAILS.entrySet().removeIf(e -> e.getValue()[1] > 0 && e.getValue()[1] < now);
     }
 

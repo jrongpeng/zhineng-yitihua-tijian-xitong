@@ -91,6 +91,9 @@ public class SysParamService {
     /** C 端交付形态：MINIAPP 小程序 / MP_H5 公众号 H5 / H5 独立 H5。 */
     public static final String KEY_CEND_MODE = "c.end.mode";
     public static final String KEY_CEND_APPID = "c.end.appid";
+    public static final String KEY_CEND_SECRET = "c.end.appsecret";
+    /** 微信授权联调通道：1=允许用模拟 openid 跑通绑定链路（生产必须为 0）。 */
+    public static final String KEY_CEND_DEV = "c.end.dev";
     public static final String KEY_CEND_BASE_URL = "c.end.base_url";
     public static final List<String> CEND_MODES = List.of("MINIAPP", "MP_H5", "H5");
     public static final String DEFAULT_CEND_MODE = "MP_H5";
@@ -182,8 +185,12 @@ public class SysParamService {
                 DEFAULT_CEND_MODE, "cend",
                 "MINIAPP 微信小程序；MP_H5 公众号 H5；H5 独立 H5（扫码或短信链接进入，无需关注）",
                 true, CEND_MODES));
-        DEFS.put(KEY_CEND_APPID, new ParamDef("小程序 AppID", "string",
-                "", "cend", "c.end.mode=MINIAPP 时必填，需已备案的小程序 AppID", true, null));
+        DEFS.put(KEY_CEND_APPID, new ParamDef("小程序/公众号 AppID", "string",
+                "", "cend", "MINIAPP（小程序）或 MP_H5（公众号）时必填；测试号 AppID 也可用于联调", true, null));
+        DEFS.put(KEY_CEND_SECRET, new ParamDef("AppSecret", "string",
+                "", "cend", "与 AppID 配对的密钥，仅服务端使用；公众号网页授权与小程序 code2Session 都需要", true, null));
+        DEFS.put(KEY_CEND_DEV, new ParamDef("微信授权联调通道", "enum",
+                "0", "cend", "1=允许模拟 openid 跑通绑定链路，仅用于本地联调；生产环境必须为 0", true, List.of("0", "1")));
         DEFS.put(KEY_CEND_BASE_URL, new ParamDef("C 端对外地址", "string",
                 "", "cend", "公众号 H5 / 独立 H5 的对外访问域名，短信与报告二维码按此拼接链接", true, null));
     }
