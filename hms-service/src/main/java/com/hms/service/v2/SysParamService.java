@@ -81,6 +81,20 @@ public class SysParamService {
     public static final List<String> SETTLE_CHARGE_MODES = List.of("BOTH", "SEPARATE");
     public static final String DEFAULT_SETTLE_CHARGE_MODE = "BOTH";
 
+    /** 电子签名/签章模式：GM 国密 / RSA / THIRD 第三方签章服务商。 */
+    public static final String KEY_SIGN_MODE = "sign.mode";
+    public static final String KEY_SIGN_PROVIDER = "sign.provider";
+    public static final String KEY_SIGN_CERT_ALIAS = "sign.cert.alias";
+    public static final List<String> SIGN_MODES = List.of("GM", "RSA", "THIRD");
+    public static final String DEFAULT_SIGN_MODE = "RSA";
+
+    /** C 端交付形态：MINIAPP 小程序 / MP_H5 公众号 H5 / H5 独立 H5。 */
+    public static final String KEY_CEND_MODE = "c.end.mode";
+    public static final String KEY_CEND_APPID = "c.end.appid";
+    public static final String KEY_CEND_BASE_URL = "c.end.base_url";
+    public static final List<String> CEND_MODES = List.of("MINIAPP", "MP_H5", "H5");
+    public static final String DEFAULT_CEND_MODE = "MP_H5";
+
     /** 默认机构 ID：与 V2Controller.DEFAULT_INST、sys_param.institution_id 默认值保持一致。 */
     public static final long DEFAULT_INSTITUTION_ID = 1000000000000000001L;
 
@@ -155,6 +169,23 @@ public class SysParamService {
                 "BOTH 结算+收费：登记收费界面显示收费方式，点「收费」同时写结算表(exam_settlement)与收费表(pe_payment)；"
                         + "SEPARATE 结算收费分开：该界面只显示结算信息与开票信息，收费由收费台单独完成",
                 true, SETTLE_CHARGE_MODES));
+        DEFS.put(KEY_SIGN_MODE, new ParamDef("电子签名/签章模式", "enum",
+                DEFAULT_SIGN_MODE, "sign",
+                "GM 国密（SM2/SM3，自签或 CA 证书）；RSA RSA-2048 + SHA-256；THIRD 第三方签章服务商"
+                        + "（配合 sign.provider 与 sign.cert.alias 使用）",
+                true, SIGN_MODES));
+        DEFS.put(KEY_SIGN_PROVIDER, new ParamDef("第三方签章服务商", "string",
+                "", "sign", "sign.mode=THIRD 时生效：服务商名称或接口标识（如 e签宝、法大大），留空表示未接入", true, null));
+        DEFS.put(KEY_SIGN_CERT_ALIAS, new ParamDef("签名证书别名", "string",
+                "", "sign", "国密/RSA 证书在密钥库（KeyStore）中的别名；第三方签章可留空", true, null));
+        DEFS.put(KEY_CEND_MODE, new ParamDef("C 端交付形态", "enum",
+                DEFAULT_CEND_MODE, "cend",
+                "MINIAPP 微信小程序；MP_H5 公众号 H5；H5 独立 H5（扫码或短信链接进入，无需关注）",
+                true, CEND_MODES));
+        DEFS.put(KEY_CEND_APPID, new ParamDef("小程序 AppID", "string",
+                "", "cend", "c.end.mode=MINIAPP 时必填，需已备案的小程序 AppID", true, null));
+        DEFS.put(KEY_CEND_BASE_URL, new ParamDef("C 端对外地址", "string",
+                "", "cend", "公众号 H5 / 独立 H5 的对外访问域名，短信与报告二维码按此拼接链接", true, null));
     }
 
     /** 是否为已知参数键（持久化装载时用于过滤脏键）。 */
