@@ -927,6 +927,10 @@ public class V2Controller {
     public R<List<Map<String, Object>>> contractList(@RequestParam(required = false) String companyId,
                                                      @RequestParam(required = false) Integer status,
                                                      @RequestParam(required = false) String keyword) {
+        List<Map<String, Object>> rows = persist.listContracts(companyId, status, keyword);
+        if (!rows.isEmpty()) {
+            return R.ok(rows);
+        }
         return R.ok(store.contracts.stream()
                 .filter(c -> companyId == null || companyId.isBlank() || companyId.equals(str(c.get("companyId"), "")))
                 .filter(c -> status == null || status.equals(intValOr(c.get("status"), 0)))
@@ -937,30 +941,36 @@ public class V2Controller {
     }
 
     @GetMapping("/group-contract/{id}")
-    @Operation(summary = "合同详情（套餐列表 + 名单）")
+    @Operation(summary = "合同详情（套餐列表 + 名单，以库表为准）")
     public R<Map<String, Object>> contractDetail(@PathVariable String id) {
+        Map<String, Object> detail = persist.contractDetail(id);
+        if (detail != null) {
+            return R.ok(detail);
+        }
         Map<String, Object> c = store.contracts.stream()
                 .filter(x -> id.equals(str(x.get("id"), ""))).findFirst().orElse(null);
         if (c == null) return R.fail(BizCode.PARAM_NOT_FOUND, "合同不存在");
-        Map<String, Object> detail = new LinkedHashMap<>(c);
-        detail.put("packages", store.contractPackages.getOrDefault(id, List.of()));
-        detail.put("rosters", store.rosters.getOrDefault(id, List.of()));
-        return R.ok(detail);
+        Map<String, Object> fallback = new LinkedHashMap<>(c);
+        fallback.put("packages", store.contractPackages.getOrDefault(id, List.of()));
+        fallback.put("rosters", store.rosters.getOrDefault(id, List.of()));
+        return R.ok(fallback);
     }
 
     @PostMapping("/group-contract/save")
-    @Operation(summary = "新建/编辑团体合同")
+    @Operation(summary = "新建/编辑团体合同（落 grp_contract）")
     public R<Map<String, Object>> contractSave(@RequestBody Map<String, Object> body) {
         String id = str(body.get("id"), "");
         Map<String, Object> c;
         if (id.isEmpty()) {
             c = new LinkedHashMap<>();
-            c.put("id", String.valueOf(store.nextId()));
-            c.put("contractNo", "HT-" + LocalDateTime.now().getYear() + "-" + store.nextId());
+            long newId = store.nextId();
+            c.put("id", String.valueOf(newId));
+            c.put("contractNo", "HT-" + LocalDateTime.now().getYear() + "-" + newId);
             store.contracts.add(0, c);
         } else {
             c = store.contracts.stream().filter(x -> id.equals(str(x.get("id"), "")))
                     .findFirst().orElse(new LinkedHashMap<>());
+            c.put("id", id);
         }
         c.put("contractName", str(body.get("contractName"), "新建团体合同"));
         c.put("companyId", str(body.get("companyId"), "1000000000000000101"));
@@ -971,6 +981,11 @@ public class V2Controller {
         int status = intValOr(body.get("status"), 1);
         c.put("status", status);
         c.put("statusName", status == 1 ? "启用" : status == 2 ? "冻结" : "作废");
+        try {
+            persist.saveContract(c);
+        } catch (Exception e) {
+            return R.fail(BizCode.BIZ_ERROR, "合同保存失败：" + e.getMessage());
+        }
         log(body, "group-contract", "contract.save", "保存团体合同 " + c.get("contractNo"));
         return R.ok(c);
     }
@@ -980,11 +995,15 @@ public class V2Controller {
     public R<Boolean> contractStatus(@RequestBody Map<String, Object> body) {
         String id = str(body.get("id"), "");
         int status = intValOr(body.get("status"), 1);
+        int hit = persist.updateContractStatus(id, status);
         for (Map<String, Object> c : store.contracts) {
             if (id.equals(str(c.get("id"), ""))) {
                 c.put("status", status);
                 c.put("statusName", status == 1 ? "启用" : status == 2 ? "冻结" : "作废");
             }
+        }
+        if (hit == 0) {
+            return R.fail(BizCode.PARAM_NOT_FOUND, "合同不存在：" + id);
         }
         log(body, "group-contract", "contract.status", "变更合同状态 " + id + " -> " + status);
         return R.ok(true);
@@ -998,43 +1017,120 @@ public class V2Controller {
                 "columns", List.of("姓名", "证件号", "手机号", "部门", "套餐名称")));
     }
 
+    @GetMapping("/group-contract/package/list")
+    @Operation(summary = "合同套餐列表（读 grp_contract_package）")
+    public R<List<Map<String, Object>>> contractPackageList(@RequestParam String contractId) {
+        Long cid = asLong(contractId);
+        if (cid == null) {
+            return R.fail(BizCode.PARAM_ERROR, "contractId 非法");
+        }
+        return R.ok(persist.listContractPackages(cid));
+    }
+
+    @GetMapping("/group-contract/package/options")
+    @Operation(summary = "全院可用套餐（合同配套餐、名单手工配对下拉用）")
+    public R<List<Map<String, Object>>> contractPackageOptions() {
+        List<Map<String, Object>> rows = persist.listActivePackages();
+        if (!rows.isEmpty()) {
+            return R.ok(rows);
+        }
+        return R.ok(store.kbPackages.stream()
+                .map(p -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("packageId", str(p.get("id"), ""));
+                    m.put("packageName", str(p.get("name"), ""));
+                    m.put("price", p.get("price"));
+                    m.put("examTypeName", str(p.get("examType"), ""));
+                    return m;
+                }).collect(Collectors.toList()));
+    }
+
+    @PostMapping("/group-contract/package/save")
+    @Operation(summary = "合同套餐保存（增改，落 grp_contract_package）")
+    public R<Map<String, Object>> contractPackageSave(@RequestBody Map<String, Object> body) {
+        Map<String, Object> saved;
+        try {
+            saved = persist.saveContractPackage(body);
+        } catch (Exception e) {
+            return R.fail(BizCode.BIZ_ERROR, "合同套餐保存失败：" + e.getMessage());
+        }
+        String contractId = str(body.get("contractId"), "");
+        List<Map<String, Object>> list = store.contractPackages.computeIfAbsent(contractId, k -> new ArrayList<>());
+        list.removeIf(p -> str(p.get("id"), "").equals(str(saved.get("id"), "")));
+        list.add(saved);
+        log(body, "group-contract", "contract.package.save",
+                "合同 " + contractId + " 保存套餐 " + saved.get("packageName"));
+        return R.ok(saved);
+    }
+
+    @PostMapping("/group-contract/package/delete")
+    @Operation(summary = "合同套餐删除（逻辑删）")
+    public R<Boolean> contractPackageDelete(@RequestBody Map<String, Object> body) {
+        String id = str(body.get("id"), "");
+        int hit = persist.deleteContractPackage(id);
+        if (hit == 0) {
+            return R.fail(BizCode.PARAM_NOT_FOUND, "套餐行不存在：" + id);
+        }
+        log(body, "group-contract", "contract.package.delete", "删除合同套餐行 " + id);
+        return R.ok(true);
+    }
+
     @PostMapping("/roster/import")
     @Operation(summary = "名单导入：按证件号复用档案，套餐名完全一致自动分配")
     public R<Map<String, Object>> rosterImport(@RequestBody Map<String, Object> body) {
         String contractId = str(body.get("contractId"), "");
+        if (contractId.isBlank()) {
+            return R.fail(BizCode.PARAM_ERROR, "请先选择合同");
+        }
         List<Map<String, Object>> rows = maps(body.get("rows"));
-        List<Map<String, Object>> packages = store.contractPackages.getOrDefault(contractId, List.of());
-        List<String> names = packages.stream().map(p -> str(p.get("packageName"), "")).collect(Collectors.toList());
-        List<Map<String, Object>> existing = store.rosters.computeIfAbsent(contractId,
-                k -> new java.util.concurrent.CopyOnWriteArrayList<>());
-        Set<String> cards = existing.stream().map(r -> str(r.get("idCard"), "")).collect(Collectors.toSet());
+        // 合同套餐以库为准；合同尚未配套餐时回退全院可用套餐名做词典
+        List<Map<String, Object>> packages = persist.listContractPackages(asLong(contractId));
+        if (packages.isEmpty()) {
+            packages = store.contractPackages.getOrDefault(contractId, List.of());
+        }
+        List<String> names = packages.stream().map(p -> str(p.get("packageName"), ""))
+                .filter(s -> !s.isBlank()).collect(Collectors.toList());
+        if (names.isEmpty()) {
+            names = persist.listActivePackageNames();
+        }
+        // 已导入名单以库为准（重启不丢）
+        List<Map<String, Object>> existingInDb = persist.listRoster(asLong(contractId));
+        Set<String> cards = existingInDb.stream().map(r -> str(r.get("idCard"), "")).collect(Collectors.toSet());
+        List<Map<String, Object>> inserted = new ArrayList<>();
         int auto = 0, pending = 0, reused = 0;
         for (Map<String, Object> row : rows) {
             String card = str(row.get("idCard"), "");
             String pkgName = str(row.get("packageName"), "");
             V2RuleService.MatchResult m = V2RuleService.matchPackage(pkgName, names);
             Map<String, Object> r = new LinkedHashMap<>();
-            r.put("id", "R-" + store.nextId());
+            r.put("id", String.valueOf(store.nextId()));
             r.put("name", str(row.get("name"), "-"));
             r.put("idCard", card);
             r.put("deptName", str(row.get("deptName"), ""));
+            r.put("phone", str(row.get("phone"), ""));
             r.put("packageName", pkgName);
             r.put("matchStatus", m.auto() ? 1 : 3);
             r.put("matchStatusName", m.auto() ? "自动匹配" : "待配对");
             r.put("matchedPackageId", m.auto() ? pkgName : null);
-            boolean reuse = cards.contains(card);
+            boolean reuse = !card.isBlank() && cards.contains(card);
             r.put("archiveNo", reuse ? "复用档案" : "DA" + store.nextId());
             r.put("matchUserName", null);
             r.put("matchTime", null);
-            existing.add(r);
+            inserted.add(r);
             cards.add(card);
             if (m.auto()) auto++; else pending++;
             if (reuse) reused++;
         }
+        try {
+            persist.insertRosterRows(asLong(contractId), inserted);
+        } catch (Exception e) {
+            return R.fail(BizCode.BIZ_ERROR, "名单落库失败：" + e.getMessage());
+        }
+        List<Map<String, Object>> saved = persist.listRoster(asLong(contractId));
         log(body, "group-contract", "roster.import",
                 "导入名单 " + rows.size() + " 行，自动匹配 " + auto + "，待配对 " + pending);
         return R.ok(Map.of("total", rows.size(), "autoMatched", auto,
-                "pending", pending, "reused", reused, "rows", existing));
+                "pending", pending, "reused", reused, "rows", saved));
     }
 
     @PostMapping("/roster/match")
@@ -1043,19 +1139,26 @@ public class V2Controller {
         String contractId = str(body.get("contractId"), "");
         String rowId = str(body.get("rowId"), "");
         String pkgName = str(body.get("packageName"), "");
+        String userName = str(body.get("userName"), "管理员");
+        int hit = persist.matchRosterRow(contractId, rowId, pkgName, userName);
         for (Map<String, Object> r : store.rosters.getOrDefault(contractId, List.of())) {
             if (rowId.equals(str(r.get("id"), ""))) {
                 r.put("matchedPackageId", pkgName);
                 r.put("matchStatus", 2);
                 r.put("matchStatusName", "手工配对");
                 r.put("packageName", pkgName);
-                r.put("matchUserName", str(body.get("userName"), "管理员"));
+                r.put("matchUserName", userName);
                 r.put("matchTime", now());
-                log(body, "group-contract", "roster.match", "手工配对 " + rowId + " -> " + pkgName);
-                return R.ok(r);
             }
         }
-        return R.fail(BizCode.PARAM_NOT_FOUND, "名单行不存在");
+        if (hit == 0) {
+            return R.fail(BizCode.PARAM_NOT_FOUND, "名单行不存在");
+        }
+        Map<String, Object> row = persist.listRoster(asLong(contractId)).stream()
+                .filter(r -> rowId.equals(str(r.get("id"), ""))).findFirst().orElse(null);
+        log(body, "group-contract", "roster.match", "手工配对 " + rowId + " -> " + pkgName);
+        return row == null ? R.ok(Map.of("id", rowId, "packageName", pkgName))
+                : R.ok(row);
     }
 
     // ==================== 9. 知识库维护二级三页（按院区权限） ====================
@@ -1216,6 +1319,18 @@ public class V2Controller {
 
     private long inst(Long id) {
         return id == null ? DEFAULT_INST : id;
+    }
+
+    /** 字符串 id 转 Long（合同/名单主键），非法返回 null。 */
+    private static Long asLong(String s) {
+        if (s == null || s.isBlank()) {
+            return null;
+        }
+        try {
+            return Long.parseLong(s.trim());
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private String key(String a, String b) {

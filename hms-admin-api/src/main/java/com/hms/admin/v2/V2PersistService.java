@@ -245,7 +245,295 @@ public class V2PersistService {
         });
     }
 
+    // ==================== 团体合同 / 合同套餐 / 名单 ====================
+
+    /** 合同列表（库为准，支持团体客户、状态、关键字过滤）。 */
+    public List<Map<String, Object>> listContracts(String companyId, Integer status, String keyword) {
+        StringBuilder sql = new StringBuilder("SELECT id,contract_no,contract_name,company_id,company_name,"
+                + "start_date,end_date,status,exam_type FROM grp_contract WHERE is_deleted=0");
+        List<Object> args = new ArrayList<>();
+        if (companyId != null && !companyId.isBlank()) {
+            sql.append(" AND company_id=?");
+            args.add(parseLong(companyId));
+        }
+        if (status != null) {
+            sql.append(" AND status=?");
+            args.add(status);
+        }
+        if (keyword != null && !keyword.isBlank()) {
+            sql.append(" AND (contract_name LIKE ? OR contract_no LIKE ? OR company_name LIKE ?)");
+            String like = "%" + keyword + "%";
+            args.add(like);
+            args.add(like);
+            args.add(like);
+        }
+        sql.append(" ORDER BY id DESC LIMIT 500");
+        return jdbc.query(sql.toString(), args.toArray(), (rs, i) -> contractMap(rs));
+    }
+
+    private Map<String, Object> contractMap(java.sql.ResultSet rs) throws java.sql.SQLException {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", String.valueOf(rs.getLong("id")));
+        m.put("contractNo", rs.getString("contract_no"));
+        m.put("contractName", rs.getString("contract_name"));
+        m.put("companyId", String.valueOf(rs.getLong("company_id")));
+        m.put("companyName", rs.getString("company_name"));
+        m.put("startDate", rs.getString("start_date"));
+        m.put("endDate", rs.getString("end_date"));
+        int st = rs.getInt("status");
+        m.put("status", st);
+        m.put("statusName", st == 1 ? "启用" : st == 2 ? "冻结" : "作废");
+        m.put("examType", rs.getString("exam_type"));
+        return m;
+    }
+
+    /** 合同详情：合同 + 套餐 + 名单。 */
+    public Map<String, Object> contractDetail(String id) {
+        Long cid = parseLong(id);
+        if (cid == null) {
+            return null;
+        }
+        List<Map<String, Object>> one = jdbc.query(
+                "SELECT id,contract_no,contract_name,company_id,company_name,start_date,end_date,status,exam_type "
+                        + "FROM grp_contract WHERE id=? AND is_deleted=0", new Object[]{cid},
+                (rs, i) -> contractMap(rs));
+        if (one.isEmpty()) {
+            return null;
+        }
+        Map<String, Object> detail = new LinkedHashMap<>(one.get(0));
+        detail.put("packages", listContractPackages(cid));
+        detail.put("rosters", listRoster(cid));
+        return detail;
+    }
+
+    /** 合同套餐列表。 */
+    public List<Map<String, Object>> listContractPackages(Long contractId) {
+        return jdbc.query("SELECT id,package_id,package_name,exam_type,price,share_scope FROM grp_contract_package "
+                        + "WHERE contract_id=? AND is_deleted=0 ORDER BY id", new Object[]{contractId},
+                (rs, i) -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("id", String.valueOf(rs.getLong("id")));
+                    m.put("packageId", String.valueOf(rs.getLong("package_id")));
+                    m.put("packageName", rs.getString("package_name"));
+                    m.put("examType", rs.getString("exam_type"));
+                    m.put("price", rs.getBigDecimal("price"));
+                    m.put("shareScope", rs.getInt("share_scope"));
+                    m.put("shareScopeName", rs.getInt("share_scope") == 1 ? "分院独享" : "全院共享");
+                    return m;
+                });
+    }
+
+    /** 保存合同（按 id 幂等；contract_no 唯一）。 */
+    public Map<String, Object> saveContract(Map<String, Object> c) {
+        Long id = parseLong(str(c.get("id"), ""));
+        if (id == null) {
+            throw new IllegalArgumentException("合同 id 不能为空");
+        }
+        String companyId = str(c.get("companyId"), "0");
+        String start = str(c.get("startDate"), "2027-01-01");
+        String end = str(c.get("endDate"), "2027-12-31");
+        if (start.isBlank()) {
+            start = "2027-01-01";
+        }
+        if (end.isBlank()) {
+            end = "2027-12-31";
+        }
+        try {
+            jdbc.update("INSERT INTO grp_contract(id,institution_id,company_id,contract_no,contract_name,company_name,"
+                            + "start_date,end_date,status,exam_type,created_by,created_at) "
+                            + "VALUES(?,?,?,?,?,?,?,?,?,?,?,NOW()) "
+                            + "ON DUPLICATE KEY UPDATE contract_name=VALUES(contract_name),company_name=VALUES(company_name),"
+                            + "start_date=VALUES(start_date),end_date=VALUES(end_date),status=VALUES(status),"
+                            + "exam_type=VALUES(exam_type),updated_at=NOW()",
+                    id, INST, parseLong(companyId) == null ? 0L : parseLong(companyId),
+                    str(c.get("contractNo"), "HT-" + java.time.LocalDate.now().getYear() + "-" + id),
+                    str(c.get("contractName"), "新建团体合同"), str(c.get("companyName"), ""),
+                    start, end, intv(c.get("status"), 1), str(c.get("examType"), "HEALTH"), 0L);
+        } catch (Exception e) {
+            LOG.error("[V2-PERSIST] 合同落库失败 {}：{}", id, e.getMessage(), e);
+            throw new IllegalStateException("合同落库失败：" + e.getMessage(), e);
+        }
+        return c;
+    }
+
+    /** 合同状态变更。 */
+    public int updateContractStatus(String id, int status) {
+        Long cid = parseLong(id);
+        if (cid == null) {
+            return 0;
+        }
+        return jdbc.update("UPDATE grp_contract SET status=?, updated_at=NOW() WHERE id=? AND is_deleted=0", status, cid);
+    }
+
+    /** 名单批量落库（导入）。 */
+    public void insertRosterRows(Long contractId, List<Map<String, Object>> rows) {
+        if (rows == null || rows.isEmpty()) {
+            return;
+        }
+        List<Object[]> batch = new ArrayList<>();
+        for (Map<String, Object> r : rows) {
+            Long rid = parseLong(str(r.get("id"), ""));
+            batch.add(new Object[]{
+                    rid == null ? idWorker.nextId() : rid,
+                    contractId,
+                    str(r.get("name"), ""), str(r.get("idCard"), ""), str(r.get("deptName"), ""),
+                    str(r.get("phone"), ""), str(r.get("packageName"), ""),
+                    intv(r.get("matchStatus"), 3), str(r.get("matchedPackageId"), null),
+                    str(r.get("archiveNo"), "")
+            });
+        }
+        try {
+            jdbc.batchUpdate("INSERT INTO grp_contract_roster(id,contract_id,name,id_card,dept_name,phone,"
+                    + "package_name,match_status,matched_package_id,archive_no,created_at) "
+                    + "VALUES(?,?,?,?,?,?,?,?,?,?,NOW()) "
+                    + "ON DUPLICATE KEY UPDATE package_name=VALUES(package_name),match_status=VALUES(match_status),"
+                    + "matched_package_id=VALUES(matched_package_id)", batch);
+        } catch (Exception e) {
+            LOG.error("[V2-PERSIST] 名单落库失败 {}：{}", contractId, e.getMessage(), e);
+            throw new IllegalStateException("名单落库失败：" + e.getMessage(), e);
+        }
+    }
+
+    /** 名单手工配对。 */
+    public int matchRosterRow(String contractId, String rowId, String packageName, String userName) {
+        Long rid = parseLong(rowId);
+        Long cid = parseLong(contractId);
+        if (rid == null || cid == null) {
+            return 0;
+        }
+        return jdbc.update("UPDATE grp_contract_roster SET matched_package_id=?, package_name=?, match_status=2, "
+                        + "match_user_name=?, match_time=NOW() WHERE id=? AND contract_id=? AND is_deleted=0",
+                packageName, packageName, userName, rid, cid);
+    }
+
+    /** 合同名单列表。 */
+    public List<Map<String, Object>> listRoster(Long contractId) {
+        return jdbc.query("SELECT id,name,id_card,dept_name,phone,package_name,match_status,matched_package_id,"
+                        + "archive_no,match_user_name,match_time FROM grp_contract_roster "
+                        + "WHERE contract_id=? AND is_deleted=0 ORDER BY id", new Object[]{contractId},
+                (rs, i) -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("id", String.valueOf(rs.getLong("id")));
+                    m.put("name", rs.getString("name"));
+                    m.put("idCard", rs.getString("id_card"));
+                    m.put("deptName", rs.getString("dept_name"));
+                    m.put("phone", rs.getString("phone"));
+                    m.put("packageName", rs.getString("package_name"));
+                    int st = rs.getInt("match_status");
+                    m.put("matchStatus", st);
+                    m.put("matchStatusName", st == 1 ? "自动匹配" : st == 2 ? "手工配对" : "待配对");
+                    m.put("matchedPackageId", rs.getString("matched_package_id"));
+                    m.put("archiveNo", rs.getString("archive_no"));
+                    m.put("matchUserName", rs.getString("match_user_name"));
+                    m.put("matchTime", fmt(rs.getTimestamp("match_time")));
+                    return m;
+                });
+    }
+
+    /** 该证件号在名单里是否已存在（导入复用档案计数用）。 */
+    public boolean rosterCardExists(Long contractId, String idCard) {
+        if (idCard == null || idCard.isBlank()) {
+            return false;
+        }
+        Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM grp_contract_roster "
+                + "WHERE contract_id=? AND id_card=? AND is_deleted=0", Integer.class, contractId, idCard);
+        return n != null && n > 0;
+    }
+
+    /** 全院可用套餐名（合同未配套餐时，名单自动匹配的兜底词典）。 */
+    public List<String> listActivePackageNames() {
+        return jdbc.query("SELECT package_name FROM pe_package WHERE status_flag=1 "
+                        + "AND package_name IS NOT NULL AND package_name<>'' ORDER BY id LIMIT 300",
+                (rs, i) -> rs.getString("package_name"));
+    }
+
+    /** 全院可用套餐（合同配方/手工配对下拉用）。 */
+    public List<Map<String, Object>> listActivePackages() {
+        return jdbc.query("SELECT id,package_name,package_price,exam_type_name FROM pe_package "
+                        + "WHERE status_flag=1 AND package_name IS NOT NULL AND package_name<>'' "
+                        + "ORDER BY id LIMIT 500",
+                (rs, i) -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("packageId", String.valueOf(rs.getLong("id")));
+                    m.put("packageName", rs.getString("package_name"));
+                    m.put("price", rs.getBigDecimal("package_price"));
+                    m.put("examTypeName", rs.getString("exam_type_name"));
+                    return m;
+                });
+    }
+
+    /** 合同套餐保存（按 id 幂等）。 */
+    public Map<String, Object> saveContractPackage(Map<String, Object> p) {
+        Long contractId = parseLong(str(p.get("contractId"), ""));
+        if (contractId == null) {
+            throw new IllegalArgumentException("contractId 不能为空");
+        }
+        Long id = parseLong(str(p.get("id"), ""));
+        if (id == null) {
+            id = idWorker.nextId();
+        }
+        Long packageId = parseLong(str(p.get("packageId"), "0"));
+        Long campusId = parseLong(str(p.get("campusId"), "0"));
+        String pkgName = str(p.get("packageName"), "");
+        if (pkgName.isBlank() && packageId != null && packageId > 0) {
+            try {
+                pkgName = jdbc.queryForObject("SELECT package_name FROM pe_package WHERE id=?",
+                        String.class, packageId);
+            } catch (Exception ignore) {
+                pkgName = "";
+            }
+        }
+        if (pkgName.isBlank()) {
+            throw new IllegalArgumentException("套餐名称不能为空");
+        }
+        int share = intv(p.get("shareScope"), 2);
+        try {
+            jdbc.update("INSERT INTO grp_contract_package(id,contract_id,package_id,package_name,exam_type,price,"
+                            + "share_scope,campus_id) VALUES(?,?,?,?,?,?,?,?) "
+                            + "ON DUPLICATE KEY UPDATE package_id=VALUES(package_id),package_name=VALUES(package_name),"
+                            + "exam_type=VALUES(exam_type),price=VALUES(price),share_scope=VALUES(share_scope),"
+                            + "campus_id=VALUES(campus_id),is_deleted=0",
+                    id, contractId, packageId == null ? 0L : packageId, pkgName,
+                    str(p.get("examType"), "HEALTH"), dec(p.get("price")), share,
+                    campusId == null ? 0L : campusId);
+        } catch (Exception e) {
+            LOG.error("[V2-PERSIST] 合同套餐落库失败 {}：{}", contractId, e.getMessage(), e);
+            throw new IllegalStateException("合同套餐落库失败：" + e.getMessage(), e);
+        }
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", String.valueOf(id));
+        m.put("contractId", String.valueOf(contractId));
+        m.put("packageId", String.valueOf(packageId == null ? 0L : packageId));
+        m.put("packageName", pkgName);
+        m.put("examType", str(p.get("examType"), "HEALTH"));
+        m.put("price", dec(p.get("price")));
+        m.put("shareScope", share);
+        m.put("shareScopeName", share == 1 ? "分院独享" : "全院共享");
+        return m;
+    }
+
+    /** 合同套餐删除（逻辑删）。 */
+    public int deleteContractPackage(String id) {
+        Long pid = parseLong(id);
+        if (pid == null) {
+            return 0;
+        }
+        return jdbc.update("UPDATE grp_contract_package SET is_deleted=1 WHERE id=?", pid);
+    }
+
     // ==================== 工具 ====================
+
+    private static Long parseLong(String s) {
+        if (s == null || s.isBlank()) {
+            return null;
+        }
+        try {
+            return Long.parseLong(s.trim());
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
 
     private static String fmt(Timestamp ts) {
         return ts == null ? null : ts.toLocalDateTime().format(FMT);
