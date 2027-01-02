@@ -31,9 +31,12 @@ public class PositiveNoticeController {
     private static final int SYNC_LIMIT = 30;
 
     private final JdbcTemplate jdbc;
+    /** 数据权限执行层（S2-P1-4）：不可查看直接空集，指定院区按 campus_id 过滤。 */
+    private final com.hms.admin.v2.DataScopeService dataScope;
 
-    public PositiveNoticeController(JdbcTemplate jdbc) {
+    public PositiveNoticeController(JdbcTemplate jdbc, com.hms.admin.v2.DataScopeService dataScope) {
         this.jdbc = jdbc;
+        this.dataScope = dataScope;
     }
 
     // ==================== 待处理列表（弹窗轮询） ====================
@@ -144,8 +147,28 @@ public class PositiveNoticeController {
                                        @RequestParam(defaultValue = "20") Integer pageSize) {
         int page = Math.max(pageNum == null ? 1 : pageNum, 1);
         int size = Math.min(Math.max(pageSize == null ? 20 : pageSize, 1), 200);
+        // S2-P1-4 数据权限：不可查看直接空集；指定院区按 campus_id 过滤
+        com.hms.admin.v2.DataScopeService.Scope scope = dataScope.current();
+        if (scope.denied()) {
+            Map<String, Object> empty = new LinkedHashMap<>();
+            empty.put("list", new ArrayList<>());
+            empty.put("total", 0);
+            empty.put("pageNum", page);
+            empty.put("pageSize", size);
+            empty.put("dataScope", scope.toMap());
+            return R.ok(empty);
+        }
         StringBuilder where = new StringBuilder(" WHERE is_deleted = 0 ");
         List<Object> args = new ArrayList<>();
+        if (!scope.allCampus()) {
+            StringBuilder in = new StringBuilder();
+            for (Long cid : scope.campusIds) {
+                if (in.length() > 0) in.append(',');
+                in.append('?');
+                args.add(cid);
+            }
+            where.append(" AND campus_id IN (").append(in).append(')');
+        }
         if (has(keyword)) {
             where.append(" AND (visit_no LIKE ? OR person_name LIKE ? OR item_name LIKE ?) ");
             String k = "%" + keyword.trim() + "%";
@@ -181,6 +204,7 @@ public class PositiveNoticeController {
         out.put("total", total == null ? 0 : total);
         out.put("pageNum", page);
         out.put("pageSize", size);
+        out.put("dataScope", scope.toMap());
         return R.ok(out);
     }
 

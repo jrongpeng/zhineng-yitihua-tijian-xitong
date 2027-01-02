@@ -69,10 +69,13 @@ public class ReexamFlowService {
 
     private final JdbcTemplate jdbc;
     private final ReexamSupport reexam;
+    /** 数据权限执行层（S2-P1-4）：复查台账按院区隔离。 */
+    private final com.hms.admin.v2.DataScopeService dataScope;
 
-    public ReexamFlowService(JdbcTemplate jdbc, ReexamSupport reexam) {
+    public ReexamFlowService(JdbcTemplate jdbc, ReexamSupport reexam, com.hms.admin.v2.DataScopeService dataScope) {
         this.jdbc = jdbc;
         this.reexam = reexam;
+        this.dataScope = dataScope;
     }
 
     /** 业务异常：带业务码，controller 直接映射成 R.fail。 */
@@ -908,8 +911,27 @@ public class ReexamFlowService {
     public Map<String, Object> list(Map<String, Object> q) {
         int page = Math.max(1, intOf(q.get("page"), 1));
         int size = Math.min(200, Math.max(1, intOf(q.get("size"), 20)));
+        com.hms.admin.v2.DataScopeService.Scope scope = dataScope.current();
+        if (scope.denied()) {
+            Map<String, Object> empty = new LinkedHashMap<>();
+            empty.put("list", new ArrayList<>());
+            empty.put("total", 0);
+            empty.put("page", page);
+            empty.put("size", size);
+            empty.put("dataScope", scope.toMap());
+            return empty;
+        }
         StringBuilder where = new StringBuilder(" WHERE a.is_deleted=0");
         List<Object> args = new ArrayList<>();
+        if (!scope.allCampus()) {
+            StringBuilder in = new StringBuilder();
+            for (Long cid : scope.campusIds) {
+                if (in.length() > 0) in.append(',');
+                in.append('?');
+                args.add(cid);
+            }
+            where.append(" AND a.campus_id IN (").append(in).append(')');
+        }
         String visitNo = str(q.get("visitNo"));
         if (!visitNo.isEmpty()) { where.append(" AND a.visit_no LIKE ?"); args.add("%" + visitNo + "%"); }
         String name = str(q.get("name"));
@@ -961,6 +983,7 @@ public class ReexamFlowService {
         out.put("page", page);
         out.put("size", size);
         out.put("rows", rows);
+        out.put("dataScope", scope.toMap());
         return out;
     }
 

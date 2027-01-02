@@ -55,11 +55,14 @@ public class V2Controller {
     private final V2PersistService persist;
     private final V2KbBridgeService kbBridge;
     private final V2PrefService pref;
+    /** 数据权限执行层（S2-P1-4）。 */
+    private final com.hms.admin.v2.DataScopeService dataScope;
     private final SnowflakeIdWorker idWorker = new SnowflakeIdWorker();
 
     public V2Controller(SysParamService paramService, V2DataStore store,
                         HttpServletRequest request, JdbcTemplate jdbc, V2PersistService persist,
-                        V2KbBridgeService kbBridge, V2PrefService pref) {
+                        V2KbBridgeService kbBridge, V2PrefService pref,
+                        com.hms.admin.v2.DataScopeService dataScope) {
         this.paramService = paramService;
         this.store = store;
         this.request = request;
@@ -67,6 +70,14 @@ public class V2Controller {
         this.persist = persist;
         this.kbBridge = kbBridge;
         this.pref = pref;
+        this.dataScope = dataScope;
+    }
+
+    /** 当前登录用户生效的数据范围（供前端提示与越权排查）。 */
+    @GetMapping("/data-scope/effective")
+    @Operation(summary = "当前用户生效的数据范围")
+    public R<Map<String, Object>> dataScopeEffective() {
+        return R.ok(dataScope.current().toMap());
     }
 
     // ==================== 1. 系统参数中心 ====================
