@@ -126,6 +126,8 @@ public class SysParamService {
     public static final String KEY_FEEDBACK_LOW_THRESHOLD = "feedback.low.threshold";
     public static final String KEY_FEEDBACK_EXPIRE_DAYS = "feedback.expire.days";
     public static final List<String> FEEDBACK_CHANNELS = List.of("QR", "SMS", "SELF", "PUBLIC");
+    /** N7 套餐改价是否需要审批。 */
+    public static final String KEY_PKG_PRICE_AUDIT = "pkg.price.audit";
 
     /** 参数定义：名称、类型、默认值、分组、说明、是否可覆盖、合法枚举值。 */
     public record ParamDef(String name, String type, String defaultValue,
@@ -239,6 +241,8 @@ public class SysParamService {
                 "2", "feedback", "评分 ≤ 该值（1~5 分制）时自动生成投诉工单，交由客服跟进", true, null));
         DEFS.put(KEY_FEEDBACK_EXPIRE_DAYS, new ParamDef("评价链接有效期(天)", "number",
                 "7", "feedback", "发起评价后超过该天数未提交则置为已过期，避免陈旧链接被误评", true, null));
+        DEFS.put(KEY_PKG_PRICE_AUDIT, new ParamDef("套餐改价需审批", "bool",
+                "true", "package", "true 时改价先生成审批单，通过后才写回套餐价；false 时直接生效但仍生成版本快照", true, null));
     }
 
     /** 是否为已知参数键（持久化装载时用于过滤脏键）。 */
