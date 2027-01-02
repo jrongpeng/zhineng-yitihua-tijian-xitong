@@ -59,16 +59,32 @@ public class CriticalValueController {
     public R<Map<String, Object>> summary() {
         int escalated = escalateOverdue(null, null, null);
         Map<String, Object> out = new LinkedHashMap<>();
-        int wait = count("SELECT COUNT(*) FROM pe_critical_value WHERE is_deleted = 0 AND status = '" + STATUS_WAIT + "'");
-        int notified = count("SELECT COUNT(*) FROM pe_critical_value WHERE is_deleted = 0 AND status = '" + STATUS_NOTIFIED + "'");
+        // S2-P1-4 数据权限：不可查看看板全 0；指定院区只看本院区的危急值
+        com.hms.admin.v2.DataScopeService.Scope scope = dataScope.current();
+        if (scope.denied()) {
+            out.put("waitNotify", 0);
+            out.put("notified", 0);
+            out.put("overdue", 0);
+            out.put("todayA", 0);
+            out.put("total", 0);
+            out.put("acked", 0);
+            out.put("referred", 0);
+            out.put("ackedRate", 0);
+            out.put("justEscalated", escalated);
+            out.put("dataScope", scope.toMap());
+            return R.ok(out);
+        }
+        String cw = campusWhere(scope);
+        int wait = count("SELECT COUNT(*) FROM pe_critical_value WHERE is_deleted = 0 AND status = '" + STATUS_WAIT + "'" + cw);
+        int notified = count("SELECT COUNT(*) FROM pe_critical_value WHERE is_deleted = 0 AND status = '" + STATUS_NOTIFIED + "'" + cw);
         int overdue = count("SELECT COUNT(*) FROM pe_critical_value WHERE is_deleted = 0 "
-                + "AND status IN ('" + STATUS_WAIT + "','" + STATUS_NOTIFIED + "') AND deadline_at < NOW()");
+                + "AND status IN ('" + STATUS_WAIT + "','" + STATUS_NOTIFIED + "') AND deadline_at < NOW()" + cw);
         int todayA = count("SELECT COUNT(*) FROM pe_critical_value WHERE is_deleted = 0 "
-                + "AND critical_level = 'A' AND DATE(found_at) = CURDATE()");
-        int total = count("SELECT COUNT(*) FROM pe_critical_value WHERE is_deleted = 0");
+                + "AND critical_level = 'A' AND DATE(found_at) = CURDATE()" + cw);
+        int total = count("SELECT COUNT(*) FROM pe_critical_value WHERE is_deleted = 0" + cw);
         int acked = count("SELECT COUNT(*) FROM pe_critical_value WHERE is_deleted = 0 "
-                + "AND status IN ('" + STATUS_ACKED + "','" + STATUS_REFERRED + "','" + STATUS_CLOSED + "')");
-        int referred = count("SELECT COUNT(*) FROM pe_critical_value WHERE is_deleted = 0 AND status = '" + STATUS_REFERRED + "'");
+                + "AND status IN ('" + STATUS_ACKED + "','" + STATUS_REFERRED + "','" + STATUS_CLOSED + "')" + cw);
+        int referred = count("SELECT COUNT(*) FROM pe_critical_value WHERE is_deleted = 0 AND status = '" + STATUS_REFERRED + "'" + cw);
         out.put("waitNotify", wait);
         out.put("notified", notified);
         out.put("overdue", overdue);
@@ -78,7 +94,19 @@ public class CriticalValueController {
         out.put("referred", referred);
         out.put("ackedRate", total == 0 ? 0 : Math.round(acked * 1000.0 / total) / 10.0);
         out.put("justEscalated", escalated);
+        out.put("dataScope", scope.toMap());
         return R.ok(out);
+    }
+
+    /** 院区过滤片段（已转义为常数 ID，来自数据权限授权集合，不接外部输入）。 */
+    private String campusWhere(com.hms.admin.v2.DataScopeService.Scope scope) {
+        if (scope.allCampus()) return "";
+        StringBuilder sb = new StringBuilder(" AND campus_id IN (");
+        for (int i = 0; i < scope.campusIds.size(); i++) {
+            if (i > 0) sb.append(',');
+            sb.append(scope.campusIds.get(i));
+        }
+        return sb.append(')').toString();
     }
 
     // ==================== 工单列表 ====================
@@ -200,6 +228,14 @@ public class CriticalValueController {
             List<Map<String, Object>> rows = jdbc.queryForList(
                     "SELECT c.* FROM pe_critical_value c WHERE c.id = ? AND c.is_deleted = 0", id);
             if (rows.isEmpty()) return R.fail("40400", "危急值工单不存在");
+            // S2-P1-4：不在本人院区范围内则拒绝（防止绕过列表直接看详情）
+            com.hms.admin.v2.DataScopeService.Scope dscope = dataScope.current();
+            if (dscope.denied()) return R.fail("40300", "当前账号不具备危急值查看权限");
+            Object cidObj = rows.get(0).get("campus_id");
+            if (!dscope.allCampus() && cidObj != null
+                    && !dscope.campusIds.contains(((Number) cidObj).longValue())) {
+                return R.fail("40300", "无权查看该院区的危急值");
+            }
             Map<String, Object> row = rows.get(0);
             Map<String, Object> vo = toVO(row);
             vo.put("nameRaw", str(row.get("person_name"), ""));

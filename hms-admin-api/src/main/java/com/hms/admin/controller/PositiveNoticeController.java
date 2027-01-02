@@ -47,27 +47,51 @@ public class PositiveNoticeController {
     public R<Map<String, Object>> pending(@RequestParam(defaultValue = "5") Integer limit) {
         syncFromPositive();
         int size = Math.min(Math.max(limit == null ? 5 : limit, 1), 20);
+        // S2-P1-4 数据权限：不可查看不弹；指定院区只弹本院区的提醒
+        com.hms.admin.v2.DataScopeService.Scope scope = dataScope.current();
+        Map<String, Object> out = new LinkedHashMap<>();
+        if (scope.denied()) {
+            out.put("list", new ArrayList<>());
+            out.put("unreadCount", 0);
+            out.put("aCount", 0);
+            out.put("bCount", 0);
+            out.put("dataScope", scope.toMap());
+            return R.ok(out);
+        }
+        String campusWhere = "";
+        List<Object> base = new ArrayList<>();
+        if (!scope.allCampus()) {
+            StringBuilder in = new StringBuilder();
+            for (Long cid : scope.campusIds) {
+                if (in.length() > 0) in.append(',');
+                in.append('?');
+                base.add(cid);
+            }
+            campusWhere = " AND campus_id IN (" + in + ")";
+        }
         List<Map<String, Object>> list = new ArrayList<>();
         try {
             String sql = "SELECT notice_id, notice_no, visit_no, person_name, level, msg_type, msg_content, "
                     + "item_name, result_value, read_flag, closed_flag, handle_status, created_at "
                     + "FROM pe_positive_notice "
-                    + "WHERE is_deleted = 0 AND read_flag = 0 AND closed_flag = 0 "
-                    + "ORDER BY created_at DESC, notice_id DESC LIMIT ?";
-            for (Map<String, Object> r : jdbc.queryForList(sql, size)) {
+                    + "WHERE is_deleted = 0 AND read_flag = 0 AND closed_flag = 0 " + campusWhere
+                    + " ORDER BY created_at DESC, notice_id DESC LIMIT ?";
+            List<Object> args = new ArrayList<>(base);
+            args.add(size);
+            for (Map<String, Object> r : jdbc.queryForList(sql, args.toArray())) {
                 list.add(toVO(r));
             }
         } catch (Exception e) {
             log.warn("[POSITIVE-NOTICE] 查询待处理提醒失败: {}", e.getMessage());
         }
-        Map<String, Object> out = new LinkedHashMap<>();
         out.put("list", list);
         out.put("unreadCount", count("SELECT COUNT(*) FROM pe_positive_notice "
-                + "WHERE is_deleted = 0 AND read_flag = 0 AND closed_flag = 0"));
+                + "WHERE is_deleted = 0 AND read_flag = 0 AND closed_flag = 0" + campusWhere, base));
         out.put("aCount", count("SELECT COUNT(*) FROM pe_positive_notice "
-                + "WHERE is_deleted = 0 AND read_flag = 0 AND closed_flag = 0 AND level = 'A'"));
+                + "WHERE is_deleted = 0 AND read_flag = 0 AND closed_flag = 0 AND level = 'A'" + campusWhere, base));
         out.put("bCount", count("SELECT COUNT(*) FROM pe_positive_notice "
-                + "WHERE is_deleted = 0 AND read_flag = 0 AND closed_flag = 0 AND level = 'B'"));
+                + "WHERE is_deleted = 0 AND read_flag = 0 AND closed_flag = 0 AND level = 'B'" + campusWhere, base));
+        out.put("dataScope", scope.toMap());
         return R.ok(out);
     }
 
@@ -78,14 +102,27 @@ public class PositiveNoticeController {
         try {
             List<Map<String, Object>> rows = jdbc.queryForList(
                     "SELECT notice_id, notice_no, visit_no, person_name, level, msg_type, msg_content, "
-                            + "item_name, result_value, read_flag, closed_flag, handle_status, "
+                            + "item_name, result_value, read_flag, closed_flag, handle_status, campus_id, "
                             + "read_time, read_by, created_at FROM pe_positive_notice "
                             + "WHERE notice_id = ? AND is_deleted = 0", id);
             if (rows.isEmpty()) return R.fail("40400", "提醒不存在");
+            // S2-P1-4：不在本人院区范围内则拒绝，避免绕过列表直接看详情
+            com.hms.admin.v2.DataScopeService.Scope scope = dataScope.current();
+            if (scope.denied()) return R.fail("40300", "当前账号不具备阳性提醒查看权限");
+            if (!scope.allCampus() && !inCampus(scope, rows.get(0).get("campus_id"))) {
+                return R.fail("40300", "无权查看该院区的提醒");
+            }
             return R.ok(toVO(rows.get(0)));
         } catch (Exception e) {
             return R.fail("50000", "查询提醒详情失败：" + e.getMessage());
         }
+    }
+
+    /** 行 campus_id 是否落在授权院区集合内（NULL 视为未打标，放行）。 */
+    private boolean inCampus(com.hms.admin.v2.DataScopeService.Scope scope, Object campusId) {
+        if (campusId == null) return true;
+        long cid = ((Number) campusId).longValue();
+        return scope.campusIds.contains(cid);
     }
 
     /** 已读单条：已读后不再出现在弹窗。 */
@@ -293,6 +330,16 @@ public class PositiveNoticeController {
     private int count(String sql) {
         try {
             Integer n = jdbc.queryForObject(sql, Integer.class);
+            return n == null ? 0 : n;
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    /** 带参数计数（院区过滤用）。 */
+    private int count(String sql, List<Object> args) {
+        try {
+            Integer n = jdbc.queryForObject(sql, Integer.class, args.toArray());
             return n == null ? 0 : n;
         } catch (Exception e) {
             return 0;
