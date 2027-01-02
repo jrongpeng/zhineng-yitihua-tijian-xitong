@@ -41,6 +41,7 @@ public class JobCenterController {
     private static final String CODE_CRITICAL = "critical_escalate";
     private static final String CODE_REAGENT = "reagent_expiry";
     private static final String CODE_CONTRACT = "contract_expiry";
+    private static final String CODE_BACKUP = "db_backup";
 
     /** 任务定义：code / name / cron / desc */
     private static final List<Map<String, Object>> DEFS = new ArrayList<>();
@@ -56,14 +57,18 @@ public class JobCenterController {
                 "pe_reagent_batch.expire_date 与当天比较"));
         DEFS.add(def(CODE_CONTRACT, "合同到期预警", "每月 1 日 09:00", "统计 30 天内到期且仍生效的体检合同",
                 "grp_contract 中 status=1 且 end_date 在 [今天, 今天+30天]"));
+        DEFS.add(def(CODE_BACKUP, "数据库自动备份", "每日 23:30", "mysqldump 全库导出到备份目录，并清理超期备份文件",
+                "backup.dir 目录；保留天数取参数 backup.keep.days"));
     }
 
     private final JdbcTemplate jdbc;
     private final BaseJobHandler base;
+    private final BackupController backup;
 
-    public JobCenterController(JdbcTemplate jdbc, BaseJobHandler base) {
+    public JobCenterController(JdbcTemplate jdbc, BaseJobHandler base, BackupController backup) {
         this.jdbc = jdbc;
         this.base = base;
+        this.backup = backup;
     }
 
     // ==================== 定时入口 ====================
@@ -101,6 +106,13 @@ public class JobCenterController {
     public void contractExpiryJob() {
         if (!base.isEnabled(CODE_CONTRACT)) return;
         run(CODE_CONTRACT, 1);
+    }
+
+    /** 每日 23:30 全库备份（含超期清理）。 */
+    @Scheduled(cron = "0 30 23 * * ?")
+    public void dbBackupJob() {
+        if (!base.isEnabled(CODE_BACKUP)) return;
+        run(CODE_BACKUP, 1);
     }
 
     // ==================== 对外接口 ====================
@@ -237,6 +249,15 @@ public class JobCenterController {
                 }
                 case CODE_REAGENT: total = success = reagentExpiry(); break;
                 case CODE_CONTRACT: total = success = contractExpiry(); break;
+                case CODE_BACKUP: {
+                    R<Map<String, Object>> r = backup.run(new java.util.HashMap<>(Map.of("backupType", "AUTO")));
+                    boolean ok = r != null && "0".equals(r.getCode());
+                    total = 1;
+                    success = ok ? 1 : 0;
+                    fail = ok ? 0 : 1;
+                    if (!ok) error = r == null ? "备份未返回结果" : r.getMessage();
+                    break;
+                }
                 default: throw new IllegalArgumentException("未知任务：" + code);
             }
         } catch (Exception e) {

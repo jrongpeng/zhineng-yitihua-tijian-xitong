@@ -128,6 +128,10 @@ public class SysParamService {
     public static final List<String> FEEDBACK_CHANNELS = List.of("QR", "SMS", "SELF", "PUBLIC");
     /** N7 套餐改价是否需要审批。 */
     public static final String KEY_PKG_PRICE_AUDIT = "pkg.price.audit";
+    /** N10 备份与归档相关参数。 */
+    public static final String KEY_BACKUP_DIR = "backup.dir";
+    public static final String KEY_BACKUP_KEEP_DAYS = "backup.keep.days";
+    public static final String KEY_BACKUP_MYSQLDUMP = "backup.mysqldump";
 
     /** 参数定义：名称、类型、默认值、分组、说明、是否可覆盖、合法枚举值。 */
     public record ParamDef(String name, String type, String defaultValue,
@@ -243,6 +247,12 @@ public class SysParamService {
                 "7", "feedback", "发起评价后超过该天数未提交则置为已过期，避免陈旧链接被误评", true, null));
         DEFS.put(KEY_PKG_PRICE_AUDIT, new ParamDef("套餐改价需审批", "bool",
                 "true", "package", "true 时改价先生成审批单，通过后才写回套餐价；false 时直接生效但仍生成版本快照", true, null));
+        DEFS.put(KEY_BACKUP_DIR, new ParamDef("备份与归档目录", "string",
+                "D:/DownLoad/hms-backup", "backup", "mysqldump 文件与归档 CSV 落地目录，请保证磁盘空间与备份盘可写", true, null));
+        DEFS.put(KEY_BACKUP_KEEP_DAYS, new ParamDef("备份保留天数", "number",
+                "30", "backup", "超过该天数的备份文件会被「清理过期备份」删除；设为 0 或非法值按 30 天处理", true, null));
+        DEFS.put(KEY_BACKUP_MYSQLDUMP, new ParamDef("mysqldump 路径", "string",
+                "mysqldump", "backup", "服务器上 mysqldump 可执行文件路径；只写命令名则走 PATH", true, null));
     }
 
     /** 是否为已知参数键（持久化装载时用于过滤脏键）。 */
