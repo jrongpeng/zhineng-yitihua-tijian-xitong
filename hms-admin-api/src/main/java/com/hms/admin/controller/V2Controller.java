@@ -2,6 +2,7 @@ package com.hms.admin.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hms.admin.v2.V2DataStore;
+import com.hms.admin.v2.V2KbBridgeService;
 import com.hms.admin.v2.V2PersistService;
 import com.hms.common.core.BizCode;
 import com.hms.common.core.R;
@@ -51,15 +52,18 @@ public class V2Controller {
     private final HttpServletRequest request;
     private final JdbcTemplate jdbc;
     private final V2PersistService persist;
+    private final V2KbBridgeService kbBridge;
     private final SnowflakeIdWorker idWorker = new SnowflakeIdWorker();
 
     public V2Controller(SysParamService paramService, V2DataStore store,
-                        HttpServletRequest request, JdbcTemplate jdbc, V2PersistService persist) {
+                        HttpServletRequest request, JdbcTemplate jdbc, V2PersistService persist,
+                        V2KbBridgeService kbBridge) {
         this.paramService = paramService;
         this.store = store;
         this.request = request;
         this.jdbc = jdbc;
         this.persist = persist;
+        this.kbBridge = kbBridge;
     }
 
     // ==================== 1. 系统参数中心 ====================
@@ -1164,47 +1168,56 @@ public class V2Controller {
     // ==================== 9. 知识库维护二级三页（按院区权限） ====================
 
     @GetMapping("/kb/exam-items")
-    @Operation(summary = "知识库维护-体检项目（按院区权限过滤）")
-    public R<List<Map<String, Object>>> kbExamItems(@RequestParam(required = false) String campusName) {
+    @Operation(summary = "知识库维护-体检项目（读 pe_exam_item，与主数据一致）")
+    public R<List<Map<String, Object>>> kbExamItems(@RequestParam(required = false) String campusName,
+                                                    @RequestParam(defaultValue = "2000") int limit) {
+        List<Map<String, Object>> rows = kbBridge.listExamItems(limit);
+        if (!rows.isEmpty()) {
+            return R.ok(filterByCampus(rows, campusName));
+        }
         return R.ok(filterByCampus(store.kbExamItems, campusName));
     }
 
     @GetMapping("/kb/combo-items")
-    @Operation(summary = "知识库维护-组合项目")
-    public R<List<Map<String, Object>>> kbComboItems(@RequestParam(required = false) String campusName) {
+    @Operation(summary = "知识库维护-组合项目（读 pe_combo，包含项取 pe_combo_item）")
+    public R<List<Map<String, Object>>> kbComboItems(@RequestParam(required = false) String campusName,
+                                                     @RequestParam(defaultValue = "2000") int limit) {
+        List<Map<String, Object>> rows = kbBridge.listCombos(limit);
+        if (!rows.isEmpty()) {
+            return R.ok(filterByCampus(rows, campusName));
+        }
         return R.ok(filterByCampus(store.kbComboItems, campusName));
     }
 
     @GetMapping("/kb/packages")
-    @Operation(summary = "知识库维护-套餐维护（分院独享/全院共享）")
-    public R<List<Map<String, Object>>> kbPackages(@RequestParam(required = false) String campusName) {
+    @Operation(summary = "知识库维护-套餐维护（读 pe_package，包含组合取 pe_package_combo）")
+    public R<List<Map<String, Object>>> kbPackages(@RequestParam(required = false) String campusName,
+                                                   @RequestParam(defaultValue = "2000") int limit) {
+        List<Map<String, Object>> rows = kbBridge.listPackages(limit);
+        if (!rows.isEmpty()) {
+            return R.ok(filterByCampus(rows, campusName));
+        }
         return R.ok(filterByCampus(store.kbPackages, campusName));
     }
 
     @PostMapping("/kb/save")
-    @Operation(summary = "知识库维护三页通用保存")
+    @Operation(summary = "知识库维护三页通用保存（写正式主数据表）")
     public R<Map<String, Object>> kbSave(@RequestBody Map<String, Object> body) {
         String type = str(body.get("type"), "exam-items");
-        List<Map<String, Object>> target = "combo-items".equals(type) ? store.kbComboItems
-                : "packages".equals(type) ? store.kbPackages : store.kbExamItems;
-        Map<String, Object> row = new LinkedHashMap<>();
-        row.put("id", "KB-" + store.nextId());
-        row.put("code", str(body.get("code"), String.valueOf(row.get("id"))));
-        row.put("name", str(body.get("name"), "新建项目"));
-        row.put("examType", str(body.get("examType"), "HEALTH"));
-        row.put("price", bd(body.get("price")) == null ? BigDecimal.ZERO : bd(body.get("price")));
-        row.put("shareScope", intValOr(body.get("shareScope"), 2));
-        row.put("shareScopeName", intValOr(body.get("shareScope"), 2) == 1 ? "分院独享" : "全院共享");
-        row.put("campusName", str(body.get("campusName"), "总院"));
-        row.put("children", str(body.get("children"), ""));
-        // V3：科室名称 + 组合项目导检单 / 报告单双排序
-        row.put("deptName", str(body.get("deptName"), ""));
-        row.put("guideSortNo", intValOr(body.get("guideSortNo"), 0));
-        row.put("reportSortNo", intValOr(body.get("reportSortNo"), 0));
-        row.put("status", 1);
-        target.add(row);
-        log(body, "kb-maintain", "kb.save", "保存知识库维护数据 " + type);
-        return R.ok(row);
+        Map<String, Object> saved;
+        try {
+            if ("combo-items".equals(type)) {
+                saved = kbBridge.saveCombo(body);
+            } else if ("packages".equals(type)) {
+                saved = kbBridge.savePackage(body);
+            } else {
+                saved = kbBridge.saveExamItem(body);
+            }
+        } catch (Exception e) {
+            return R.fail(BizCode.BIZ_ERROR, "保存失败：" + e.getMessage());
+        }
+        log(body, "kb-maintain", "kb.save", "保存知识库维护数据 " + type + " " + saved.get("name"));
+        return R.ok(saved);
     }
 
     // ==================== 10. 全量操作日志检索与上报 ====================
