@@ -146,10 +146,27 @@ public class CReportController {
                         "SELECT order_id FROM pe_exam_order WHERE person_id=? ORDER BY order_id DESC LIMIT 1", personId);
                 if (!orders.isEmpty()) {
                     Long orderId = ((Number) orders.get(0).get("order_id")).longValue();
+                    // 项目清单优先取明细项（套餐下的实际检查项目，item_type='2'），
+                    // 排除服务性收费行（科室=其他 / 名称含调价），这样受检者看到的是真正要做的检查，
+                    // 进度条与「已完成 N / M 项」才有意义；没有明细时退回顶层非套餐行，再退回顶层全部行。
                     items = jdbc.queryForList("SELECT oi.name_snapshot AS itemName, IFNULL(oi.dept_name_snapshot,'') AS dept, "
                             + "oi.exec_status AS execStatus FROM pe_order_item oi "
-                            + "WHERE oi.order_id=? AND (oi.parent_item_id=0 OR oi.parent_item_id IS NULL) "
-                            + "ORDER BY oi.sort_no, oi.item_id", orderId);
+                            + "WHERE oi.order_id=? AND IFNULL(oi.discard_flag,0)=0 AND oi.item_type='2' "
+                            + "AND IFNULL(oi.dept_name_snapshot,'')<>'其他' "
+                            + "AND IFNULL(oi.name_snapshot,'') NOT LIKE '%调价%' "
+                            + "ORDER BY oi.dept_name_snapshot, oi.sort_no, oi.item_id", orderId);
+                    if (items.isEmpty()) {
+                        items = jdbc.queryForList("SELECT oi.name_snapshot AS itemName, IFNULL(oi.dept_name_snapshot,'') AS dept, "
+                                + "oi.exec_status AS execStatus FROM pe_order_item oi "
+                                + "WHERE oi.order_id=? AND IFNULL(oi.discard_flag,0)=0 AND IFNULL(oi.item_type,'2')<>'1' "
+                                + "ORDER BY oi.sort_no, oi.item_id", orderId);
+                    }
+                    if (items.isEmpty()) {
+                        items = jdbc.queryForList("SELECT oi.name_snapshot AS itemName, IFNULL(oi.dept_name_snapshot,'') AS dept, "
+                                + "oi.exec_status AS execStatus FROM pe_order_item oi "
+                                + "WHERE oi.order_id=? AND (oi.parent_item_id=0 OR oi.parent_item_id IS NULL) "
+                                + "ORDER BY oi.sort_no, oi.item_id", orderId);
+                    }
                 }
             } catch (Exception e) {
                 log.warn("[C-REPORT] 项目清单读取失败 {}: {}", no, e.getMessage());

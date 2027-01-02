@@ -138,6 +138,10 @@ public class SysParamService {
     public static final String KEY_CEND_APPOINT_ENABLED = "c.appoint.enabled";
     public static final String KEY_CEND_APPOINT_DAYS = "c.appoint.days";
     public static final String KEY_CEND_INTERPRET_ENABLED = "c.interpret.enabled";
+    /** N9+ C 端增强：问卷推荐套餐、电子会员卡、检前须知。 */
+    public static final String KEY_CEND_RECOMMEND_ENABLED = "c.recommend.enabled";
+    public static final String KEY_CEND_MEMBER_ENABLED = "c.member.enabled";
+    public static final String KEY_CEND_PRECHECK_TIPS = "c.precheck.tips";
 
     /** 参数定义：名称、类型、默认值、分组、说明、是否可覆盖、合法枚举值。 */
     public record ParamDef(String name, String type, String defaultValue,
@@ -270,6 +274,13 @@ public class SysParamService {
                 "14", "cend", "C 端可约日历展望的天数（1~60），超出范围按 14 天处理", true, null));
         DEFS.put(KEY_CEND_INTERPRET_ENABLED, new ParamDef("C 端是否开放报告解读", "bool",
                 "true", "cend", "true 时受检者可在 C 端提交报告解读问题，由医生在「报告解读」页面答复；false 时入口关闭", true, List.of("true", "false")));
+        DEFS.put(KEY_CEND_RECOMMEND_ENABLED, new ParamDef("C 端是否开放问卷推荐套餐", "bool",
+                "true", "cend", "true 时 C 端「帮我选套餐」按 5 题问卷给推荐结果（性别/类别/价格/项目关键词加权）；false 时入口隐藏，只保留直接选套餐", true, List.of("true", "false")));
+        DEFS.put(KEY_CEND_MEMBER_ENABLED, new ParamDef("C 端电子会员卡", "bool",
+                "true", "cend", "true 时 C 端展示电子会员卡：会员号、等级（累计 1000/3000/8000 分升黄金/铂金/钻石）、积分与明细、权益、Code128 核销码；false 时整块隐藏", true, List.of("true", "false")));
+        DEFS.put(KEY_CEND_PRECHECK_TIPS, new ParamDef("C 端检前须知文案", "string",
+                "体检前一天清淡饮食、勿饮酒，晚 10 点后禁食；体检当天空腹（可少量饮水），携带身份证，避免剧烈运动与情绪激动；长期服药者请正常服药并主动告知医生。",
+                "cend", "C 端「检前须知」标题下的整段说明，改参数立即生效；留空则回落到内置默认文案（固定的 6 条注意事项始终展示）", true, null));
     }
 
     /** 是否为已知参数键（持久化装载时用于过滤脏键）。 */

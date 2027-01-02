@@ -101,6 +101,11 @@ public class BizAnalysisService {
         return m.getOrDefault("CHANNEL|" + str(channel), 0.02d);
     }
 
+    /** 供成本模型（N9）复用的科室成本率读取：项目未维护单位成本时按它估算。 */
+    public double deptRatePublic(String dept) {
+        return deptRate(dept);
+    }
+
     /* ---------------------------------------------------------------- 年度 */
 
     public List<Integer> years() {
