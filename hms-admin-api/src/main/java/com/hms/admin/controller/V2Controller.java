@@ -2,6 +2,7 @@ package com.hms.admin.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hms.admin.v2.V2DataStore;
+import com.hms.admin.v2.V2PersistService;
 import com.hms.common.core.BizCode;
 import com.hms.common.core.R;
 import com.hms.common.util.SnowflakeIdWorker;
@@ -49,14 +50,16 @@ public class V2Controller {
     private final V2DataStore store;
     private final HttpServletRequest request;
     private final JdbcTemplate jdbc;
+    private final V2PersistService persist;
     private final SnowflakeIdWorker idWorker = new SnowflakeIdWorker();
 
     public V2Controller(SysParamService paramService, V2DataStore store,
-                        HttpServletRequest request, JdbcTemplate jdbc) {
+                        HttpServletRequest request, JdbcTemplate jdbc, V2PersistService persist) {
         this.paramService = paramService;
         this.store = store;
         this.request = request;
         this.jdbc = jdbc;
+        this.persist = persist;
     }
 
     // ==================== 1. 系统参数中心 ====================
@@ -795,8 +798,7 @@ public class V2Controller {
         if (personalMax == null) personalMax = paramService.getDecimal(DEFAULT_INST, SysParamService.KEY_DISCOUNT_PERSONAL_MAX);
         String visitNo = str(body.get("visitNo"), "");
         if (V2RuleService.needApprove(r.effectiveDiscount(), personalMax)) {
-            boolean approved = store.discountApplies.stream().anyMatch(a ->
-                    visitNo.equals(str(a.get("visitNo"), "")) && intVal(a.get("approveStatus")) == 1);
+            boolean approved = persist.hasApprovedApply(visitNo);
             if (!approved) {
                 return R.fail(BizCode.BIZ_ERROR, "折扣超出个人最大折扣率，请先提交折扣审批并通过后结算");
             }
@@ -810,6 +812,9 @@ public class V2Controller {
         bill.put("status", 1);
         bill.put("statusName", "已结算");
         bill.put("createdAt", now());
+        // 先落库再回内存：落库失败直接报错，避免出现「界面说成功、重启就没了」
+        persist.insertSettlement(bill, str(body.get("userName"), "系统管理员"), ip(),
+                str(body.get("pageCode"), "settlement"), str(body.get("buttonCode"), "settlement.submit"));
         store.settlements.add(0, bill);
         log(body, "settlement", "settlement.submit", "生成结算单 " + bill.get("settlementNo"));
         return R.ok(bill);
@@ -819,6 +824,10 @@ public class V2Controller {
     @Operation(summary = "作废结算（不做权限拦截但必须写操作日志）")
     public R<Boolean> settlementVoid(@RequestBody Map<String, Object> body) {
         String no = str(body.get("settlementNo"), "");
+        int hit = persist.voidSettlement(no, str(body.get("reason"), ""));
+        if (hit == 0) {
+            return R.fail(BizCode.PARAM_NOT_FOUND, "结算单不存在或已作废：" + no);
+        }
         for (Map<String, Object> s : store.settlements) {
             if (no.equals(str(s.get("settlementNo"), ""))) {
                 s.put("status", 2);
@@ -832,17 +841,23 @@ public class V2Controller {
     }
 
     @GetMapping("/settlement/list")
-    @Operation(summary = "结算单列表")
+    @Operation(summary = "结算单列表（以 exam_settlement 库表为准，重启不丢）")
     public R<List<Map<String, Object>>> settlementList(@RequestParam(required = false) String visitNo) {
-        if (visitNo == null || visitNo.isBlank()) return R.ok(store.settlements);
-        return R.ok(store.settlements.stream()
-                .filter(s -> visitNo.equals(str(s.get("visitNo"), ""))).collect(Collectors.toList()));
+        List<Map<String, Object>> rows = persist.listSettlements(visitNo, 500);
+        if (rows.isEmpty() && store.settlements.size() > 0) {
+            // 兼容：本进程内刚写入但库未返回（极端情况）时回退内存
+            rows = store.settlements.stream()
+                    .filter(s -> visitNo == null || visitNo.isBlank() || visitNo.equals(str(s.get("visitNo"), "")))
+                    .collect(Collectors.toList());
+        }
+        return R.ok(rows);
     }
 
     @GetMapping("/discount-apply/list")
-    @Operation(summary = "折扣审批单列表")
+    @Operation(summary = "折扣审批单列表（以 sys_discount_apply 库表为准）")
     public R<List<Map<String, Object>>> discountApplyList() {
-        return R.ok(store.discountApplies);
+        List<Map<String, Object>> rows = persist.listDiscountApplies(500);
+        return R.ok(rows.isEmpty() ? store.discountApplies : rows);
     }
 
     @PostMapping("/discount-apply/create")
@@ -860,6 +875,7 @@ public class V2Controller {
         apply.put("approveStatus", 0);
         apply.put("approveStatusName", "待审批");
         apply.put("createdAt", now());
+        persist.insertDiscountApply(apply);
         store.discountApplies.add(0, apply);
         log(body, "settlement", "discount.apply", "提交折扣审批 " + apply.get("id"));
         return R.ok(apply);
@@ -869,18 +885,37 @@ public class V2Controller {
     @Operation(summary = "审批折扣申请（通过/拒绝，全过程留痕）")
     public R<Map<String, Object>> discountApplyApprove(@RequestBody Map<String, Object> body) {
         String id = str(body.get("id"), "");
+        boolean pass = bool(body.get("pass"));
+        String approver = str(body.get("approverName"), "管理员");
+        String opinion = str(body.get("opinion"), "");
+        int hit = 0;
+        try {
+            hit = persist.approveDiscount(id, pass ? 1 : 2, approver, opinion);
+        } catch (Exception e) {
+            LOGGER.warn("[V2] 折扣审批更新库失败 id={}：{}", id, e.getMessage());
+        }
         for (Map<String, Object> a : store.discountApplies) {
             if (id.equals(str(a.get("id"), ""))) {
-                boolean pass = bool(body.get("pass"));
                 a.put("approveStatus", pass ? 1 : 2);
                 a.put("approveStatusName", pass ? "通过" : "拒绝");
-                a.put("approverName", str(body.get("approverName"), "管理员"));
-                a.put("approveOpinion", str(body.get("opinion"), ""));
+                a.put("approverName", approver);
+                a.put("approveOpinion", opinion);
                 a.put("approveTime", now());
                 log(body, "settlement", "discount.approve",
                         (pass ? "通过" : "拒绝") + "折扣审批 " + id);
                 return R.ok(a);
             }
+        }
+        if (hit > 0) {
+            Map<String, Object> ok = new LinkedHashMap<>();
+            ok.put("id", id);
+            ok.put("approveStatus", pass ? 1 : 2);
+            ok.put("approveStatusName", pass ? "通过" : "拒绝");
+            ok.put("approverName", approver);
+            ok.put("approveOpinion", opinion);
+            ok.put("approveTime", now());
+            log(body, "settlement", "discount.approve", (pass ? "通过" : "拒绝") + "折扣审批 " + id);
+            return R.ok(ok);
         }
         return R.fail(BizCode.PARAM_NOT_FOUND, "审批单不存在");
     }
@@ -1076,6 +1111,10 @@ public class V2Controller {
     public R<List<Map<String, Object>>> operLogList(@RequestParam(required = false) String pageCode,
                                                     @RequestParam(required = false) String buttonCode,
                                                     @RequestParam(required = false) String keyword) {
+        List<Map<String, Object>> rows = persist.listOperLogs(pageCode, buttonCode, keyword, 500);
+        if (!rows.isEmpty()) {
+            return R.ok(rows);
+        }
         return R.ok(store.operLogs.stream()
                 .filter(l -> pageCode == null || pageCode.isBlank() || pageCode.equals(str(l.get("pageCode"), "")))
                 .filter(l -> buttonCode == null || buttonCode.isBlank() || buttonCode.equals(str(l.get("buttonCode"), "")))
@@ -1161,6 +1200,8 @@ public class V2Controller {
         m.put("traceId", UUID.randomUUID().toString().replace("-", "").substring(0, 16));
         m.put("createdAt", now());
         store.operLogs.add(0, m);
+        // P0-2：操作日志同步落 sys_oper_log，重启后可查（web 上「操作日志」页不再回空）
+        persist.insertOperLog(m);
     }
 
     private String ip() {
