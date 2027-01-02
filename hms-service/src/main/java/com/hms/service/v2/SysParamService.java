@@ -101,6 +101,18 @@ public class SysParamService {
     /** 默认机构 ID：与 V2Controller.DEFAULT_INST、sys_param.institution_id 默认值保持一致。 */
     public static final long DEFAULT_INSTITUTION_ID = 1000000000000000001L;
 
+    /**
+     * 医保结算（N5）：统筹比例、上传通道、个人自付是否默认走个人账户。
+     *
+     * <p>统筹比例是「纳入医保范围金额 × 该比例 = 统筹基金支付」的简化口径，真实报盘以
+     * 当地医保接口回执为准；上传通道未配置（NONE）时接口一律返回未就绪，不假装成功。</p>
+     */
+    public static final String KEY_MEDICARE_FUND_RATIO = "medicare.fund.ratio";
+    public static final String KEY_MEDICARE_ADAPTER = "medicare.adapter";
+    public static final String KEY_MEDICARE_ACCOUNT_DEFAULT = "medicare.account.default";
+    public static final List<String> MEDICARE_ADAPTERS = List.of("NONE", "MOCK", "HIS");
+    public static final String DEFAULT_MEDICARE_ADAPTER = "NONE";
+
     /** 参数定义：名称、类型、默认值、分组、说明、是否可覆盖、合法枚举值。 */
     public record ParamDef(String name, String type, String defaultValue,
                            String group, String remark, boolean overridable, List<String> allowed) {
@@ -193,6 +205,14 @@ public class SysParamService {
                 "0", "cend", "1=允许模拟 openid 跑通绑定链路，仅用于本地联调；生产环境必须为 0", true, List.of("0", "1")));
         DEFS.put(KEY_CEND_BASE_URL, new ParamDef("C 端对外地址", "string",
                 "", "cend", "公众号 H5 / 独立 H5 的对外访问域名，短信与报告二维码按此拼接链接", true, null));
+        DEFS.put(KEY_MEDICARE_FUND_RATIO, new ParamDef("医保统筹比例(%)", "number",
+                "70", "medicare", "「纳入医保范围金额 × 该比例」作为统筹基金支付；剩余部分计个人自付，真实金额以医保回执为准", true, null));
+        DEFS.put(KEY_MEDICARE_ADAPTER, new ParamDef("医保上传通道", "enum",
+                DEFAULT_MEDICARE_ADAPTER, "medicare",
+                "NONE 未配置（上传动作返回未就绪，只落本地台账）；MOCK 模拟通道（回执号本地生成，用于演示与回归）；HIS 对接医院 HIS/医保前置机",
+                true, MEDICARE_ADAPTERS));
+        DEFS.put(KEY_MEDICARE_ACCOUNT_DEFAULT, new ParamDef("个人自付默认走个人账户", "bool",
+                "false", "medicare", "开启后新建医保结算单时个人自付部分默认记个人账户支付，现金为 0；关闭则默认现金支付，可逐单改", true, List.of("true", "false")));
     }
 
     /** 是否为已知参数键（持久化装载时用于过滤脏键）。 */
