@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hms.admin.v2.V2DataStore;
 import com.hms.admin.v2.V2KbBridgeService;
 import com.hms.admin.v2.V2PersistService;
+import com.hms.admin.v2.V2PrefService;
 import com.hms.common.core.BizCode;
 import com.hms.common.core.R;
 import com.hms.common.util.SnowflakeIdWorker;
@@ -53,17 +54,19 @@ public class V2Controller {
     private final JdbcTemplate jdbc;
     private final V2PersistService persist;
     private final V2KbBridgeService kbBridge;
+    private final V2PrefService pref;
     private final SnowflakeIdWorker idWorker = new SnowflakeIdWorker();
 
     public V2Controller(SysParamService paramService, V2DataStore store,
                         HttpServletRequest request, JdbcTemplate jdbc, V2PersistService persist,
-                        V2KbBridgeService kbBridge) {
+                        V2KbBridgeService kbBridge, V2PrefService pref) {
         this.paramService = paramService;
         this.store = store;
         this.request = request;
         this.jdbc = jdbc;
         this.persist = persist;
         this.kbBridge = kbBridge;
+        this.pref = pref;
     }
 
     // ==================== 1. 系统参数中心 ====================
@@ -154,6 +157,11 @@ public class V2Controller {
     @GetMapping("/dict/report-templates")
     @Operation(summary = "报告模板按体检类型联动过滤")
     public R<List<Map<String, Object>>> reportTemplates(@RequestParam(required = false) String examType) {
+        // S1：读 report_template_ref（status=1），库空才回退内存演示数据
+        List<Map<String, Object>> db = pref.reportTemplates(examType);
+        if (!db.isEmpty()) {
+            return R.ok(db);
+        }
         if (examType == null || examType.isBlank()) {
             List<Map<String, Object>> all = new ArrayList<>();
             store.reportTemplates.values().forEach(all::addAll);
@@ -167,8 +175,12 @@ public class V2Controller {
     @GetMapping("/table-filter/config")
     @Operation(summary = "列筛选禁用配置")
     public R<Map<String, Object>> filterConfig(@RequestParam(required = false) String pageCode) {
-        Set<String> disabled = new LinkedHashSet<>(store.filterDisabled.getOrDefault("*", Set.of()));
-        if (pageCode != null) disabled.addAll(store.filterDisabled.getOrDefault(pageCode, Set.of()));
+        // S1：sys_table_filter 落库，库空回退内存
+        Set<String> disabled = pref.disabledColumns(pageCode);
+        if (disabled.isEmpty()) {
+            disabled = new LinkedHashSet<>(store.filterDisabled.getOrDefault("*", Set.of()));
+            if (pageCode != null) disabled.addAll(store.filterDisabled.getOrDefault(pageCode, Set.of()));
+        }
         return R.ok(Map.of("remember", paramService.getBool(DEFAULT_INST, SysParamService.KEY_TABLE_FILTER_REMEMBER),
                 "persist", paramService.get(DEFAULT_INST, SysParamService.KEY_MENU_COLLAPSE_PERSIST),
                 "disabledColumns", new ArrayList<>(disabled)));
@@ -181,7 +193,11 @@ public class V2Controller {
         if (!paramService.getBool(DEFAULT_INST, SysParamService.KEY_TABLE_FILTER_REMEMBER)) {
             return R.ok(Map.of("enabled", false, "conditions", Map.of()));
         }
-        Map<String, Object> c = store.filterMemory.getOrDefault(key(userId, pageCode), Map.of());
+        // S1：sys_table_filter_memory 落库，库空回退内存
+        Map<String, Object> c = pref.filterMemory(userId, pageCode);
+        if (c.isEmpty()) {
+            c = store.filterMemory.getOrDefault(key(userId, pageCode), Map.of());
+        }
         return R.ok(Map.of("enabled", true, "conditions", c));
     }
 
@@ -195,6 +211,7 @@ public class V2Controller {
         String userId = str(body.get("userId"), "admin");
         Map<String, Object> cond = mapsAsMap(body.get("conditions"));
         store.filterMemory.put(key(userId, pageCode), cond);
+        pref.saveFilterMemory(userId, pageCode, cond);
         return R.ok(true);
     }
 
@@ -207,27 +224,42 @@ public class V2Controller {
         String uid = str(userId, "admin");
         String prefix = uid + ":";
         List<Map<String, Object>> out = new ArrayList<>();
-        store.menuClicks.forEach((k, count) -> {
-            if (!k.startsWith(prefix)) return;
-            String code = k.substring(prefix.length());
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("menuCode", code);
-            m.put("menuName", store.menuNames.getOrDefault(code, code));
-            m.put("clickCount", count);
-            m.put("pinned", false);
-            m.put("sortNo", 0);
-            out.add(m);
-        });
-        List<Map<String, Object>> custom = store.menuSorts.getOrDefault(uid, List.of());
-        Map<String, Map<String, Object>> customMap = new HashMap<>();
-        custom.forEach(c -> customMap.put(str(c.get("menuCode"), ""), c));
-        out.forEach(m -> {
-            Map<String, Object> c = customMap.get(str(m.get("menuCode"), ""));
-            if (c != null) {
-                m.put("sortNo", c.getOrDefault("sortNo", 0));
-                m.put("pinned", c.getOrDefault("pinned", false));
-            }
-        });
+        // S1：点击次数与自定义排序落 sys_user_menu_sort / sys_menu_click_log，库空回退内存
+        List<Map<String, Object>> dbRows = pref.menuRows(uid);
+        if (!dbRows.isEmpty()) {
+            dbRows.forEach(r -> {
+                String code = str(r.get("menuCode"), "");
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("menuCode", code);
+                m.put("menuName", store.menuNames.getOrDefault(code, code));
+                m.put("clickCount", intVal(r.get("clickCount")));
+                m.put("pinned", bool(r.get("pinned")));
+                m.put("sortNo", intVal(r.get("sortNo")));
+                out.add(m);
+            });
+        } else {
+            store.menuClicks.forEach((k, count) -> {
+                if (!k.startsWith(prefix)) return;
+                String code = k.substring(prefix.length());
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("menuCode", code);
+                m.put("menuName", store.menuNames.getOrDefault(code, code));
+                m.put("clickCount", count);
+                m.put("pinned", false);
+                m.put("sortNo", 0);
+                out.add(m);
+            });
+            List<Map<String, Object>> custom = store.menuSorts.getOrDefault(uid, List.of());
+            Map<String, Map<String, Object>> customMap = new HashMap<>();
+            custom.forEach(c -> customMap.put(str(c.get("menuCode"), ""), c));
+            out.forEach(m -> {
+                Map<String, Object> c = customMap.get(str(m.get("menuCode"), ""));
+                if (c != null) {
+                    m.put("sortNo", c.getOrDefault("sortNo", 0));
+                    m.put("pinned", c.getOrDefault("pinned", false));
+                }
+            });
+        }
         out.sort((a, b) -> {
             int p = Boolean.compare(bool(b.get("pinned")), bool(a.get("pinned")));
             if (p != 0) return p;
@@ -245,12 +277,16 @@ public class V2Controller {
         String code = str(body.get("menuCode"), "");
         if (!code.isEmpty()) {
             String k = key(uid, code);
-            int n = store.menuClicks.merge(k, 1, Integer::sum);
-            store.menuNames.putIfAbsent(code, str(body.get("menuName"), code));
+            String menuName = str(body.get("menuName"), code);
+            String terminal = str(body.get("terminal"), "web");
+            store.menuNames.putIfAbsent(code, menuName);
+            // S1：计数与流水落库，重启不清零
+            int n = pref.addClick(uid, code, menuName, terminal, ip());
+            store.menuClicks.merge(k, 1, Integer::sum);
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("menuCode", code);
             m.put("clickCount", n);
-            m.put("terminal", str(body.get("terminal"), "web"));
+            m.put("terminal", terminal);
             m.put("ip", ip());
             m.put("createdAt", now());
             return R.ok(m);
@@ -270,6 +306,7 @@ public class V2Controller {
             copy.add(o);
         }
         store.menuSorts.put(uid, new java.util.concurrent.CopyOnWriteArrayList<>(copy));
+        pref.saveSort(uid, copy);
         log(body, "dashboard", "menu.sort", "保存常用功能排序");
         return R.ok(true);
     }
@@ -280,10 +317,17 @@ public class V2Controller {
     @Operation(summary = "菜单折叠状态与记忆策略")
     public R<Map<String, Object>> menuConfig(@RequestParam(required = false) String userId) {
         String persist = paramService.get(DEFAULT_INST, SysParamService.KEY_MENU_COLLAPSE_PERSIST);
+        // S1：折叠状态与自定义图标落 sys_menu_config，库空回退内存
+        Map<String, Map<String, Object>> icons = pref.customIcons();
+        boolean collapsed = pref.collapsed(userId);
+        if (icons.isEmpty()) icons = store.customIcons;
+        if (!collapsed && store.menuCollapse.getOrDefault(str(userId, "admin"), false)) {
+            collapsed = true;
+        }
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("persist", persist);
-        m.put("collapsed", store.menuCollapse.getOrDefault(str(userId, "admin"), false));
-        m.put("customIcons", store.customIcons);
+        m.put("collapsed", collapsed);
+        m.put("customIcons", icons);
         return R.ok(m);
     }
 
@@ -292,8 +336,10 @@ public class V2Controller {
     public R<Map<String, Object>> saveCollapse(@RequestBody Map<String, Object> body) {
         String persist = paramService.get(DEFAULT_INST, SysParamService.KEY_MENU_COLLAPSE_PERSIST);
         boolean collapsed = bool(body.get("collapsed"));
+        String uid = str(body.get("userId"), "admin");
         if ("account".equals(persist)) {
-            store.menuCollapse.put(str(body.get("userId"), "admin"), collapsed);
+            store.menuCollapse.put(uid, collapsed);
+            pref.saveCollapsed(uid, collapsed);
         }
         log(body, "layout", "menu.collapse", "切换菜单折叠 " + collapsed);
         return R.ok(Map.of("persist", persist, "collapsed", collapsed, "stored", "account".equals(persist)));
@@ -307,6 +353,7 @@ public class V2Controller {
         icon.put("iconType", intValOr(body.get("iconType"), 1));
         icon.put("iconPath", str(body.get("iconPath"), ""));
         store.customIcons.put(code, icon);
+        pref.saveIcon(code, icon);
         log(body, "layout", "menu.icon", "设置菜单自定义图标 " + code);
         return R.ok(icon);
     }
