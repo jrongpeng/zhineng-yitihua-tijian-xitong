@@ -301,26 +301,65 @@ public class V2PersistService {
 
     /** 合同列表（库为准，支持团体客户、状态、关键字过滤）。 */
     public List<Map<String, Object>> listContracts(String companyId, Integer status, String keyword) {
-        StringBuilder sql = new StringBuilder("SELECT id,contract_no,contract_name,company_id,company_name,"
-                + "start_date,end_date,status,exam_type FROM grp_contract WHERE is_deleted=0");
+        return pageContracts(companyId, status, keyword, null, null, null, 0, 500);
+    }
+
+    /** 合同分页（S2-P1-1）：条件与计数共用 contractWhere，避免两处口径不一致。 */
+    public List<Map<String, Object>> pageContracts(String companyId, Integer status, String keyword,
+                                                   String contractNo, String contractName, String companyName,
+                                                   int offset, int size) {
         List<Object> args = new ArrayList<>();
+        String where = contractWhere(companyId, status, keyword, contractNo, contractName, companyName, args);
+        args.add(Math.max(size, 1));
+        args.add(Math.max(offset, 0));
+        return jdbc.query("SELECT id,contract_no,contract_name,company_id,company_name,"
+                + "start_date,end_date,status,exam_type FROM grp_contract WHERE is_deleted=0" + where
+                + " ORDER BY id DESC LIMIT ? OFFSET ?", args.toArray(), (rs, i) -> contractMap(rs));
+    }
+
+    /** 合同总数（与 pageContracts 同条件）。 */
+    public int countContracts(String companyId, Integer status, String keyword,
+                              String contractNo, String contractName, String companyName) {
+        List<Object> args = new ArrayList<>();
+        String where = contractWhere(companyId, status, keyword, contractNo, contractName, companyName, args);
+        Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM grp_contract WHERE is_deleted=0" + where,
+                Integer.class, args.toArray());
+        return n == null ? 0 : n;
+    }
+
+    private static String contractWhere(String companyId, Integer status, String keyword,
+                                       String contractNo, String contractName, String companyName,
+                                       List<Object> args) {
+        StringBuilder where = new StringBuilder();
         if (companyId != null && !companyId.isBlank()) {
-            sql.append(" AND company_id=?");
+            where.append(" AND company_id=?");
             args.add(parseLong(companyId));
         }
         if (status != null) {
-            sql.append(" AND status=?");
+            where.append(" AND status=?");
             args.add(status);
         }
         if (keyword != null && !keyword.isBlank()) {
-            sql.append(" AND (contract_name LIKE ? OR contract_no LIKE ? OR company_name LIKE ?)");
+            where.append(" AND (contract_name LIKE ? OR contract_no LIKE ? OR company_name LIKE ?)");
             String like = "%" + keyword + "%";
             args.add(like);
             args.add(like);
             args.add(like);
         }
-        sql.append(" ORDER BY id DESC LIMIT 500");
-        return jdbc.query(sql.toString(), args.toArray(), (rs, i) -> contractMap(rs));
+        // 列头筛选：逐列 LIKE（与页面列一一对应，命中口径与前端本地过滤一致）
+        if (contractNo != null && !contractNo.isBlank()) {
+            where.append(" AND contract_no LIKE ?");
+            args.add("%" + contractNo + "%");
+        }
+        if (contractName != null && !contractName.isBlank()) {
+            where.append(" AND contract_name LIKE ?");
+            args.add("%" + contractName + "%");
+        }
+        if (companyName != null && !companyName.isBlank()) {
+            where.append(" AND company_name LIKE ?");
+            args.add("%" + companyName + "%");
+        }
+        return where.toString();
     }
 
     private Map<String, Object> contractMap(java.sql.ResultSet rs) throws java.sql.SQLException {

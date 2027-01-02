@@ -1057,6 +1057,45 @@ public class V2Controller {
                 .collect(Collectors.toList()));
     }
 
+    @GetMapping("/group-contract/page")
+    @Operation(summary = "团体合同分页（服务端分页 + 列头逐列筛选）")
+    public R<Map<String, Object>> contractPage(@RequestParam(required = false) String companyId,
+                                               @RequestParam(required = false) Integer status,
+                                               @RequestParam(required = false) String keyword,
+                                               @RequestParam(required = false) String contractNo,
+                                               @RequestParam(required = false) String contractName,
+                                               @RequestParam(required = false) String companyName,
+                                               @RequestParam(defaultValue = "1") int current,
+                                               @RequestParam(defaultValue = "20") int size) {
+        int cur = Math.max(1, current);
+        int sz = Math.min(200, Math.max(1, size));
+        List<Map<String, Object>> rows;
+        int total;
+        try {
+            total = persist.countContracts(companyId, status, keyword, contractNo, contractName, companyName);
+            rows = persist.pageContracts(companyId, status, keyword, contractNo, contractName, companyName,
+                    (cur - 1) * sz, sz);
+        } catch (Exception e) {
+            LOGGER.warn("[V2] 合同分页失败，回退内存：{}", e.getMessage());
+            List<Map<String, Object>> all = store.contracts.stream()
+                    .filter(c -> companyId == null || companyId.isBlank() || companyId.equals(str(c.get("companyId"), "")))
+                    .filter(c -> status == null || status.equals(intValOr(c.get("status"), 0)))
+                    .filter(c -> keyword == null || keyword.isBlank()
+                            || str(c.get("contractName"), "").contains(keyword)
+                            || str(c.get("contractNo"), "").contains(keyword))
+                    .collect(Collectors.toList());
+            total = all.size();
+            int from = Math.min((cur - 1) * sz, total);
+            rows = all.subList(from, Math.min(from + sz, total));
+        }
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("records", rows);
+        m.put("total", total);
+        m.put("current", cur);
+        m.put("size", sz);
+        return R.ok(m);
+    }
+
     @GetMapping("/group-contract/{id}")
     @Operation(summary = "合同详情（套餐列表 + 名单，以库表为准）")
     public R<Map<String, Object>> contractDetail(@PathVariable String id) {
