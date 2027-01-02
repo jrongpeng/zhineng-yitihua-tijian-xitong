@@ -1,0 +1,2 @@
+SELECT table_name, table_rows FROM information_schema.tables WHERE table_schema='hms'
+ AND (table_name LIKE 'sys_%' OR table_name LIKE 'report%' OR table_name LIKE '%template%' OR table_name LIKE 'pe_report%') ORDER BY table_name;

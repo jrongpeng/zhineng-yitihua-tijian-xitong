@@ -1,0 +1,449 @@
+[2m19:32:54[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/md/dept/page?pageNum=1&pageSize=300[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m19:32:54[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/param/get?key=tab.close.confirm[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m19:32:54[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/message/list?type=ab[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m19:32:54[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/occ/advice/page?keyword=&pageNum=1&pageSize=20[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m19:32:54[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/person-status/dict[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m19:32:54[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/person-status/colors[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m19:32:54[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/menu-config?userId=admin[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m19:32:54[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/md/dept/page?pageNum=1&pageSize=300[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:14:41[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/positive-notice/pending?limit=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:14:42[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/positive-notice/list?status=UNREAD&pageSize=100[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:14:46[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/menu-stat/click[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:14:46[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/oper-log/write[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:14:46[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/reg/dict[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:14:46[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/reg/units[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:14:46[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/reg/package/categories[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:14:46[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/reg/packages?current=1&size=30[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:14:47[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/menu-stat/click[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:14:49[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/menu-stat/click[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:37:04[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/md/dept/page?pageNum=1&pageSize=300[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:37:04[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/param/get?key=tab.close.confirm[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:37:04[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/message/list?type=ab[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:37:04[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/occ/advice/page?keyword=&pageNum=1&pageSize=20[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:37:04[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/person-status/dict[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:37:04[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/person-status/colors[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:37:04[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/menu-config?userId=admin[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:37:04[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/md/dept/page?pageNum=1&pageSize=300[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:38:20[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/positive-notice/pending?limit=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:38:20[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/positive-notice/list?status=UNREAD&pageSize=100[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:38:21[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/md/dept/page?pageNum=1&pageSize=300[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:38:21[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/param/get?key=tab.close.confirm[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:38:21[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/message/list?type=ab[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:38:21[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/occ/advice/page?keyword=&pageNum=1&pageSize=20[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:38:21[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/person-status/dict[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:38:21[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/person-status/colors[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:38:21[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/menu-config?userId=admin[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:38:21[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/md/dept/page?pageNum=1&pageSize=300[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:38:26[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/person-status/colors[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:38:45[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/md/dept/page?pageNum=1&pageSize=300[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:38:45[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/param/get?key=tab.close.confirm[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:38:45[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/message/list?type=ab[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:38:45[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/inspect/page?current=1&size=200[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:38:45[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/print/guide-engine[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:38:45[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/print/settings[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:38:45[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/table-column/get?pageCode=hms-cols-inspect-1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:38:45[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/person-status/dict[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:38:45[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/menu-config?userId=admin[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:38:45[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/positive-notice/pending?limit=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:38:45[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/person-status/colors[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:38:45[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/md/dept/page?pageNum=1&pageSize=300[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:38:46[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/inspect/page?current=2&size=200[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:38:46[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/inspect/page?current=3&size=200[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:38:46[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/inspect/page?current=4&size=200[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:38:46[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/inspect/page?current=5&size=200[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:38:46[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/inspect/page?current=6&size=200[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:38:46[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/inspect/page?current=7&size=200[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:38:46[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/inspect/page?current=8&size=200[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:38:46[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/inspect/page?current=9&size=200[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:38:46[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/inspect/page?current=10&size=200[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:38:46[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/inspect/page?current=11&size=200[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:38:46[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/inspect/page?current=12&size=200[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:38:46[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/inspect/page?current=13&size=200[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:38:46[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/positive-notice/list?status=UNREAD&pageSize=100[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:39:17[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/positive-notice/pending?limit=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:39:17[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/positive-notice/list?status=UNREAD&pageSize=100[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:52:27[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/positive-notice/pending?limit=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m20:52:27[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/positive-notice/list?status=UNREAD&pageSize=100[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m21:19:26[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/md/dept/page?pageNum=1&pageSize=300[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m21:19:26[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/param/get?key=tab.close.confirm[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m21:19:26[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/message/list?type=ab[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m21:19:26[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/positive-notice/pending?limit=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m21:19:26[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/inspect/page?current=1&size=200[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m21:19:26[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/print/guide-engine[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m21:19:26[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/print/settings[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m21:19:26[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/table-column/get?pageCode=hms-cols-inspect-1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m21:19:26[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/param/get?key=ui.ai.float.show[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m21:19:26[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/person-status/dict[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m21:19:26[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/person-status/colors[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m21:19:26[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/menu-config?userId=admin[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m21:19:26[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/md/dept/page?pageNum=1&pageSize=300[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m21:19:26[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/positive-notice/list?status=UNREAD&pageSize=100[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m21:19:26[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/inspect/page?current=2&size=200[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m21:19:26[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/inspect/page?current=3&size=200[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m21:19:26[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/inspect/page?current=4&size=200[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m21:19:26[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/inspect/page?current=5&size=200[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m21:19:26[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/inspect/page?current=6&size=200[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m21:19:26[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/inspect/page?current=7&size=200[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m21:19:26[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/inspect/page?current=8&size=200[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m21:19:26[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/inspect/page?current=9&size=200[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m21:19:26[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/inspect/page?current=10&size=200[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m21:19:26[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/inspect/page?current=11&size=200[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m21:19:26[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/inspect/page?current=12&size=200[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m21:19:26[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/inspect/page?current=13&size=200[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m21:19:43[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/inspect/detail?no=TJ202612290003[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m21:19:56[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/positive-notice/pending?limit=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m21:19:56[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/positive-notice/list?status=UNREAD&pageSize=100[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m21:20:26[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/positive-notice/pending?limit=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m21:20:26[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/positive-notice/list?status=UNREAD&pageSize=100[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m21:38:22[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/positive-notice/pending?limit=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m21:38:22[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/positive-notice/list?status=UNREAD&pageSize=100[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m21:43:01[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/positive-notice/pending?limit=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m21:43:01[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/positive-notice/list?status=UNREAD&pageSize=100[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m21:43:31[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/positive-notice/pending?limit=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m21:43:31[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/positive-notice/list?status=UNREAD&pageSize=100[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m21:44:01[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/positive-notice/pending?limit=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m21:44:01[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/positive-notice/list?status=UNREAD&pageSize=100[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m21:44:31[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/positive-notice/pending?limit=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m21:44:31[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/positive-notice/list?status=UNREAD&pageSize=100[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m21:48:23[22m [31m[1m[vite][22m[39m [31mInternal server error: Element is missing end tag.[39m
+  Plugin: [35mvite:vue[39m
+  File: [36mD:/DownLoad/hms-frontend/hms-admin-web/src/views/md/SlipTemplate.vue[39m:61:7
+[33m  59 |  
+  60 |      <el-drawer v-model="dlg" :title="editing ? '修改套打模板' : '新增套打模板'" size="min(880px, 96vw)" :close-on-click-modal="false">
+  61 |        <div class="tpl-drawer">
+     |         ^
+  62 |          <el-form :model="form" label-position="top" size="default" class="md-drawer-form">
+  63 |            <!-- 基本信息 -->[39m
+      at createCompilerError (D:\DownLoad\hms-frontend\hms-admin-web\node_modules\@vue\compiler-core\dist\compiler-core.cjs.js:1379:17)
+      at emitError (D:\DownLoad\hms-frontend\hms-admin-web\node_modules\@vue\compiler-core\dist\compiler-core.cjs.js:3041:5)
+      at Object.onclosetag (D:\DownLoad\hms-frontend\hms-admin-web\node_modules\@vue\compiler-core\dist\compiler-core.cjs.js:2404:13)
+      at Tokenizer.stateInClosingTagName (D:\DownLoad\hms-frontend\hms-admin-web\node_modules\@vue\compiler-core\dist\compiler-core.cjs.js:800:16)
+      at Tokenizer.parse (D:\DownLoad\hms-frontend\hms-admin-web\node_modules\@vue\compiler-core\dist\compiler-core.cjs.js:1158:16)
+      at Object.baseParse (D:\DownLoad\hms-frontend\hms-admin-web\node_modules\@vue\compiler-core\dist\compiler-core.cjs.js:3083:13)
+      at Object.parse (D:\DownLoad\hms-frontend\hms-admin-web\node_modules\@vue\compiler-dom\dist\compiler-dom.cjs.js:916:23)
+      at Object.parse$1 [as parse] (D:\DownLoad\hms-frontend\hms-admin-web\node_modules\@vue\compiler-sfc\dist\compiler-sfc.cjs.js:1918:24)
+      at createDescriptor (file:///D:/DownLoad/hms-frontend/hms-admin-web/node_modules/@vitejs/plugin-vue/dist/index.mjs:71:43)
+      at handleHotUpdate (file:///D:/DownLoad/hms-frontend/hms-admin-web/node_modules/@vitejs/plugin-vue/dist/index.mjs:2198:26)
+[2m21:48:25[22m [31m[1m[vite][22m[39m [31mInternal server error: Element is missing end tag.[39m
+  Plugin: [35mvite:vue[39m
+  File: [36mD:/DownLoad/hms-frontend/hms-admin-web/src/views/md/SlipTemplate.vue[39m:61:7
+[33m  59 |  
+  60 |      <el-drawer v-model="dlg" :title="editing ? '修改套打模板' : '新增套打模板'" size="min(880px, 96vw)" :close-on-click-modal="false">
+  61 |        <div class="tpl-drawer">
+     |         ^
+  62 |          <el-form :model="form" label-position="top" size="default" class="md-drawer-form">
+  63 |            <!-- 基本信息 -->[39m
+      at createCompilerError (D:\DownLoad\hms-frontend\hms-admin-web\node_modules\@vue\compiler-core\dist\compiler-core.cjs.js:1379:17)
+      at emitError (D:\DownLoad\hms-frontend\hms-admin-web\node_modules\@vue\compiler-core\dist\compiler-core.cjs.js:3041:5)
+      at Object.onclosetag (D:\DownLoad\hms-frontend\hms-admin-web\node_modules\@vue\compiler-core\dist\compiler-core.cjs.js:2404:13)
+      at Tokenizer.stateInClosingTagName (D:\DownLoad\hms-frontend\hms-admin-web\node_modules\@vue\compiler-core\dist\compiler-core.cjs.js:800:16)
+      at Tokenizer.parse (D:\DownLoad\hms-frontend\hms-admin-web\node_modules\@vue\compiler-core\dist\compiler-core.cjs.js:1158:16)
+      at Object.baseParse (D:\DownLoad\hms-frontend\hms-admin-web\node_modules\@vue\compiler-core\dist\compiler-core.cjs.js:3083:13)
+      at Object.parse (D:\DownLoad\hms-frontend\hms-admin-web\node_modules\@vue\compiler-dom\dist\compiler-dom.cjs.js:916:23)
+      at Object.parse$1 [as parse] (D:\DownLoad\hms-frontend\hms-admin-web\node_modules\@vue\compiler-sfc\dist\compiler-sfc.cjs.js:1918:24)
+      at createDescriptor (file:///D:/DownLoad/hms-frontend/hms-admin-web/node_modules/@vitejs/plugin-vue/dist/index.mjs:71:43)
+      at handleHotUpdate (file:///D:/DownLoad/hms-frontend/hms-admin-web/node_modules/@vitejs/plugin-vue/dist/index.mjs:2198:26)
+[2m22:38:31[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/positive-notice/pending?limit=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m22:38:31[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/positive-notice/list?status=UNREAD&pageSize=100[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m22:39:01[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/positive-notice/pending?limit=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m22:39:01[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/positive-notice/list?status=UNREAD&pageSize=100[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m22:39:31[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/positive-notice/pending?limit=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m22:39:31[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/positive-notice/list?status=UNREAD&pageSize=100[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m22:39:46[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/inspect/detail?no=TJ202612260197[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m22:39:52[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/inspect/detail?no=TJ202612260197[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m22:39:54[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/print/settings[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m22:39:56[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/print/guide-engine[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m22:39:56[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/reg/inspect-combos?visitNo=TJ202612280006[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m22:39:56[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/pdf-template/render[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m22:39:56[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/reg/inspect-combos?visitNo=TJ202612280006[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m22:39:56[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/print/guide-engine[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m22:39:56[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/print/guide-center[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m22:40:01[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/positive-notice/pending?limit=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m22:40:01[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/positive-notice/list?status=UNREAD&pageSize=100[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m22:40:04[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/print/settings[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m22:40:06[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/print/guide-engine[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m22:40:06[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/reg/inspect-combos?visitNo=TJ202612280006[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m22:40:06[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/pdf-template/render[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m22:40:06[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/reg/inspect-combos?visitNo=TJ202612280006[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m22:57:31[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/positive-notice/pending?limit=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m22:57:31[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/positive-notice/list?status=UNREAD&pageSize=100[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m22:58:01[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/positive-notice/pending?limit=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m22:58:01[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/positive-notice/list?status=UNREAD&pageSize=100[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m22:58:31[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/positive-notice/pending?limit=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m22:58:31[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/positive-notice/list?status=UNREAD&pageSize=100[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m22:59:01[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/positive-notice/pending?limit=1[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)
+[2m22:59:01[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /admin/v2/positive-notice/list?status=UNREAD&pageSize=100[39m
+Error: connect ECONNREFUSED 127.0.0.1:8079
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1606:16)

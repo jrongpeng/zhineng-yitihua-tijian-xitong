@@ -1,0 +1,1 @@
+SELECT table_name,column_name,column_type,is_nullable FROM information_schema.columns WHERE table_schema='hms' AND column_name IN ('campus_id') AND table_name IN ('pe_person','pe_exam_order','visit_register','exam_settlement','pe_report_dispatch');

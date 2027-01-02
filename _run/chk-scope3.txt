@@ -1,0 +1,25 @@
++--------+---------+
+| cv_all | cv_null |
++--------+---------+
+|      0 |    NULL |
++--------+---------+
++--------+---------+
+| pn_all | pn_null |
++--------+---------+
+|      0 |    NULL |
++--------+---------+
++--------------------+----------------+-------------+
+| TABLE_NAME         | COLUMN_NAME    | COLUMN_TYPE |
++--------------------+----------------+-------------+
+| pe_api_retry_task  | institution_id | bigint      |
+| pe_cashier_shift   | institution_id | bigint      |
+| pe_critical_value  | campus_id      | bigint      |
+| pe_critical_value  | institution_id | bigint      |
+| pe_positive_notice | campus_id      | bigint      |
+| pe_positive_notice | institution_id | bigint      |
+| pe_queue_room      | institution_id | bigint      |
+| pe_queue_ticket    | institution_id | bigint      |
+| pe_reexam_apply    | campus_id      | bigint      |
+| pe_reexam_apply    | institution_id | bigint      |
+| pe_refund          | institution_id | bigint      |
++--------------------+----------------+-------------+

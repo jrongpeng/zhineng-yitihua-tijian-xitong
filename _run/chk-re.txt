@@ -1,0 +1,25 @@
++---+
+| n |
++---+
+| 0 |
++---+
++-----------------+---------------+-------------+-------------------+
+| COLUMN_NAME     | COLUMN_TYPE   | IS_NULLABLE | COLUMN_DEFAULT    |
++-----------------+---------------+-------------+-------------------+
+| id              | bigint        | NO          | NULL              |
+| apply_no        | varchar(32)   | NO          | NULL              |
+| visit_no        | varchar(32)   | NO          | NULL              |
+| source_round_no | int           | NO          | 1                 |
+| recheck_type    | char(1)       | NO          | 2                 |
+| recheck_mode    | char(2)       | NO          | L2                |
+| apply_source    | char(1)       | NO          | 1                 |
+| apply_time      | datetime      | NO          | CURRENT_TIMESTAMP |
+| sign_status     | tinyint       | NO          | 0                 |
+| flow_status     | int           | NO          | 10                |
+| notice_status   | tinyint       | NO          | 0                 |
+| charge_flag     | tinyint       | NO          | 0                 |
+| charge_amount   | decimal(10,2) | NO          | 0.00              |
+| is_deleted      | tinyint       | NO          | 0                 |
+| created_at      | datetime      | NO          | CURRENT_TIMESTAMP |
+| updated_at      | datetime      | NO          | CURRENT_TIMESTAMP |
++-----------------+---------------+-------------+-------------------+

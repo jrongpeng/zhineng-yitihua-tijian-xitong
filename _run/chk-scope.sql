@@ -1,0 +1,1 @@
+SELECT table_name FROM information_schema.tables WHERE table_schema='hms' AND (table_name LIKE '%campus%' OR table_name LIKE '%scope%' OR table_name LIKE '%dept%') ORDER BY table_name;

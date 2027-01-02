@@ -1,0 +1,1 @@
+SELECT id, visit_no, report_status FROM pe_report_dispatch ORDER BY id DESC LIMIT 10; SELECT COUNT(*) AS refund_rows FROM pe_refund;

@@ -1,0 +1,1 @@
+UPDATE pe_exam_order SET total_receivable = 21.00 WHERE order_id = 4000000000000003201; SELECT total_receivable, total_paid FROM pe_exam_order WHERE order_id=4000000000000003201;

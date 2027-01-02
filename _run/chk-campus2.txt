@@ -1,0 +1,7 @@
++----------------+-------------+-------------+-------------+
+| TABLE_NAME     | COLUMN_NAME | COLUMN_TYPE | IS_NULLABLE |
++----------------+-------------+-------------+-------------+
+| pe_exam_order  | campus_id   | bigint      | YES         |
+| pe_person      | campus_id   | bigint      | YES         |
+| visit_register | campus_id   | varchar(8)  | NO          |
++----------------+-------------+-------------+-------------+

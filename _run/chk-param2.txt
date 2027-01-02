@@ -1,0 +1,24 @@
++----------------+---------------+-------------+---------------------+
+| COLUMN_NAME    | COLUMN_TYPE   | IS_NULLABLE | COLUMN_DEFAULT      |
++----------------+---------------+-------------+---------------------+
+| id             | bigint        | NO          | NULL                |
+| institution_id | bigint        | NO          | 1000000000000000001 |
+| param_key      | varchar(128)  | NO          | NULL                |
+| param_value    | mediumtext    | NO          | NULL                |
+| param_type     | tinyint       | NO          | 1                   |
+| default_value  | varchar(1024) | YES         | NULL                |
+| overridable    | tinyint       | NO          | 1                   |
+| group_code     | varchar(64)   | NO          | common              |
+| param_name     | varchar(128)  | NO          | NULL                |
+| remark         | varchar(512)  | YES         | NULL                |
+| created_by     | bigint        | NO          | 0                   |
+| created_at     | datetime      | NO          | CURRENT_TIMESTAMP   |
+| updated_by     | bigint        | YES         | NULL                |
+| updated_at     | datetime      | NO          | CURRENT_TIMESTAMP   |
+| is_deleted     | tinyint       | NO          | 0                   |
++----------------+---------------+-------------+---------------------+
++----+
+| n  |
++----+
+| 30 |
++----+

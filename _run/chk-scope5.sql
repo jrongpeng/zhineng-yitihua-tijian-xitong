@@ -1,0 +1,1 @@
+SELECT table_name,column_name,column_type,is_nullable,column_default FROM information_schema.columns WHERE table_schema='hms' AND table_name IN ('pe_critical_value','pe_positive_notice') ORDER BY table_name,ordinal_position;

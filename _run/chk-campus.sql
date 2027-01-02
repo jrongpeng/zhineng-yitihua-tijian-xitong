@@ -1,0 +1,1 @@
+SELECT table_name FROM information_schema.columns WHERE table_schema='hms' AND column_name IN ('campus_id','campus_name') AND table_name LIKE 'pe_%' ORDER BY table_name LIMIT 40;

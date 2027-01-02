@@ -1,0 +1,1 @@
+SELECT pe_no, name, phone, report_status, report_status_name, DATE_FORMAT(exam_date,'%Y-%m-%d') exam_date FROM pe_person WHERE IFNULL(is_deleted,0)=0 AND phone IS NOT NULL AND phone<>'' ORDER BY person_id DESC LIMIT 5;

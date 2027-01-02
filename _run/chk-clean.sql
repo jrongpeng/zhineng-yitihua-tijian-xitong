@@ -1,0 +1,1 @@
+SELECT visit_no, paid_amount, pay_method, updated_at FROM exam_settlement WHERE visit_no='TJ202612220009'; SELECT id, pe_no, action, detail, operator, create_time FROM pe_report_log WHERE pe_no='TJ202612220007' ORDER BY id DESC LIMIT 10;

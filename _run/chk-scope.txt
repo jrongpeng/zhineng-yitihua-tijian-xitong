@@ -1,0 +1,14 @@
++---------------------------------+
+| TABLE_NAME                      |
++---------------------------------+
+| dept_result_record              |
+| dept_result_summary             |
+| dept_result_template            |
+| org_campus                      |
+| pe_dept_combo                   |
+| pe_dept_combo_item              |
+| pe_dept_combo_item_bak_20261222 |
+| pe_exam_dept                    |
+| sys_exam_dept                   |
+| sys_user_data_scope             |
++---------------------------------+

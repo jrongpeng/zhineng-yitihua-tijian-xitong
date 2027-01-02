@@ -1,0 +1,31 @@
+COLUMN_NAME
+id
+person_id
+pe_no
+person_name
+report_status
+grant_method
+cabinet_no
+print_count
+signed_flag
+sealed_flag
+audit_flag
+source_flag
+grant_time
+claim_time
+cabinet_time
+seal_time
+audit_time
+operator
+create_time
+modify_time
+sign_time
+void_time
+void_reason
+report_no
+audit_remark
+campus_id
+id	person_id	pe_no	person_name	report_status	grant_method	cabinet_no	print_count	signed_flag	sealed_flag	audit_flag	source_flag	grant_time	claim_time	cabinet_time	seal_time	audit_time	operator	create_time	modify_time	sign_time	void_time	void_reason	report_no	audit_remark	campus_id
+1797960162994	3000000000000002041	TJ202612220001	QA体检01	1	NULL	NULL	0	0	0	0	2	NULL	NULL	NULL	NULL	NULL	admin	2026-12-23 00:16:38	2027-01-02 13:05:19	NULL	NULL	NULL	NULL	NULL	1000000000000000002
+1797960162995	3000000000000002042	TJ202612220002	QA体检02	1	NULL	NULL	0	0	0	0	2	NULL	NULL	NULL	NULL	NULL	admin	2026-12-23 00:16:45	2027-01-02 13:05:19	NULL	NULL	NULL	NULL	NULL	1000000000000000002
+1797960162996	3000000000000002050	TJ202612220010	QA体检10	1	NULL	NULL	0	0	0	0	2	NULL	NULL	NULL	NULL	NULL	admin	2026-12-23 00:17:53	2027-01-02 13:05:19	NULL	NULL	NULL	NULL	NULL	1000000000000000002

@@ -1,0 +1,1 @@
+SELECT pay_id, order_id, visit_no, pay_channel, amount, cashier, refund_id, remark, reverse_flag, pay_time FROM pe_payment WHERE order_id=4000000000000002051 ORDER BY pay_id DESC LIMIT 12;

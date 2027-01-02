@@ -1,0 +1,16 @@
+skip: exam_settlement.void_reason exists
+skip: exam_settlement.void_reason exists
+skip: exam_settlement.void_time exists
+skip: exam_settlement.void_time exists
+skip: exam_settlement.effective_discount exists
+skip: exam_settlement.effective_discount exists
+skip: exam_settlement.overall_mode exists
+skip: exam_settlement.overall_mode exists
+skip: grp_contract.company_name exists
+skip: grp_contract.company_name exists
+item	n
+exam_settlement 新列	4
+item	n
+grp_contract.company_name	1
+item	n
+grp_contract_roster	1

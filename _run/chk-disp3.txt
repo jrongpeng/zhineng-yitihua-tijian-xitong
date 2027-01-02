@@ -1,0 +1,177 @@
+*************************** 1. row ***************************
+  Field: id
+   Type: bigint
+   Null: NO
+    Key: PRI
+Default: NULL
+  Extra: auto_increment
+*************************** 2. row ***************************
+  Field: person_id
+   Type: bigint
+   Null: YES
+    Key: 
+Default: NULL
+  Extra: 
+*************************** 3. row ***************************
+  Field: pe_no
+   Type: varchar(20)
+   Null: YES
+    Key: MUL
+Default: NULL
+  Extra: 
+*************************** 4. row ***************************
+  Field: person_name
+   Type: varchar(50)
+   Null: YES
+    Key: 
+Default: NULL
+  Extra: 
+*************************** 5. row ***************************
+  Field: report_status
+   Type: varchar(10)
+   Null: YES
+    Key: MUL
+Default: 1
+  Extra: 
+*************************** 6. row ***************************
+  Field: grant_method
+   Type: varchar(20)
+   Null: YES
+    Key: 
+Default: NULL
+  Extra: 
+*************************** 7. row ***************************
+  Field: cabinet_no
+   Type: varchar(30)
+   Null: YES
+    Key: 
+Default: NULL
+  Extra: 
+*************************** 8. row ***************************
+  Field: print_count
+   Type: int
+   Null: NO
+    Key: 
+Default: 0
+  Extra: 
+*************************** 9. row ***************************
+  Field: signed_flag
+   Type: tinyint
+   Null: NO
+    Key: 
+Default: 0
+  Extra: 
+*************************** 10. row ***************************
+  Field: sealed_flag
+   Type: tinyint
+   Null: NO
+    Key: 
+Default: 0
+  Extra: 
+*************************** 11. row ***************************
+  Field: audit_flag
+   Type: tinyint
+   Null: NO
+    Key: 
+Default: 0
+  Extra: 
+*************************** 12. row ***************************
+  Field: source_flag
+   Type: varchar(2)
+   Null: YES
+    Key: 
+Default: 1
+  Extra: 
+*************************** 13. row ***************************
+  Field: grant_time
+   Type: datetime
+   Null: YES
+    Key: 
+Default: NULL
+  Extra: 
+*************************** 14. row ***************************
+  Field: claim_time
+   Type: datetime
+   Null: YES
+    Key: 
+Default: NULL
+  Extra: 
+*************************** 15. row ***************************
+  Field: cabinet_time
+   Type: datetime
+   Null: YES
+    Key: 
+Default: NULL
+  Extra: 
+*************************** 16. row ***************************
+  Field: seal_time
+   Type: datetime
+   Null: YES
+    Key: 
+Default: NULL
+  Extra: 
+*************************** 17. row ***************************
+  Field: audit_time
+   Type: datetime
+   Null: YES
+    Key: 
+Default: NULL
+  Extra: 
+*************************** 18. row ***************************
+  Field: operator
+   Type: varchar(64)
+   Null: YES
+    Key: 
+Default: NULL
+  Extra: 
+*************************** 19. row ***************************
+  Field: create_time
+   Type: datetime
+   Null: NO
+    Key: 
+Default: CURRENT_TIMESTAMP
+  Extra: DEFAULT_GENERATED
+*************************** 20. row ***************************
+  Field: modify_time
+   Type: datetime
+   Null: NO
+    Key: 
+Default: CURRENT_TIMESTAMP
+  Extra: DEFAULT_GENERATED on update CURRENT_TIMESTAMP
+*************************** 21. row ***************************
+  Field: sign_time
+   Type: datetime
+   Null: YES
+    Key: 
+Default: NULL
+  Extra: 
+*************************** 22. row ***************************
+  Field: void_time
+   Type: datetime
+   Null: YES
+    Key: 
+Default: NULL
+  Extra: 
+*************************** 23. row ***************************
+  Field: void_reason
+   Type: varchar(255)
+   Null: YES
+    Key: 
+Default: NULL
+  Extra: 
+*************************** 24. row ***************************
+  Field: report_no
+   Type: varchar(32)
+   Null: YES
+    Key: 
+Default: NULL
+  Extra: 
+*************************** 25. row ***************************
+  Field: audit_remark
+   Type: varchar(255)
+   Null: YES
+    Key: 
+Default: NULL
+  Extra: 
+*************************** 1. row ***************************
+refund_rows: 0

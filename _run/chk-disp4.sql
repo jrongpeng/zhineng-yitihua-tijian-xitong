@@ -1,0 +1,1 @@
+SELECT id, pe_no, person_name, report_status, grant_time FROM pe_report_dispatch ORDER BY id DESC LIMIT 10;

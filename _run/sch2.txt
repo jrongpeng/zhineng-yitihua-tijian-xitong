@@ -1,0 +1,51 @@
++-------------------------+------------------+--------------+-------------+------------+
+| TABLE_NAME              | COLUMN_NAME      | COLUMN_TYPE  | IS_NULLABLE | COLUMN_KEY |
++-------------------------+------------------+--------------+-------------+------------+
+| report_template_ref     | id               | bigint       | NO          | PRI        |
+| report_template_ref     | exam_type        | varchar(64)  | NO          | MUL        |
+| report_template_ref     | template_id      | varchar(64)  | NO          |            |
+| report_template_ref     | template_version | varchar(32)  | NO          |            |
+| report_template_ref     | campus_id        | bigint       | YES         |            |
+| report_template_ref     | status           | tinyint      | NO          |            |
+| report_template_ref     | created_at       | datetime     | NO          |            |
+| sys_menu_click_log      | id               | bigint       | NO          | PRI        |
+| sys_menu_click_log      | institution_id   | bigint       | NO          |            |
+| sys_menu_click_log      | user_id          | bigint       | NO          | MUL        |
+| sys_menu_click_log      | menu_code        | varchar(64)  | NO          |            |
+| sys_menu_click_log      | menu_name        | varchar(128) | YES         |            |
+| sys_menu_click_log      | terminal         | varchar(32)  | YES         |            |
+| sys_menu_click_log      | ip               | varchar(64)  | YES         |            |
+| sys_menu_click_log      | created_at       | datetime     | NO          | MUL        |
+| sys_menu_config         | id               | bigint       | NO          | PRI        |
+| sys_menu_config         | institution_id   | bigint       | NO          | MUL        |
+| sys_menu_config         | user_id          | bigint       | NO          |            |
+| sys_menu_config         | config_key       | varchar(64)  | NO          |            |
+| sys_menu_config         | config_value     | text         | YES         |            |
+| sys_menu_config         | updated_at       | datetime     | NO          |            |
+| sys_table_column_pref   | id               | bigint       | NO          | PRI        |
+| sys_table_column_pref   | institution_id   | bigint       | NO          | MUL        |
+| sys_table_column_pref   | user_id          | bigint       | NO          |            |
+| sys_table_column_pref   | page_code        | varchar(128) | NO          |            |
+| sys_table_column_pref   | columns_json     | json         | YES         |            |
+| sys_table_column_pref   | updated_at       | datetime     | NO          |            |
+| sys_table_filter        | id               | bigint       | NO          | PRI        |
+| sys_table_filter        | institution_id   | bigint       | NO          | MUL        |
+| sys_table_filter        | page_code        | varchar(64)  | NO          |            |
+| sys_table_filter        | column_prop      | varchar(64)  | NO          |            |
+| sys_table_filter        | filter_disabled  | tinyint      | NO          |            |
+| sys_table_filter        | created_at       | datetime     | NO          |            |
+| sys_table_filter_memory | id               | bigint       | NO          | PRI        |
+| sys_table_filter_memory | institution_id   | bigint       | NO          | MUL        |
+| sys_table_filter_memory | user_id          | bigint       | NO          |            |
+| sys_table_filter_memory | page_code        | varchar(64)  | NO          |            |
+| sys_table_filter_memory | conditions       | json         | YES         |            |
+| sys_table_filter_memory | updated_at       | datetime     | NO          |            |
+| sys_user_menu_sort      | id               | bigint       | NO          | PRI        |
+| sys_user_menu_sort      | institution_id   | bigint       | NO          | MUL        |
+| sys_user_menu_sort      | user_id          | bigint       | NO          |            |
+| sys_user_menu_sort      | menu_code        | varchar(64)  | NO          |            |
+| sys_user_menu_sort      | click_count      | int          | NO          |            |
+| sys_user_menu_sort      | sort_no          | int          | NO          |            |
+| sys_user_menu_sort      | pinned           | tinyint      | NO          |            |
+| sys_user_menu_sort      | updated_at       | datetime     | NO          |            |
++-------------------------+------------------+--------------+-------------+------------+

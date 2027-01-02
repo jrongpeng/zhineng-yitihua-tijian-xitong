@@ -1,0 +1,9 @@
++-------------+---+
+| k           | n |
++-------------+---+
+| sort        | 0 |
+| clicklog    | 0 |
+| filtermem   | 0 |
+| tablefilter | 3 |
+| menuconfig  | 0 |
++-------------+---+
