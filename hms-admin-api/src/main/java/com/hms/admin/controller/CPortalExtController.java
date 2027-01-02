@@ -428,6 +428,120 @@ public class CPortalExtController {
         return R.ok(out);
     }
 
+    // ==================================================================== 套餐对比
+
+    @GetMapping("/package/detail")
+    @Operation(summary = "C 端套餐明细（组合清单）")
+    public R<Map<String, Object>> packageDetail(@RequestParam Long pkgId) {
+        Map<String, Object> head = packageHead(pkgId);
+        if (head == null) return R.fail("40401", "套餐不存在或已下架");
+        Map<String, Object> out = new LinkedHashMap<>(head);
+        out.put("combos", packageCombos(str(head.get("pkgCode"))));
+        out.put("note", "实际检查项目以次日导检单为准，套餐内容可能因设备维护微调。");
+        return R.ok(out);
+    }
+
+    @GetMapping("/package/compare")
+    @Operation(summary = "C 端套餐对比（2~3 个）")
+    public R<Map<String, Object>> packageCompare(@RequestParam String ids) {
+        List<Long> idList = new ArrayList<>();
+        for (String s : ids.split(",")) {
+            String t = s.trim();
+            if (t.isEmpty()) continue;
+            try {
+                idList.add(Long.parseLong(t));
+            } catch (NumberFormatException ignore) {
+                // 忽略脏参数
+            }
+            if (idList.size() >= 3) break;
+        }
+        if (idList.size() < 2) return R.fail("40001", "至少选 2 个套餐才能对比");
+
+        List<Map<String, Object>> pkgs = new ArrayList<>();
+        Map<Long, Set<String>> comboMap = new LinkedHashMap<>();
+        Map<String, String> deptOf = new LinkedHashMap<>();
+        Set<String> union = new LinkedHashSet<>();
+        for (Long id : idList) {
+            Map<String, Object> head = packageHead(id);
+            if (head == null) return R.fail("40401", "套餐 " + id + " 不存在或已下架");
+            List<Map<String, Object>> combos = packageCombos(str(head.get("pkgCode")));
+            Set<String> names = new LinkedHashSet<>();
+            for (Map<String, Object> c : combos) {
+                String nm = str(c.get("comboName"));
+                if (nm.isEmpty()) continue;
+                names.add(nm);
+                union.add(nm);
+                deptOf.putIfAbsent(nm, str(c.get("dept")));
+            }
+            comboMap.put(id, names);
+            head.put("comboCount", combos.size());
+            head.put("comboNames", new ArrayList<>(names));
+            pkgs.add(head);
+        }
+
+        List<Map<String, Object>> rows = new ArrayList<>();
+        Map<Long, List<String>> only = new LinkedHashMap<>();
+        List<String> common = new ArrayList<>();
+        for (String nm : union) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("comboName", nm);
+            row.put("dept", deptOf.getOrDefault(nm, ""));
+            Map<String, Boolean> has = new LinkedHashMap<>();
+            int cnt = 0;
+            for (Long id : idList) {
+                boolean h = comboMap.get(id).contains(nm);
+                has.put(String.valueOf(id), h);
+                if (h) cnt++;
+            }
+            row.put("has", has);
+            row.put("count", cnt);
+            rows.add(row);
+            if (cnt == idList.size()) common.add(nm);
+            for (Long id : idList) {
+                if (comboMap.get(id).contains(nm) && cnt == 1) {
+                    only.computeIfAbsent(id, k -> new ArrayList<>()).add(nm);
+                }
+            }
+        }
+        // 差异大的组合排前面：先按「被几个套餐包含」升序，再按名称
+        rows.sort(Comparator.comparingInt((Map<String, Object> m) -> intOf(m.get("count")))
+                .thenComparing(m -> str(m.get("comboName"))));
+
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("packages", pkgs);
+        out.put("rows", rows);
+        out.put("common", common);
+        out.put("commonCount", common.size());
+        out.put("only", only);
+        out.put("total", rows.size());
+        out.put("note", "「共有」是几个套餐都含的组合，「独有」只在某个套餐里出现——想省钱就看共有够不够，想查全就看独有值不值。");
+        return R.ok(out);
+    }
+
+    private Map<String, Object> packageHead(Long id) {
+        List<Map<String, Object>> rows = jdbc.queryForList(
+                "SELECT id, package_code AS pkgCode, package_name AS name, package_price AS price, "
+                        + "IFNULL(exam_category_name,'') AS category, IFNULL(exam_type_name,'') AS crowd, "
+                        + "IFNULL(sex_flag,'0') AS sexFlag, IFNULL(package_type,'') AS packageType "
+                        + "FROM pe_package WHERE id=? AND IFNULL(status_flag,1)=1 LIMIT 1", id);
+        if (rows.isEmpty()) return null;
+        Map<String, Object> m = rows.get(0);
+        String sex = str(m.get("sexFlag"));
+        m.put("sexName", "1".equals(sex) ? "男" : ("2".equals(sex) ? "女" : "不限性别"));
+        return m;
+    }
+
+    private List<Map<String, Object>> packageCombos(String pkgCode) {
+        if (pkgCode.isEmpty()) return new ArrayList<>();
+        return jdbc.queryForList(
+                "SELECT pc.combo_code AS comboCode, IFNULL(c.combo_name, pc.combo_code) AS comboName, "
+                        + "IFNULL(c.exec_dept_name,'') AS dept, IFNULL(c.combo_price,0) AS price, "
+                        + "IFNULL(c.category_name,'') AS category, pc.optional_flag AS optionalFlag, "
+                        + "(SELECT COUNT(*) FROM pe_combo_item ci WHERE ci.combo_code=pc.combo_code) AS itemCount "
+                        + "FROM pe_package_combo pc LEFT JOIN pe_combo c ON c.combo_code=pc.combo_code "
+                        + "WHERE pc.package_code=? ORDER BY pc.sort_no ASC, pc.id ASC", pkgCode);
+    }
+
     // ==================================================================== 内部实现
 
     private boolean enabled(String key) {
