@@ -10,6 +10,11 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import javax.imageio.ImageIO;
@@ -36,9 +41,21 @@ public class IntegrationController {
     private static final Logger log = LoggerFactory.getLogger(IntegrationController.class);
 
     private final SysParamService paramService;
+    private final com.hms.admin.service.sign.SignService signService;
+    private final com.hms.admin.service.PdfTemplateService pdfTemplateService;
+    private final com.hms.admin.service.report.PersonalReportDataService personalReportDataService;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
-    public IntegrationController(SysParamService paramService) {
+    public IntegrationController(SysParamService paramService,
+                                 com.hms.admin.service.sign.SignService signService,
+                                 com.hms.admin.service.PdfTemplateService pdfTemplateService,
+                                 com.hms.admin.service.report.PersonalReportDataService personalReportDataService,
+                                 org.springframework.jdbc.core.JdbcTemplate jdbc) {
         this.paramService = paramService;
+        this.signService = signService;
+        this.pdfTemplateService = pdfTemplateService;
+        this.personalReportDataService = personalReportDataService;
+        this.jdbc = jdbc;
     }
 
     /** 签名模式状态：模式、服务商、证书别名、是否就绪、缺项与说明。 */
@@ -65,8 +82,20 @@ public class IntegrationController {
             }
             default -> {
                 modeText = "RSA（SHA-256）";
-                if (certAlias.isEmpty()) missing.add("sign.cert.alias（RSA 证书别名）");
-                note = "RSA-2048 + SHA-256 自签或 CA 证书，可直接用 iText 的 PDF 数字签名；未配置证书时报告不附签名。";
+                // RSA 走 iText 数字签名：自签证书由 SignService 首次使用时自动生成，能生成即视为就绪
+                Map<String, Object> ci = signService.certInfo();
+                boolean certReady = Boolean.TRUE.equals(ci.get("ready"));
+                if (!certReady) {
+                    missing.add("可用的签名证书（" + String.valueOf(ci.getOrDefault("message", "密钥库不可用")) + "）");
+                    note = "未能读取或生成签名证书，报告暂不附数字签名；请检查密钥库目录（默认 <工作目录>/_sign）是否可写。";
+                } else {
+                    boolean self = Boolean.TRUE.equals(ci.get("selfSigned"));
+                    if (self) {
+                        note = "已使用自签证书（RSA-2048 / SHA-256）可直接对报告 PDF 签名；自签仅适合内部测试，正式对外请替换为 CA 签发证书。";
+                    } else {
+                        note = "已使用 CA 签发证书（RSA / SHA-256）对报告 PDF 签名。";
+                    }
+                }
             }
         }
         Map<String, Object> out = new LinkedHashMap<>();
@@ -151,6 +180,87 @@ public class IntegrationController {
             return R.fail("50000", "生成二维码失败：" + e.getMessage());
         }
         return R.ok(out);
+    }
+
+    /** 证书信息：密钥库路径、别名、主体、有效期、是否自签、是否就绪。 */
+    @GetMapping("/sign/cert")
+    @Operation(summary = "签名证书信息")
+    public R<Map<String, Object>> signCert() {
+        Map<String, Object> info = signService.certInfo();
+        info.put("mode", signService.mode());
+        return R.ok(info);
+    }
+
+    /** 生成带数字签名的报告 PDF（按 sign.mode 决定是否可签）。 */
+    @GetMapping("/sign/report")
+    @Operation(summary = "生成已签名报告 PDF")
+    public ResponseEntity<byte[]> signReport(@RequestParam String no,
+                                             @RequestParam(defaultValue = "true") boolean inline) {
+        byte[] pdf;
+        try {
+            pdf = buildReportPdf(no);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .header("X-Error-Message", "未找到体检号：" + no).build();
+        }
+        Map<String, Object> r = signService.signPdf(pdf);
+        if (!Boolean.TRUE.equals(r.get("ok"))) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .header("X-Error-Message", String.valueOf(r.get("message"))).build();
+        }
+        byte[] signed = (byte[]) r.get("pdf");
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_PDF);
+        headers.setContentLength(signed.length);
+        String fileName = "体检报告_" + no + "_已签名.pdf";
+        headers.setContentDisposition((inline ? ContentDisposition.inline() : ContentDisposition.attachment())
+                .filename(fileName, java.nio.charset.StandardCharsets.UTF_8).build());
+        headers.add("X-Content-Type-Options", "nosniff");
+        return new ResponseEntity<>(signed, headers, HttpStatus.OK);
+    }
+
+    /** 验签：对同一体检号生成并验签，返回签名域、算法、签署者与完整性。 */
+    @GetMapping("/sign/verify")
+    @Operation(summary = "报告签名校验")
+    public R<Map<String, Object>> signVerify(@RequestParam String no,
+                                             @RequestParam(defaultValue = "false") boolean unsigned) {
+        byte[] pdf;
+        try {
+            pdf = buildReportPdf(no);
+        } catch (Exception e) {
+            return R.fail("40400", "未找到体检号：" + no);
+        }
+        if (unsigned) return R.ok(signService.verify(pdf));
+        Map<String, Object> signedRes = signService.signPdf(pdf);
+        if (!Boolean.TRUE.equals(signedRes.get("ok"))) {
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("ok", false);
+            out.put("message", String.valueOf(signedRes.get("message")));
+            return R.ok(out);
+        }
+        return R.ok(signService.verify((byte[]) signedRes.get("pdf")));
+    }
+
+    /** 组装报告 PDF 字节（与报告发放页同一套版式与数据）。 */
+    private byte[] buildReportPdf(String no) throws Exception {
+        List<Map<String, Object>> ps = jdbc.queryForList("SELECT pe_no AS no, name, "
+                + "CASE sex_flag WHEN '2' THEN '女' ELSE '男' END AS sex, age, "
+                + "IFNULL(work_unit,'') AS unit, DATE_FORMAT(exam_date,'%Y-%m-%d') AS examDate "
+                + "FROM pe_person WHERE pe_no=? AND IFNULL(is_deleted,0)=0 ORDER BY person_id DESC LIMIT 1", no);
+        if (ps.isEmpty()) throw new IllegalStateException("no person: " + no);
+        Map<String, Object> p = ps.get(0);
+        Map<String, Object> body;
+        try {
+            body = personalReportDataService.build(no);
+        } catch (Exception e) {
+            body = new LinkedHashMap<>();
+        }
+        body.put("type", "PERSONAL_REPORT_YZ");
+        if (nz((String) body.get("visitNo")).isEmpty()) body.put("visitNo", nz((String) p.get("no")));
+        if (nz((String) body.get("name")).isEmpty()) body.put("name", nz((String) p.get("name")));
+        if (nz((String) body.get("sexText")).isEmpty()) body.put("sexText", nz((String) p.get("sex")));
+        if (nz((String) body.get("examDate")).isEmpty()) body.put("examDate", nz((String) p.get("examDate")));
+        return pdfTemplateService.render("个人报告-榆中版", body);
     }
 
     /** 生成二维码 PNG 的 base64 data URL。 */
