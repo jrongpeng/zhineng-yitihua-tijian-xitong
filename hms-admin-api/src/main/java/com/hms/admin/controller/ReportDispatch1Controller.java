@@ -496,15 +496,16 @@ public class ReportDispatch1Controller {
     private Long ensureDispatch(String no) {
         List<Map<String, Object>> ds = rows("SELECT id FROM pe_report_dispatch WHERE pe_no=? ORDER BY id DESC LIMIT 1", no);
         if (!ds.isEmpty()) return ((Number) ds.get(0).get("id")).longValue();
-        List<Map<String, Object>> ps = rows("SELECT person_id, name, work_unit FROM pe_person"
+        List<Map<String, Object>> ps = rows("SELECT person_id, name, work_unit, campus_id FROM pe_person"
                 + " WHERE pe_no=? AND IFNULL(is_deleted,0)=0 ORDER BY person_id DESC LIMIT 1", no);
         if (ps.isEmpty()) return null;
         Long personId = ((Number) ps.get(0).get("person_id")).longValue();
         String unit = s(ps.get(0).get("work_unit"));
+        Object campus = ps.get(0).get("campus_id");
         long id = idSeq.incrementAndGet();
-        jdbc.update("INSERT INTO pe_report_dispatch (id, person_id, pe_no, person_name, report_status, source_flag, operator)"
-                + " VALUES (?,?,?,?,?,?,?)", id, personId, no, s(ps.get(0).get("name")),
-                S_PENDING, unit.isBlank() ? "1" : "2", operator());
+        jdbc.update("INSERT INTO pe_report_dispatch (id, person_id, pe_no, person_name, report_status, source_flag, operator, campus_id)"
+                + " VALUES (?,?,?,?,?,?,?,?)", id, personId, no, s(ps.get(0).get("name")),
+                S_PENDING, unit.isBlank() ? "1" : "2", operator(), campus);
         return id;
     }
 

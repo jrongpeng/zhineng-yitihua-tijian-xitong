@@ -554,9 +554,15 @@ public class InspectManageController {
             Long maxId;
             try { maxId = jdbc.queryForObject("SELECT IFNULL(MAX(order_id),0) FROM pe_exam_order", Long.class); } catch (Exception e) { maxId = 4000000000000002000L; }
             orderId = (maxId == null ? 4000000000000002000L : maxId) + 1;
-            jdbc.update("INSERT INTO pe_exam_order (order_id, person_id, pe_no, package_name, total_origin, total_discount, total_receivable, total_paid, status, register_time)"
-                    + " VALUES (?,?,?, '现场自选项目', 0, 0, 0, 0, '1', NOW())",
-                    orderId, personId, no);
+            Long campusId;
+            try {
+                campusId = jdbc.queryForObject("SELECT campus_id FROM pe_person WHERE person_id=?", Long.class, personId);
+            } catch (Exception e) {
+                campusId = null;
+            }
+            jdbc.update("INSERT INTO pe_exam_order (order_id, person_id, pe_no, package_name, total_origin, total_discount, total_receivable, total_paid, status, register_time, campus_id)"
+                    + " VALUES (?,?,?, '现场自选项目', 0, 0, 0, 0, '1', NOW(), ?)",
+                    orderId, personId, no, campusId);
         }
         if (orderId == null) return R.fail(BizCode.PARAM_NOT_FOUND, "该体检号没有登记单");
 

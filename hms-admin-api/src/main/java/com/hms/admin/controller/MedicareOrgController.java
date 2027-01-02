@@ -53,14 +53,18 @@ public class MedicareOrgController {
     private final JdbcTemplate jdbc;
     private final BizCodeService codeService;
     private final OccRosterComboService occComboService;
+    /** 数据权限：名单/登记落库写当前院区（S2-P1-4 第二批）。 */
+    private final com.hms.admin.v2.DataScopeService dataScope;
     private final AtomicLong idSeq = new AtomicLong(System.currentTimeMillis() + 1_000_000L);
     private static final Logger log = LoggerFactory.getLogger(MedicareOrgController.class);
 
     public MedicareOrgController(JdbcTemplate jdbc, BizCodeService codeService,
-                                 OccRosterComboService occComboService) {
+                                 OccRosterComboService occComboService,
+                                 com.hms.admin.v2.DataScopeService dataScope) {
         this.jdbc = jdbc;
         this.codeService = codeService;
         this.occComboService = occComboService;
+        this.dataScope = dataScope;
     }
 
     private static String s(Object o, String d) { return o == null ? d : String.valueOf(o); }
@@ -927,8 +931,8 @@ public class MedicareOrgController {
                     + " work_unit,dept_name,register_date,physical_type_flag,person_status,"
                     + " unit_id,unit_code,contract_id,contract_code,contract_name,work_type,hazard_factor,hazard_factors,"
                     + " exposure_years,exam_stage,unit_package_id,unit_package_name,occ_combo_codes,occ_combo_names,"
-                    + " batch_id,roster_source_id,roster_status,roster_status_name,creator,remark) "
-                    + " VALUES (?,?,?,?,?,?,?,?,?,?,CURDATE(),'1','10',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
+                    + " batch_id,roster_source_id,roster_status,roster_status_name,creator,remark,campus_id) "
+                    + " VALUES (?,?,?,?,?,?,?,?,?,?,CURDATE(),'1','10',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
             Object[] pa = {
                     examNo.isEmpty() ? null : examNo, name, "1", idCard.isEmpty() ? null : idCard, sex, bd, age,
                     phone.isEmpty() ? null : phone, orgName.isEmpty() ? null : orgName, dept.isEmpty() ? null : dept,
@@ -936,7 +940,8 @@ public class MedicareOrgController {
                     workType.isEmpty() ? null : workType, hazardFactors.isEmpty() ? null : hazardFactors,
                     hazardFactors.isEmpty() ? null : hazardFactors, exposureYears, examStage.isEmpty() ? null : examStage,
                     nullIfEmpty(autoComboId), pkgName.isEmpty() ? null : pkgName, autoComboCodes, autoComboNames,
-                    batchId, rosterSourceId, 1, "登记", "单位名单导入", "单位名册导入生成的待登记档案"
+                    batchId, rosterSourceId, 1, "登记", "单位名单导入", "单位名册导入生成的待登记档案",
+                    dataScope.currentCampusId()
             };
             KeyHolder kh = new GeneratedKeyHolder();
             jdbc.update(con -> {
@@ -1006,12 +1011,12 @@ public class MedicareOrgController {
         if (orderId == null) {
             String orderSql = "INSERT INTO pe_exam_order (person_id,pe_no,physical_type_flag,package_code,package_name,"
                     + " package_price,package_type,total_origin,total_discount,total_receivable,total_paid,"
-                    + " change_amount,status,operator,exam_year,source_channel,print_count)"
-                    + " VALUES (?,?,?,?,?,?,?,?,?,?,0,0,'1',?,?,'UNIT',0)";
+                    + " change_amount,status,operator,exam_year,source_channel,print_count,campus_id)"
+                    + " VALUES (?,?,?,?,?,?,?,?,?,?,0,0,'1',?,?,'UNIT',0,?)";
             Object[] oa = new Object[]{
                     personId, examNo, "1", nullIfEmpty(pkgCode), nullIfEmpty(pkgName),
                     origin, "4", origin, origin.subtract(agreement), agreement,
-                    "系统", LocalDate.now().getYear()
+                    "系统", LocalDate.now().getYear(), dataScope.currentCampusId()
             };
             KeyHolder kh2 = new GeneratedKeyHolder();
             jdbc.update(con -> {
@@ -1271,9 +1276,10 @@ public class MedicareOrgController {
         Long exists = jdbc.queryForObject("SELECT COUNT(*) FROM exam_settlement WHERE settlement_no=?", Long.class, no);
         if (exists == null || exists == 0) {
             jdbc.update("INSERT INTO exam_settlement (id,settlement_no,visit_no,original_amount,payable_amount," +
-                            "paid_amount,status,pay_method,oper_user_name,page_code,button_code,created_at) "
-                            + "VALUES (?,?,?,?,?,?,?,?,?,?,?,NOW())",
-                    nextId(), no, visitNo, origin, agreement, agreement, 1, mode, operator(), "org-settlement", "personSettle");
+                            "paid_amount,status,pay_method,oper_user_name,page_code,button_code,created_at,campus_id) "
+                            + "VALUES (?,?,?,?,?,?,?,?,?,?,?,NOW(),?)",
+                    nextId(), no, visitNo, origin, agreement, agreement, 1, mode, operator(), "org-settlement", "personSettle",
+                    dataScope.currentCampusId());
         }
         return R.ok(m("settlementNo", no, "settleTime", now(), "amount", agreement));
     }

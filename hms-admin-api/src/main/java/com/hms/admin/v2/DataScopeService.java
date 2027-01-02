@@ -87,6 +87,33 @@ public class DataScopeService {
         return ofUser(u.getUserId(), u.getCampusId(), u.getDataLevel());
     }
 
+    /**
+     * 当前写入数据应归属的院区 ID：优先登录用户的 campusId，其次机构主院区。
+     *
+     * <p>用于把新建的人员/订单/结算/报告发放记录打上院区标记，避免新数据成为「无院区」而在
+     * 院区隔离视图里消失。主院区结果缓存 60 秒，减少每次插入都查库。</p>
+     */
+    public Long currentCampusId() {
+        LoginUser u = LoginUserContext.get();
+        if (u != null && u.getCampusId() != null) return u.getCampusId();
+        Long cached = MAIN_CAMPUS_CACHE;
+        if (cached != null && System.currentTimeMillis() - MAIN_CAMPUS_AT < 60_000L) return cached;
+        try {
+            List<Long> ids = jdbc.queryForList(
+                    "SELECT id FROM org_campus WHERE is_main = 1 AND is_deleted = 0 ORDER BY id LIMIT 1", Long.class);
+            Long id = ids.isEmpty() ? null : ids.get(0);
+            MAIN_CAMPUS_CACHE = id;
+            MAIN_CAMPUS_AT = System.currentTimeMillis();
+            return id;
+        } catch (Exception e) {
+            log.warn("[DATA-SCOPE] 读取主院区失败: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    private volatile Long MAIN_CAMPUS_CACHE;
+    private volatile long MAIN_CAMPUS_AT;
+
     /** 指定用户的范围（供定时任务、导出等无上下文场景显式指定）。 */
     public Scope ofUser(Long userId, Long campusId, Integer jwtDataLevel) {
         Scope s = new Scope();

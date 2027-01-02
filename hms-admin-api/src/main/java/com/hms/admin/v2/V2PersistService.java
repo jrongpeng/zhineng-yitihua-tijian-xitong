@@ -33,10 +33,13 @@ public class V2PersistService {
     public static final long INST = 1000000000000000001L;
 
     private final JdbcTemplate jdbc;
+    /** 数据权限：结算单写入当前院区（S2-P1-4 第二批）。 */
+    private final DataScopeService dataScope;
     private final SnowflakeIdWorker idWorker = new SnowflakeIdWorker();
 
-    public V2PersistService(JdbcTemplate jdbc) {
+    public V2PersistService(JdbcTemplate jdbc, DataScopeService dataScope) {
         this.jdbc = jdbc;
+        this.dataScope = dataScope;
     }
 
     // ==================== 结算单 ====================
@@ -51,17 +54,17 @@ public class V2PersistService {
         try {
             jdbc.update("INSERT INTO exam_settlement(institution_id,id,settlement_no,visit_no,exam_type,"
                             + "original_amount,discount_mode,overall_discount,discount_amount,payable_amount,"
-                            + "paid_amount,change_amount,pay_method,status,oper_user_name,oper_ip,page_code,button_code,created_at) "
-                            + "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
+                            + "paid_amount,change_amount,pay_method,status,oper_user_name,oper_ip,page_code,button_code,created_at,campus_id) "
+                            + "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
                             + "ON DUPLICATE KEY UPDATE status=VALUES(status),payable_amount=VALUES(payable_amount),"
                             + "paid_amount=VALUES(paid_amount),change_amount=VALUES(change_amount),"
-                            + "discount_amount=VALUES(discount_amount),updated_at=NOW()",
+                            + "discount_amount=VALUES(discount_amount),campus_id=VALUES(campus_id),updated_at=NOW()",
                     INST, idWorker.nextId(), no, str(bill.get("visitNo"), ""), str(bill.get("examType"), "HEALTH"),
                     dec(bill.get("originalAmount")), intv(bill.get("discountMode"), 1),
                     dec(bill.get("effectiveDiscount")), dec(bill.get("discountAmount")),
                     dec(bill.get("payableAmount")), dec(bill.get("paidAmount")), dec(bill.get("changeAmount")),
                     str(bill.get("payMethod"), "cash"), intv(bill.get("status"), 1),
-                    userName, ip, pageCode, buttonCode, str(bill.get("createdAt"), now()));
+                    userName, ip, pageCode, buttonCode, str(bill.get("createdAt"), now()), dataScope.currentCampusId());
         } catch (Exception e) {
             LOG.error("[V2-PERSIST] 结算单落库失败 {}：{}", no, e.getMessage(), e);
             throw new IllegalStateException("结算单落库失败：" + e.getMessage(), e);

@@ -53,15 +53,19 @@ public class OnsiteRegisterController {
     private final com.hms.admin.service.ComboCodeSupport comboCodeSupport;
     private final com.hms.service.v2.SysParamService paramService;
     private final SettleChargeController settleCharge;
+    /** 数据权限执行层：新建人员/订单/结算写入当前院区（S2-P1-4 第二批）。 */
+    private final com.hms.admin.v2.DataScopeService dataScope;
 
     public OnsiteRegisterController(JdbcTemplate jdbc,
                                     com.hms.admin.service.ComboCodeSupport comboCodeSupport,
                                     com.hms.service.v2.SysParamService paramService,
-                                    SettleChargeController settleCharge) {
+                                    SettleChargeController settleCharge,
+                                    com.hms.admin.v2.DataScopeService dataScope) {
         this.jdbc = jdbc;
         this.comboCodeSupport = comboCodeSupport;
         this.paramService = paramService;
         this.settleCharge = settleCharge;
+        this.dataScope = dataScope;
     }
 
     /** 启动时幂等执行五层单据表 + 字典值域脚本。 */
@@ -616,13 +620,14 @@ public class OnsiteRegisterController {
             peNo = preassignedPeNo(idCard);
             if (peNo.isEmpty()) peNo = nextPeNo();
         }
+        Long campusId = dataScope.currentCampusId();
         Long personId = insert("INSERT INTO pe_person (pe_no,name,en_name,pinyin_code,id_type_flag,id_card_no,sex_flag, "
                         + "birthday,age,phone,family_phone,nationality_flag,nation_flag,culture_flag,occupation_flag,marriage_flag, "
                         + "residence_type_flag,work_unit,dept_name,introducer_id,user_level_flag,report_get_flag, "
                         + "data_source_flag,precheck_period,pregnant_flag,breakfast_flag,group_num,residence_address, "
                         + "home_address,remark,register_date,exam_date,physical_type_flag,hospital_area_flag,unit_id,unit_code,"
-                        + "contract_id,contract_code,creator,idcard_photo,site_photo) VALUES "
-                        + "(" + String.join(",", Collections.nCopies(41, "?")) + ")",
+                        + "contract_id,contract_code,creator,idcard_photo,site_photo,campus_id) VALUES "
+                        + "(" + String.join(",", Collections.nCopies(42, "?")) + ")",
                 peNo, s(person.get("name")), s(person.get("enName")), s(person.get("pinyinCode")),
                 s(person.get("idTypeFlag")), idCard, s(person.get("sexFlag")),
                 nullIfEmpty(s(person.get("birthday"))), i(person.get("age"), 0), s(person.get("phone")),
@@ -640,7 +645,7 @@ public class OnsiteRegisterController {
                 nullIfEmpty(s(person.get("unitCode"))),
                 nullIfEmpty(s(person.get("contractId"))), nullIfEmpty(s(person.get("contractCode"))),
                 s(body.get("userName")).isEmpty() ? "系统管理员" : s(body.get("userName")),
-                nullIfEmpty(s(person.get("idcardPhoto"))), nullIfEmpty(s(person.get("sitePhoto"))));
+                nullIfEmpty(s(person.get("idcardPhoto"))), nullIfEmpty(s(person.get("sitePhoto"))), campusId);
         // 读卡/拍照阶段暂存的照片绑定体检号，保证登记后仍可按体检号回显
         String idPhoto = s(person.get("idcardPhoto"));
         String sitePhoto = s(person.get("sitePhoto"));
@@ -671,8 +676,8 @@ public class OnsiteRegisterController {
         Long orderId = insert("INSERT INTO pe_exam_order (person_id,pe_no,hospital_area_flag,physical_type_flag,exam_method_flag, "
                         + "package_id,package_code,package_name,package_price,package_type,total_origin,total_discount, "
                         + "total_receivable,total_paid,change_amount,status,operator,package_remark,exam_year,group_desc,use_place,fee_remark,group_num, "
-                        + "source_channel,voice_text,voice_confidence,print_count,last_print_time) "
-                        + "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                        + "source_channel,voice_text,voice_confidence,print_count,last_print_time,campus_id) "
+                        + "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 personId, peNo, s(person.get("hospitalAreaFlag")), physicalType, s(order.get("examMethodFlag")),
                 nullIfEmpty(s(order.get("packageId"))), s(order.get("packageCode")), s(order.get("packageName")),
                 bd(order.get("packagePrice")), s(order.get("packageType")), totalOrigin,
@@ -684,7 +689,7 @@ public class OnsiteRegisterController {
                 i(person.get("groupNum"), 0),
                 sourceChannel, nullIfEmpty(s(order.get("voiceText"))),
                 s(order.get("voiceConfidence")).isEmpty() ? null : bd(order.get("voiceConfidence")),
-                printFlag ? 1 : 0, printFlag ? new java.sql.Timestamp(System.currentTimeMillis()) : null);
+                printFlag ? 1 : 0, printFlag ? new java.sql.Timestamp(System.currentTimeMillis()) : null, campusId);
 
         // 定额结算快照：合同「是否定额结算」=是时，单位只按人均定额支付，超出部分转个人自付（费用行承载）
         String quotaSettleFlag = "1".equals(s(order.get("quotaSettleFlag"))) ? "1" : "0";
@@ -880,13 +885,13 @@ public class OnsiteRegisterController {
         if (ex.isEmpty()) {
             insert("INSERT INTO exam_settlement (id,institution_id,settlement_no,visit_no,original_amount,discount_mode,"
                             + "discount_amount,payable_amount,paid_amount,change_amount,pay_method,status,"
-                            + "oper_user_name,page_code,button_code,quota_amount,over_quota_amount) "
-                            + "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                            + "oper_user_name,page_code,button_code,quota_amount,over_quota_amount,campus_id) "
+                            + "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     settleCharge.nextId(),
                     com.hms.service.v2.SysParamService.DEFAULT_INSTITUTION_ID, settleCharge.nextSettlementNo(peNo),
                     peNo, origin, 0, discount, receivable, paid, change,
                     payMethod.isEmpty() ? null : payMethod, 1, op, "onsite-register", button,
-                    quotaAmount, overQuota);
+                    quotaAmount, overQuota, dataScope.currentCampusId());
         } else {
             jdbc.update("UPDATE exam_settlement SET original_amount=?,discount_amount=?,payable_amount=?,paid_amount=?,"
                             + "change_amount=?,pay_method=?,status=1,oper_user_name=?,page_code='onsite-register',"

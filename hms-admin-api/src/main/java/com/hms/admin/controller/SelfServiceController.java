@@ -321,10 +321,16 @@ public class SelfServiceController {
                     + " guide_no=IFNULL(NULLIF(guide_no,''),?), modify_time=NOW() WHERE person_id=?", guideNo, personId);
             if (loadOrder(peNo) == null) {
                 long orderId = nextOrderId();
+                Long campus;
+                try {
+                    campus = jdbc.queryForObject("SELECT campus_id FROM pe_person WHERE person_id=?", Long.class, personId);
+                } catch (Exception ignore) {
+                    campus = null;
+                }
                 jdbc.update("INSERT INTO pe_exam_order (order_id, person_id, pe_no, physical_type_flag, package_name,"
-                                + " total_origin, total_discount, total_receivable, total_paid, status, source_channel, register_time)"
-                                + " VALUES (?,?,?,?, '现场自选项目', 0, 0, 0, 0, '1', 'SELF', NOW())",
-                        orderId, personId, peNo, str(p.get("physical_type_flag")));
+                                + " total_origin, total_discount, total_receivable, total_paid, status, source_channel, register_time, campus_id)"
+                                + " VALUES (?,?,?,?, '现场自选项目', 0, 0, 0, 0, '1', 'SELF', NOW(), ?)",
+                        orderId, personId, peNo, str(p.get("physical_type_flag")), campus);
             }
             writeLog(peNo, "ARRIVE", "OK", "自助报到成功，导检单号 " + guideNo, request);
             return redirect(home(peNo, e, k) + "&msg=" + enc("报到成功，导检单号 " + guideNo));

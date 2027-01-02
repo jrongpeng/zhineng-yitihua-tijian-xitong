@@ -639,14 +639,14 @@ public class V2Controller {
             if (personId == null) {
                 personId = insertKey("INSERT INTO pe_person (pe_no,name,sex_flag,id_card_no,birthday,age,phone,"
                         + "work_unit,unit_id,register_date,exam_date,physical_type_flag,hospital_area_flag,"
-                        + "archive_no,creator,create_time,person_status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NOW(),'20')",
+                        + "archive_no,creator,create_time,person_status,campus_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NOW(),'20',?)",
                         visitNo, str(row.get("name"), ""), sexFlag, idCard,
                         nullIfEmpty(str(row.get("birthday"), "")), bd(body.get("age")), str(row.get("phone"), ""),
                         str(body.get("company"), str(body.get("companyName"), "")), nullIfEmpty(str(body.get("companyId"), "")),
                         // 登记日期＝分配套餐并保存的当天；体检日期按口径留空，等来检确认/首个项目录结果时再写
                         LocalDate.now().toString(), null, examCode,
                         campusCode, str(row.get("archiveNo"), ""),
-                        str(row.get("createdBy"), "admin"));
+                        str(row.get("createdBy"), "admin"), dataScope.currentCampusId());
             } else {
                 // 复用档案：更新体检号与登记日期，保留历史档案字段
                 jdbc.update("UPDATE pe_person SET pe_no=?, register_date=?, modify_time=NOW() WHERE person_id=?",
@@ -656,12 +656,12 @@ public class V2Controller {
             BigDecimal receivable = bd(body.get("payable"));
             if (receivable.compareTo(BigDecimal.ZERO) <= 0) receivable = origin;
             Long orderId = insertKey("INSERT INTO pe_exam_order (person_id,pe_no,hospital_area_flag,physical_type_flag,"
-                    + "package_id,package_name,total_origin,total_discount,total_receivable,total_paid,status,operator,register_time,source_channel) "
-                    + "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,NOW(),'ONSITE')",
+                    + "package_id,package_name,total_origin,total_discount,total_receivable,total_paid,status,operator,register_time,source_channel,campus_id) "
+                    + "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,NOW(),'ONSITE',?)",
                     personId, visitNo, campusCode, examCode,
                     nullIfEmpty(str(body.get("packageId"), "")), str(body.get("packageName"), ""),
                     origin, origin.subtract(receivable).max(BigDecimal.ZERO), receivable, receivable,
-                    "1", str(row.get("createdBy"), "admin"));
+                    "1", str(row.get("createdBy"), "admin"), dataScope.currentCampusId());
             // 组合项目明细：从登记表单 items 写入主干订单明细
             Object itemsObj = body.get("items");
             if (itemsObj instanceof List<?> items) {
