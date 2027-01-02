@@ -25,6 +25,16 @@
             <groupId>cn.hutool</groupId>
             <artifactId>hutool-extra</artifactId>
         </dependency>
+        <!-- 报告电子签名：hutool-crypto 的 SM2/SM3 需要 BouncyCastle 提供者（optional 依赖，须显式引入） -->
+        <dependency>
+            <groupId>cn.hutool</groupId>
+            <artifactId>hutool-crypto</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.bouncycastle</groupId>
+            <artifactId>bcprov-jdk18on</artifactId>
+            <version>1.78</version>
+        </dependency>
         <!-- 统一 PDF 模板填充：iText 生成版式，ZXing 生成二维码/条码 -->
         <dependency>
             <groupId>com.itextpdf</groupId>

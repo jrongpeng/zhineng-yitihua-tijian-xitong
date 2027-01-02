@@ -85,6 +85,8 @@ public class SysParamService {
     public static final String KEY_SIGN_MODE = "sign.mode";
     public static final String KEY_SIGN_PROVIDER = "sign.provider";
     public static final String KEY_SIGN_CERT_ALIAS = "sign.cert.alias";
+    public static final String KEY_SIGN_KEYDIR = "sign.keydir";
+    public static final String KEY_SIGN_KEYPASS = "sign.keypass";
     public static final List<String> SIGN_MODES = List.of("GM", "RSA", "THIRD");
     public static final String DEFAULT_SIGN_MODE = "RSA";
 
@@ -213,6 +215,11 @@ public class SysParamService {
                 "", "sign", "sign.mode=THIRD 时生效：服务商名称或接口标识（如 e签宝、法大大），留空表示未接入", true, null));
         DEFS.put(KEY_SIGN_CERT_ALIAS, new ParamDef("签名证书别名", "string",
                 "", "sign", "国密/RSA 证书在密钥库（KeyStore）中的别名；第三方签章可留空", true, null));
+        DEFS.put(KEY_SIGN_KEYDIR, new ParamDef("签名密钥目录", "string",
+                "D:/DownLoad/hms-keys", "sign",
+                "GM/RSA 自签密钥对的落盘目录（首次签名时自动生成 rsa-*、sm2-* 文件）", true, null));
+        DEFS.put(KEY_SIGN_KEYPASS, new ParamDef("密钥库口令", "string",
+                "", "sign", "预留：接入 PKCS#12 证书库时使用；留空表示使用本地自签密钥", true, null));
         DEFS.put(KEY_CEND_MODE, new ParamDef("C 端交付形态", "enum",
                 DEFAULT_CEND_MODE, "cend",
                 "MINIAPP 微信小程序；MP_H5 公众号 H5；H5 独立 H5（扫码或短信链接进入，无需关注）",
