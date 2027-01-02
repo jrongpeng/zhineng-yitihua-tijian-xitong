@@ -1,0 +1,66 @@
+-- ============================================================
+-- N6 满意度与投诉工单
+-- 2027-01-02
+-- ============================================================
+
+CREATE TABLE IF NOT EXISTS pe_feedback_score (
+  id            BIGINT       NOT NULL AUTO_INCREMENT,
+  feedback_no   VARCHAR(32)  NOT NULL COMMENT '评价单号 FB-yyyyMMdd-####',
+  visit_no      VARCHAR(32)  NULL COMMENT '就诊号',
+  pe_no         VARCHAR(32)  NULL COMMENT '体检号',
+  person_name   VARCHAR(64)  NULL,
+  phone         VARCHAR(32)  NULL,
+  dept_code     VARCHAR(32)  NULL COMMENT '被评科室编码',
+  dept_name     VARCHAR(64)  NULL,
+  channel       VARCHAR(16)  NOT NULL DEFAULT 'QR' COMMENT 'SMS/ SELF 自助机 / PUBLIC 公众号 / QR 院内扫码',
+  score         TINYINT      NULL COMMENT '1~5 分；NULL 表示尚未评价',
+  nps           TINYINT      NULL COMMENT '0~10 推荐意愿',
+  tags          VARCHAR(255) NULL COMMENT '标签，逗号分隔',
+  comment       VARCHAR(512) NULL,
+  status        TINYINT      NOT NULL DEFAULT 1 COMMENT '1 待评价 / 2 已评价 / 3 已过期',
+  sent_at       DATETIME     NULL,
+  submit_at     DATETIME     NULL,
+  expire_at     DATETIME     NULL,
+  institution_id BIGINT      NOT NULL DEFAULT 1,
+  campus_id     BIGINT       NOT NULL DEFAULT 1,
+  create_time   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  update_time   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_fb_no (feedback_no),
+  KEY idx_fb_status (status, submit_at),
+  KEY idx_fb_dept (dept_code),
+  KEY idx_fb_visit (visit_no)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='满意度评价';
+
+CREATE TABLE IF NOT EXISTS pe_feedback_complaint (
+  id             BIGINT       NOT NULL AUTO_INCREMENT,
+  complaint_no   VARCHAR(32)  NOT NULL COMMENT '工单号 CP-yyyyMMdd-####',
+  source         TINYINT      NOT NULL DEFAULT 2 COMMENT '1 低分自动转 / 2 手工登记 / 3 电话 / 4 现场',
+  feedback_id    BIGINT       NULL COMMENT '来源评价 id（低分自动转时）',
+  feedback_no    VARCHAR(32)  NULL,
+  visit_no       VARCHAR(32)  NULL,
+  person_name    VARCHAR(64)  NULL,
+  phone          VARCHAR(32)  NULL,
+  dept_name      VARCHAR(64)  NULL,
+  level          TINYINT      NOT NULL DEFAULT 1 COMMENT '1 一般 / 2 较严重 / 3 重大',
+  content        VARCHAR(512) NOT NULL COMMENT '投诉内容',
+  status         TINYINT      NOT NULL DEFAULT 1 COMMENT '1 待受理 / 2 处理中 / 3 待回访 / 4 已关闭',
+  assignee       VARCHAR(64)  NULL COMMENT '处理人',
+  accept_at      DATETIME     NULL,
+  handle_at      DATETIME     NULL,
+  handle_note    VARCHAR(1024) NULL,
+  revisit_at     DATETIME     NULL,
+  revisit_note   VARCHAR(512) NULL,
+  revisit_score  TINYINT      NULL COMMENT '回访满意度 1~5',
+  closed_at      DATETIME     NULL,
+  closed_by      VARCHAR(64)  NULL,
+  close_note     VARCHAR(512) NULL,
+  institution_id BIGINT       NOT NULL DEFAULT 1,
+  campus_id      BIGINT       NOT NULL DEFAULT 1,
+  create_time    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  update_time    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_cp_no (complaint_no),
+  KEY idx_cp_status (status, create_time),
+  KEY idx_cp_fb (feedback_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='投诉工单';

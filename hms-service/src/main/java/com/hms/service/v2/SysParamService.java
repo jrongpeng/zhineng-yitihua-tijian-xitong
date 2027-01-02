@@ -119,6 +119,14 @@ public class SysParamService {
      */
     public static final String KEY_DEMO_VISIBLE = "demo.visible";
 
+    /**
+     * N6 满意度与投诉：评价渠道、低分自动转投诉阈值、评价链接有效期。
+     */
+    public static final String KEY_FEEDBACK_CHANNEL = "feedback.channel";
+    public static final String KEY_FEEDBACK_LOW_THRESHOLD = "feedback.low.threshold";
+    public static final String KEY_FEEDBACK_EXPIRE_DAYS = "feedback.expire.days";
+    public static final List<String> FEEDBACK_CHANNELS = List.of("QR", "SMS", "SELF", "PUBLIC");
+
     /** 参数定义：名称、类型、默认值、分组、说明、是否可覆盖、合法枚举值。 */
     public record ParamDef(String name, String type, String defaultValue,
                            String group, String remark, boolean overridable, List<String> allowed) {
@@ -223,6 +231,14 @@ public class SysParamService {
                 "true", "system",
                 "true 时菜单显示排版原型、3D 演示等页面；对外交付或生产发布前设为 false（菜单隐藏，直接访问会被拦回首页）",
                 true, List.of("true", "false")));
+        DEFS.put(KEY_FEEDBACK_CHANNEL, new ParamDef("满意度评价渠道", "enum",
+                "QR", "feedback",
+                "QR 院内扫码（默认，不依赖外部通道）；SMS 短信链接；SELF 自助机；PUBLIC 公众号模板消息 —— 后三者需要对应通道已接通",
+                true, FEEDBACK_CHANNELS));
+        DEFS.put(KEY_FEEDBACK_LOW_THRESHOLD, new ParamDef("低分自动转投诉阈值", "number",
+                "2", "feedback", "评分 ≤ 该值（1~5 分制）时自动生成投诉工单，交由客服跟进", true, null));
+        DEFS.put(KEY_FEEDBACK_EXPIRE_DAYS, new ParamDef("评价链接有效期(天)", "number",
+                "7", "feedback", "发起评价后超过该天数未提交则置为已过期，避免陈旧链接被误评", true, null));
     }
 
     /** 是否为已知参数键（持久化装载时用于过滤脏键）。 */
