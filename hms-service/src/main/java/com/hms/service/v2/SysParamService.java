@@ -113,6 +113,12 @@ public class SysParamService {
     public static final List<String> MEDICARE_ADAPTERS = List.of("NONE", "MOCK", "HIS");
     public static final String DEFAULT_MEDICARE_ADAPTER = "NONE";
 
+    /**
+     * P2-4 演示页收敛：true 时菜单显示排版原型 / 3D 演示等非业务页，false 时整组隐藏并拦截直接访问。
+     * 开发阶段默认 true 方便对比；对外交付包与生产发布前改成 false。
+     */
+    public static final String KEY_DEMO_VISIBLE = "demo.visible";
+
     /** 参数定义：名称、类型、默认值、分组、说明、是否可覆盖、合法枚举值。 */
     public record ParamDef(String name, String type, String defaultValue,
                            String group, String remark, boolean overridable, List<String> allowed) {
@@ -213,6 +219,10 @@ public class SysParamService {
                 true, MEDICARE_ADAPTERS));
         DEFS.put(KEY_MEDICARE_ACCOUNT_DEFAULT, new ParamDef("个人自付默认走个人账户", "bool",
                 "false", "medicare", "开启后新建医保结算单时个人自付部分默认记个人账户支付，现金为 0；关闭则默认现金支付，可逐单改", true, List.of("true", "false")));
+        DEFS.put(KEY_DEMO_VISIBLE, new ParamDef("演示/原型页可见", "bool",
+                "true", "system",
+                "true 时菜单显示排版原型、3D 演示等页面；对外交付或生产发布前设为 false（菜单隐藏，直接访问会被拦回首页）",
+                true, List.of("true", "false")));
     }
 
     /** 是否为已知参数键（持久化装载时用于过滤脏键）。 */
