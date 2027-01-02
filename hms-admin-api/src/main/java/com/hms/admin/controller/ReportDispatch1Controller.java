@@ -596,9 +596,10 @@ public class ReportDispatch1Controller {
             if (S_SEALED.equals(st)) { results.add(opRow(no, false, st, null, "报告已封存，不能发放")); continue; }
             if (S_VOID.equals(st)) { results.add(opRow(no, false, st, null, "报告已作废，不能发放")); continue; }
             if (!reportReady(no)) { results.add(opRow(no, false, st, null, "报告尚未出具（无正式报告），不能发放")); continue; }
-            int n = jdbc.update("UPDATE pe_report_dispatch SET report_status=?, grant_time=NOW(), operator=? WHERE id=?",
-                    S_GRANTED, operator(), id);
-            if (n <= 0) { results.add(opRow(no, false, st, null, "状态更新失败，请重试")); continue; }
+            int n = jdbc.update("UPDATE pe_report_dispatch SET report_status=?, grant_time=NOW(), operator=? "
+                            + "WHERE id=? AND report_status<>?",
+                    S_GRANTED, operator(), id, S_GRANTED);
+            if (n <= 0) { results.add(opRow(no, false, st, null, "该报告已发放，重复提交已忽略")); continue; }
             writeLog(no, "发放", "报告发放成功", st, S_GRANTED);
             results.add(opRow(no, true, st, S_GRANTED, "已发放"));
         }
@@ -626,9 +627,10 @@ public class ReportDispatch1Controller {
             if (!S_GRANTED.equals(st) && !S_CABINET.equals(st) && !S_CLAIMED.equals(st)) {
                 results.add(opRow(no, false, st, null, "报告尚未发放，不能领取")); continue;
             }
-            int n = jdbc.update("UPDATE pe_report_dispatch SET report_status=?, claim_time=NOW(), grant_method=?, operator=? WHERE id=?",
-                    S_CLAIMED, method, operator(), id);
-            if (n <= 0) { results.add(opRow(no, false, st, null, "状态更新失败，请重试")); continue; }
+            int n = jdbc.update("UPDATE pe_report_dispatch SET report_status=?, claim_time=NOW(), grant_method=?, operator=? "
+                            + "WHERE id=? AND report_status<>?",
+                    S_CLAIMED, method, operator(), id, S_CLAIMED);
+            if (n <= 0) { results.add(opRow(no, false, st, null, "该报告已领取，重复提交已忽略")); continue; }
             writeLog(no, "领取", "报告领取（" + method + "）", st, S_CLAIMED);
             results.add(opRow(no, true, st, S_CLAIMED, "已领取（" + method + "）"));
         }

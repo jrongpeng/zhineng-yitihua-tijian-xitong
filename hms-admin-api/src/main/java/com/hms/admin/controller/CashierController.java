@@ -343,7 +343,8 @@ public class CashierController {
      * 未传 payments 时按 {@code channel}/{@code amount} 单笔收。</p>
      */
     @PostMapping("/pay")
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(rollbackFor = Exception.class,
+            isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     @Operation(summary = "收费（支持多支付方式）")
     public R<Map<String, Object>> pay(@RequestBody Map<String, Object> body) {
         String visitNo = str(body.get("no"), "").trim();
@@ -355,6 +356,13 @@ public class CashierController {
         if (rows.isEmpty()) return R.fail("40400", "未找到体检号对应订单：" + visitNo);
         long orderId = longOf(rows.get(0).get("order_id"));
         BigDecimal receivable = bd(rows.get(0).get("total_receivable"));
+        // S2-P1-3 并发幂等：先对订单行加行锁（事务内），让同一订单的「已收/待收」计算串行化，
+        // 双击提交时第二个请求会等第一个提交后再算，remain 已为 0 → 直接被「已收满」拦住，不会重复收。
+        try {
+            jdbc.queryForObject("SELECT order_id FROM pe_exam_order WHERE order_id = ? FOR UPDATE", Long.class, orderId);
+        } catch (Exception e) {
+            log.warn("[CASHIER] 订单行锁获取失败（继续按非锁方式处理）orderId={}: {}", orderId, e.getMessage());
+        }
         BigDecimal paid = dec("SELECT IFNULL(SUM(amount),0) FROM pe_payment WHERE order_id = ? AND IFNULL(reverse_flag,0) = 0", orderId);
         BigDecimal remain = receivable.subtract(paid).max(BigDecimal.ZERO);
         if (remain.compareTo(new BigDecimal("0.01")) < 0) return R.fail("40900", "该体检号已收满（应收 " + receivable + "，已收 " + paid + "），无需再收费");
@@ -538,8 +546,13 @@ public class CashierController {
         boolean pass = !"false".equals(String.valueOf(body.get("pass")));
         String approver = str(body.get("operator"), "审批人");
         String opinion = str(body.get("opinion"), "");
-        jdbc.update("UPDATE pe_refund SET status = ?, approver = ?, approve_at = NOW(), approve_opinion = ? WHERE id = ?",
+        // S2-P1-3 幂等：带 status='APPLY' 条件的 CAS 更新，两个人同时点审批只有一个生效
+        int hit = jdbc.update("UPDATE pe_refund SET status = ?, approver = ?, approve_at = NOW(), approve_opinion = ? "
+                        + "WHERE id = ? AND status = 'APPLY' AND is_deleted = 0",
                 pass ? "APPROVED" : "REJECTED", approver, opinion.isEmpty() ? null : opinion, id);
+        if (hit == 0) {
+            return R.fail("40900", "该退费单已被处理（可能重复提交），请刷新后查看最新状态");
+        }
         return R.ok(true);
     }
 
@@ -563,6 +576,13 @@ public class CashierController {
         String operator = str(body.get("operator"), "收费员");
         String channel = str(body.get("channel"), "退款");
         long shiftId = currentShiftId(operator);
+        // S2-P1-3 幂等：先把它理解为「抢锁」——只有把 APPROVED 改成 DONE 的那个请求拿到 1 行，
+        // 并发双击时其余请求 update 影响 0 行，直接返回「已处理」，不会重复写负数流水。
+        int claimed = jdbc.update("UPDATE pe_refund SET status = 'DONE', done_at = NOW() "
+                + "WHERE id = ? AND status = 'APPROVED' AND is_deleted = 0", id);
+        if (claimed == 0) {
+            return R.fail("40900", "该退费单已被处理（可能重复提交），请刷新后查看最新状态");
+        }
         jdbc.update("INSERT INTO pe_payment (order_id, visit_no, pay_type, pay_channel, amount, trade_no, cashier, shift_id, refund_id, remark, reverse_flag)"
                         + " VALUES (?,?,?,?,?,?,?,?,?,?,0)",
                 orderId, visitNo, legacyPayType(channel), channel.isEmpty() ? "退款" : channel,
@@ -570,8 +590,8 @@ public class CashierController {
                 "退费 " + str(r.get("refund_no"), ""));
         revokeItemPay(visitNo, str(r.get("item_codes"), ""));
         BigDecimal net = refreshPaid(orderId, visitNo);
-        jdbc.update("UPDATE pe_refund SET status = 'DONE', channel = ?, trade_no = ?, payer_name = ?, cashier = ?,"
-                        + " done_at = NOW(), shift_id = ? WHERE id = ?",
+        jdbc.update("UPDATE pe_refund SET channel = ?, trade_no = ?, payer_name = ?,"
+                        + " cashier = ?, shift_id = ? WHERE id = ?",
                 channel, str(body.get("tradeNo"), null), str(body.get("payerName"), null), operator, shiftId, id);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("id", id);
