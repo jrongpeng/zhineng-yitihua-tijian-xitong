@@ -134,6 +134,10 @@ public class SysParamService {
     public static final String KEY_BACKUP_DIR = "backup.dir";
     public static final String KEY_BACKUP_KEEP_DAYS = "backup.keep.days";
     public static final String KEY_BACKUP_MYSQLDUMP = "backup.mysqldump";
+    /** N8 C 端闭环：预约与报告解读开关。 */
+    public static final String KEY_CEND_APPOINT_ENABLED = "c.appoint.enabled";
+    public static final String KEY_CEND_APPOINT_DAYS = "c.appoint.days";
+    public static final String KEY_CEND_INTERPRET_ENABLED = "c.interpret.enabled";
 
     /** 参数定义：名称、类型、默认值、分组、说明、是否可覆盖、合法枚举值。 */
     public record ParamDef(String name, String type, String defaultValue,
@@ -260,6 +264,12 @@ public class SysParamService {
                 "30", "backup", "超过该天数的备份文件会被「清理过期备份」删除；设为 0 或非法值按 30 天处理", true, null));
         DEFS.put(KEY_BACKUP_MYSQLDUMP, new ParamDef("mysqldump 路径", "string",
                 "mysqldump", "backup", "服务器上 mysqldump 可执行文件路径；只写命令名则走 PATH", true, null));
+        DEFS.put(KEY_CEND_APPOINT_ENABLED, new ParamDef("C 端是否开放预约", "bool",
+                "true", "cend", "true 时受检者可在 C 端（小程序/公众号 H5/独立 H5）选套餐与号源自助预约；false 时只保留报告查询与解读", true, List.of("true", "false")));
+        DEFS.put(KEY_CEND_APPOINT_DAYS, new ParamDef("C 端可预约天数", "number",
+                "14", "cend", "C 端可约日历展望的天数（1~60），超出范围按 14 天处理", true, null));
+        DEFS.put(KEY_CEND_INTERPRET_ENABLED, new ParamDef("C 端是否开放报告解读", "bool",
+                "true", "cend", "true 时受检者可在 C 端提交报告解读问题，由医生在「报告解读」页面答复；false 时入口关闭", true, List.of("true", "false")));
     }
 
     /** 是否为已知参数键（持久化装载时用于过滤脏键）。 */
