@@ -110,8 +110,8 @@ public class IntegrationController {
                 note = "公众号 H5 走网页授权（snsapi_base）绑定体检号，域名需在公众号后台配置为业务域名。";
             }
         }
-        String entryUrl = baseUrl.isEmpty() ? "" : stripSlash(baseUrl) + "/c/entry";
-        String reportUrl = baseUrl.isEmpty() ? "" : stripSlash(baseUrl) + "/c/report?no=";
+        String entryUrl = baseUrl.isEmpty() ? "" : stripSlash(baseUrl) + "/c-report.html";
+        String reportUrl = baseUrl.isEmpty() ? "" : stripSlash(baseUrl) + "/c-report.html?no=";
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("mode", mode);
         out.put("modeText", modeText);
@@ -140,8 +140,8 @@ public class IntegrationController {
         String baseUrl = nz(paramService.get(inst, SysParamService.KEY_CEND_BASE_URL));
         if (baseUrl.isEmpty()) return R.fail("40000", "请先在参数中心配置 c.end.base_url（C 端对外地址）");
         String url = "report".equalsIgnoreCase(target)
-                ? stripSlash(baseUrl) + "/c/report?no=" + nz(no)
-                : stripSlash(baseUrl) + "/c/entry";
+                ? stripSlash(baseUrl) + "/c-report.html?no=" + nz(no)
+                : stripSlash(baseUrl) + "/c-report.html";
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("url", url);
         try {
