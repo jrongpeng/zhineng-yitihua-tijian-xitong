@@ -79,6 +79,23 @@ public class V2PersistService {
 
     /** 结算单列表（库为准，按创建时间倒序）。 */
     public List<Map<String, Object>> listSettlements(String visitNo, int limit) {
+        return pageSettlements(visitNo, 0, limit);
+    }
+
+    /** 结算单总数（与分页同条件）。 */
+    public int countSettlements(String visitNo) {
+        StringBuilder sql = new StringBuilder("SELECT COUNT(*) FROM exam_settlement WHERE is_deleted=0");
+        List<Object> args = new ArrayList<>();
+        if (visitNo != null && !visitNo.isBlank()) {
+            sql.append(" AND visit_no=?");
+            args.add(visitNo);
+        }
+        Integer n = jdbc.queryForObject(sql.toString(), Integer.class, args.toArray());
+        return n == null ? 0 : n;
+    }
+
+    /** 结算单分页（服务端分页，供万级数据下的列表使用）。 */
+    public List<Map<String, Object>> pageSettlements(String visitNo, int offset, int size) {
         StringBuilder sql = new StringBuilder("SELECT settlement_no,visit_no,exam_type,original_amount,"
                 + "discount_amount,payable_amount,paid_amount,change_amount,pay_method,status,discount_mode,"
                 + "effective_discount,void_reason,void_time,oper_user_name,created_at "
@@ -88,8 +105,9 @@ public class V2PersistService {
             sql.append(" AND visit_no=?");
             args.add(visitNo);
         }
-        sql.append(" ORDER BY created_at DESC, id DESC LIMIT ?");
-        args.add(Math.max(1, limit));
+        sql.append(" ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?");
+        args.add(Math.max(1, size));
+        args.add(Math.max(0, offset));
         return jdbc.query(sql.toString(), args.toArray(), (rs, i) -> {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("settlementNo", rs.getString("settlement_no"));
@@ -158,10 +176,21 @@ public class V2PersistService {
 
     /** 折扣审批单列表（库为准）。 */
     public List<Map<String, Object>> listDiscountApplies(int limit) {
+        return pageDiscountApplies(0, limit);
+    }
+
+    /** 折扣审批单总数。 */
+    public int countDiscountApplies() {
+        Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM sys_discount_apply WHERE is_deleted=0", Integer.class);
+        return n == null ? 0 : n;
+    }
+
+    /** 折扣审批单分页。 */
+    public List<Map<String, Object>> pageDiscountApplies(int offset, int size) {
         return jdbc.query("SELECT id,visit_no,apply_user_name,original_amount,apply_discount,apply_amount,"
                         + "apply_reason,approve_status,approver_name,approve_opinion,approve_time,created_at "
-                        + "FROM sys_discount_apply WHERE is_deleted=0 ORDER BY created_at DESC, id DESC LIMIT ?",
-                new Object[]{Math.max(1, limit)}, (rs, i) -> {
+                        + "FROM sys_discount_apply WHERE is_deleted=0 ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?",
+                new Object[]{Math.max(1, size), Math.max(0, offset)}, (rs, i) -> {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("id", String.valueOf(rs.getLong("id")));
                     m.put("visitNo", rs.getString("visit_no"));
@@ -206,26 +235,28 @@ public class V2PersistService {
 
     /** 操作日志检索（库为准，按界面/按钮/关键字过滤）。 */
     public List<Map<String, Object>> listOperLogs(String pageCode, String buttonCode, String keyword, int limit) {
-        StringBuilder sql = new StringBuilder("SELECT id,user_name,job_no,module,page_code,button_code,action,"
-                + "request_uri,ip,user_agent,result_code,trace_id,created_at FROM sys_oper_log WHERE 1=1");
+        return pageOperLogs(pageCode, buttonCode, keyword, 0, limit);
+    }
+
+    /** 操作日志总数（与分页同条件）。 */
+    public int countOperLogs(String pageCode, String buttonCode, String keyword) {
         List<Object> args = new ArrayList<>();
-        if (pageCode != null && !pageCode.isBlank()) {
-            sql.append(" AND page_code=?");
-            args.add(pageCode);
-        }
-        if (buttonCode != null && !buttonCode.isBlank()) {
-            sql.append(" AND button_code=?");
-            args.add(buttonCode);
-        }
-        if (keyword != null && !keyword.isBlank()) {
-            sql.append(" AND (action LIKE ? OR request_uri LIKE ? OR user_name LIKE ?)");
-            String like = "%" + keyword + "%";
-            args.add(like);
-            args.add(like);
-            args.add(like);
-        }
-        sql.append(" ORDER BY created_at DESC, id DESC LIMIT ?");
-        args.add(Math.max(1, limit));
+        String where = operLogWhere(pageCode, buttonCode, keyword, args);
+        Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM sys_oper_log WHERE 1=1" + where,
+                Integer.class, args.toArray());
+        return n == null ? 0 : n;
+    }
+
+    /** 操作日志分页（服务端分页，sys_oper_log 只增不减，不能靠 limit 500 兜住）。 */
+    public List<Map<String, Object>> pageOperLogs(String pageCode, String buttonCode, String keyword,
+                                                  int offset, int size) {
+        List<Object> args = new ArrayList<>();
+        String where = operLogWhere(pageCode, buttonCode, keyword, args);
+        StringBuilder sql = new StringBuilder("SELECT id,user_name,job_no,module,page_code,button_code,action,"
+                + "request_uri,ip,user_agent,result_code,trace_id,created_at FROM sys_oper_log WHERE 1=1" + where);
+        sql.append(" ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?");
+        args.add(Math.max(1, size));
+        args.add(Math.max(0, offset));
         return jdbc.query(sql.toString(), args.toArray(), (rs, i) -> {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("id", String.valueOf(rs.getLong("id")));
@@ -243,6 +274,27 @@ public class V2PersistService {
             m.put("createdAt", fmt(rs.getTimestamp("created_at")));
             return m;
         });
+    }
+
+    /** 操作日志检索条件（计数与分页共用；参数按调用顺序追加到 args）。 */
+    private static String operLogWhere(String pageCode, String buttonCode, String keyword, List<Object> args) {
+        StringBuilder where = new StringBuilder();
+        if (pageCode != null && !pageCode.isBlank()) {
+            where.append(" AND page_code=?");
+            args.add(pageCode);
+        }
+        if (buttonCode != null && !buttonCode.isBlank()) {
+            where.append(" AND button_code=?");
+            args.add(buttonCode);
+        }
+        if (keyword != null && !keyword.isBlank()) {
+            where.append(" AND (action LIKE ? OR request_uri LIKE ? OR user_name LIKE ?)");
+            String like = "%" + keyword + "%";
+            args.add(like);
+            args.add(like);
+            args.add(like);
+        }
+        return where.toString();
     }
 
     // ==================== 团体合同 / 合同套餐 / 名单 ====================

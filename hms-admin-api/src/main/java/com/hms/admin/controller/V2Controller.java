@@ -904,11 +904,77 @@ public class V2Controller {
         return R.ok(rows);
     }
 
+    @GetMapping("/settlement/page")
+    @Operation(summary = "结算单分页（服务端分页）")
+    public R<Map<String, Object>> settlementPage(@RequestParam(required = false) String visitNo,
+                                                 @RequestParam(defaultValue = "1") int current,
+                                                 @RequestParam(defaultValue = "10") int size) {
+        int cur = Math.max(1, current);
+        int sz = Math.min(200, Math.max(1, size));
+        List<Map<String, Object>> rows;
+        int total;
+        try {
+            total = persist.countSettlements(visitNo);
+            rows = persist.pageSettlements(visitNo, (cur - 1) * sz, sz);
+        } catch (Exception e) {
+            LOGGER.warn("[V2] 结算单分页失败，回退内存：{}", e.getMessage());
+            List<Map<String, Object>> all = store.settlements.stream()
+                    .filter(s -> visitNo == null || visitNo.isBlank() || visitNo.equals(str(s.get("visitNo"), "")))
+                    .collect(Collectors.toList());
+            total = all.size();
+            int from = Math.min((cur - 1) * sz, total);
+            rows = all.subList(from, Math.min(from + sz, total));
+        }
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("records", rows);
+        m.put("total", total);
+        m.put("current", cur);
+        m.put("size", sz);
+        return R.ok(m);
+    }
+
     @GetMapping("/discount-apply/list")
     @Operation(summary = "折扣审批单列表（以 sys_discount_apply 库表为准）")
     public R<List<Map<String, Object>>> discountApplyList() {
         List<Map<String, Object>> rows = persist.listDiscountApplies(500);
         return R.ok(rows.isEmpty() ? store.discountApplies : rows);
+    }
+
+    @GetMapping("/discount-apply/page")
+    @Operation(summary = "折扣审批单分页（服务端分页）")
+    public R<Map<String, Object>> discountApplyPage(@RequestParam(defaultValue = "1") int current,
+                                                    @RequestParam(defaultValue = "10") int size) {
+        int cur = Math.max(1, current);
+        int sz = Math.min(200, Math.max(1, size));
+        List<Map<String, Object>> rows;
+        int total;
+        try {
+            total = persist.countDiscountApplies();
+            rows = persist.pageDiscountApplies((cur - 1) * sz, sz);
+        } catch (Exception e) {
+            LOGGER.warn("[V2] 折扣审批分页失败，回退内存：{}", e.getMessage());
+            total = store.discountApplies.size();
+            int from = Math.min((cur - 1) * sz, total);
+            rows = store.discountApplies.subList(from, Math.min(from + sz, total));
+        }
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("records", rows);
+        m.put("total", total);
+        m.put("current", cur);
+        m.put("size", sz);
+        return R.ok(m);
+    }
+
+    @GetMapping("/discount-apply/approved")
+    @Operation(summary = "该体检号是否已有通过的折扣审批（分页后前端不再依赖整表判断）")
+    public R<Boolean> discountApproved(@RequestParam String visitNo) {
+        try {
+            return R.ok(persist.hasApprovedApply(visitNo));
+        } catch (Exception e) {
+            LOGGER.warn("[V2] 查询折扣审批通过状态失败 visitNo={}：{}", visitNo, e.getMessage());
+            return R.ok(store.discountApplies.stream()
+                    .anyMatch(a -> visitNo.equals(str(a.get("visitNo"), "")) && intVal(a.get("approveStatus")) == 1));
+        }
     }
 
     @PostMapping("/discount-apply/create")
@@ -1283,6 +1349,39 @@ public class V2Controller {
                 .filter(l -> buttonCode == null || buttonCode.isBlank() || buttonCode.equals(str(l.get("buttonCode"), "")))
                 .filter(l -> keyword == null || keyword.isBlank() || str(l.get("action"), "").contains(keyword))
                 .collect(Collectors.toList()));
+    }
+
+    @GetMapping("/oper-log/page")
+    @Operation(summary = "操作日志分页检索（服务端分页，万级日志不拖慢首屏）")
+    public R<Map<String, Object>> operLogPage(@RequestParam(required = false) String pageCode,
+                                              @RequestParam(required = false) String buttonCode,
+                                              @RequestParam(required = false) String keyword,
+                                              @RequestParam(defaultValue = "1") int current,
+                                              @RequestParam(defaultValue = "10") int size) {
+        int cur = Math.max(1, current);
+        int sz = Math.min(200, Math.max(1, size));
+        List<Map<String, Object>> rows;
+        int total;
+        try {
+            total = persist.countOperLogs(pageCode, buttonCode, keyword);
+            rows = persist.pageOperLogs(pageCode, buttonCode, keyword, (cur - 1) * sz, sz);
+        } catch (Exception e) {
+            LOGGER.warn("[V2] 操作日志分页失败，回退内存：{}", e.getMessage());
+            List<Map<String, Object>> all = store.operLogs.stream()
+                    .filter(l -> pageCode == null || pageCode.isBlank() || pageCode.equals(str(l.get("pageCode"), "")))
+                    .filter(l -> buttonCode == null || buttonCode.isBlank() || buttonCode.equals(str(l.get("buttonCode"), "")))
+                    .filter(l -> keyword == null || keyword.isBlank() || str(l.get("action"), "").contains(keyword))
+                    .collect(Collectors.toList());
+            total = all.size();
+            int from = Math.min((cur - 1) * sz, total);
+            rows = all.subList(from, Math.min(from + sz, total));
+        }
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("records", rows);
+        m.put("total", total);
+        m.put("current", cur);
+        m.put("size", sz);
+        return R.ok(m);
     }
 
     @PostMapping("/oper-log/write")
