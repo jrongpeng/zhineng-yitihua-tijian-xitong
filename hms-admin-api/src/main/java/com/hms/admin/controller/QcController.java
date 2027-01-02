@@ -362,6 +362,330 @@ public class QcController {
         return R.ok(out);
     }
 
+    // ==================== 室间质评 EQA ====================
+
+    /** EQA 看板：本年批次数、不满意数、待整改数、合格率。 */
+    @GetMapping("/eqa/summary")
+    @Operation(summary = "室间质评统计")
+    public R<Map<String, Object>> eqaSummary() {
+        Map<String, Object> out = new LinkedHashMap<>();
+        DataScopeService.Scope scope = dataScope.current();
+        if (scope.denied()) {
+            out.put("batchCount", 0);
+            out.put("yearCount", 0);
+            out.put("unsatisfactory", 0);
+            out.put("pendingRectify", 0);
+            out.put("passRate", 0);
+            return R.ok(out);
+        }
+        String cw = campusWhere(scope);
+        int batchCount = count("SELECT COUNT(*) FROM qc_eqa_batch WHERE is_deleted=0" + cw);
+        int yearCount = count("SELECT COUNT(*) FROM qc_eqa_batch WHERE is_deleted=0 AND batch_year=YEAR(CURDATE())" + cw);
+        int sat = count("SELECT COUNT(*) FROM qc_eqa_batch WHERE is_deleted=0 AND evaluation='SATISFACTORY'" + cw);
+        int unsat = count("SELECT COUNT(*) FROM qc_eqa_batch WHERE is_deleted=0 AND evaluation='UNSATISFACTORY'" + cw);
+        int pendingRectify = count("SELECT COUNT(*) FROM qc_eqa_batch WHERE is_deleted=0 AND evaluation='UNSATISFACTORY'"
+                + " AND IFNULL(rectify_status,'')=''" + cw);
+        out.put("batchCount", batchCount);
+        out.put("yearCount", yearCount);
+        out.put("unsatisfactory", unsat);
+        out.put("pendingRectify", pendingRectify);
+        out.put("passRate", sat + unsat == 0 ? 0 : Math.round(sat * 1000.0 / (sat + unsat)) / 10.0);
+        return R.ok(out);
+    }
+
+    /** EQA 批次清单：项目/组织单位/样本号模糊，按年度与评价过滤。 */
+    @GetMapping("/eqa/list")
+    @Operation(summary = "室间质评批次清单")
+    public R<Map<String, Object>> eqaList(@RequestParam(required = false) String keyword,
+                                          @RequestParam(required = false) Integer year,
+                                          @RequestParam(required = false) String evaluation,
+                                          @RequestParam(defaultValue = "1") int page,
+                                          @RequestParam(defaultValue = "20") int size) {
+        DataScopeService.Scope scope = dataScope.current();
+        if (scope.denied()) return R.ok(pageOf(List.of(), 0, page, size));
+        List<Object> args = new ArrayList<>();
+        StringBuilder where = new StringBuilder(" WHERE is_deleted=0");
+        if (keyword != null && !keyword.trim().isEmpty()) {
+            where.append(" AND (item_name LIKE ? OR item_code LIKE ? OR provider LIKE ? OR sample_no LIKE ?)");
+            String k = "%" + keyword.trim() + "%";
+            args.add(k); args.add(k); args.add(k); args.add(k);
+        }
+        if (year != null) { where.append(" AND batch_year=?"); args.add(year); }
+        if (evaluation != null && !evaluation.isEmpty()) { where.append(" AND evaluation=?"); args.add(evaluation); }
+        where.append(campusWhere(scope));
+        Integer t = jdbc.queryForObject("SELECT COUNT(*) FROM qc_eqa_batch" + where, Integer.class, args.toArray());
+        int p = Math.max(1, page);
+        int s = Math.min(Math.max(1, size), 200);
+        args.add((p - 1) * s);
+        args.add(s);
+        List<Map<String, Object>> rows = jdbc.queryForList("SELECT id, dept_name AS deptName, item_code AS itemCode, "
+                + "item_name AS itemName, provider AS provider, batch_year AS batchYear, round_no AS roundNo, "
+                + "sample_no AS sampleNo, target_value AS targetValue, sd_value AS sdValue, my_value AS myValue, "
+                + "tea AS tea, sdi AS sdi, bias_pct AS biasPct, pt_score AS ptScore, evaluation AS evaluation, "
+                + "DATE_FORMAT(report_date,'%Y-%m-%d') AS reportDate, IFNULL(rectify_status,'') AS rectifyStatus, "
+                + "rectify_action AS rectifyAction, operator AS operator, remark AS remark "
+                + "FROM qc_eqa_batch" + where + " ORDER BY batch_year DESC, round_no DESC, id DESC LIMIT ?, ?", args.toArray());
+        return R.ok(pageOf(rows, t == null ? 0 : t, p, s));
+    }
+
+    /** 登记 EQA 结果：有 TEa 按偏差百分比判、无 TEa 有 SD 按 |SDI|≤2 判，都没有则待评价。 */
+    @PostMapping("/eqa/save")
+    @Operation(summary = "保存室间质评结果")
+    public R<Map<String, Object>> eqaSave(@RequestBody Map<String, Object> body) {
+        DataScopeService.Scope scope = dataScope.current();
+        if (scope.denied()) return R.fail("40300", "无权维护室间质评");
+        String itemName = str(body.get("itemName"));
+        if (itemName.isEmpty()) return R.fail("40000", "请填写项目名称");
+
+        BigDecimal target = num(body.get("targetValue"));
+        BigDecimal sd = num(body.get("sdValue"));
+        BigDecimal mine = num(body.get("myValue"));
+        BigDecimal tea = num(body.get("tea"));
+
+        BigDecimal sdi = null;
+        BigDecimal biasPct = null;
+        BigDecimal ptScore = null;
+        String evaluation = str(body.get("evaluation")).toUpperCase();
+        if (mine != null && target != null && target.compareTo(BigDecimal.ZERO) != 0) {
+            biasPct = mine.subtract(target).abs()
+                    .multiply(BigDecimal.valueOf(100))
+                    .divide(target.abs(), 3, RoundingMode.HALF_UP);
+        }
+        if (mine != null && target != null && sd != null && sd.compareTo(BigDecimal.ZERO) > 0) {
+            sdi = mine.subtract(target).divide(sd, 3, RoundingMode.HALF_UP);
+        }
+        if (!"SATISFACTORY".equals(evaluation) && !"UNSATISFACTORY".equals(evaluation)) {
+            if (biasPct != null && tea != null && tea.compareTo(BigDecimal.ZERO) > 0) {
+                boolean ok = biasPct.compareTo(tea) <= 0;
+                evaluation = ok ? "SATISFACTORY" : "UNSATISFACTORY";
+                // 成绩：偏差为 0 得 100 分，偏差达到 TEa 得 60 分（及格线），2 倍 TEa 得 20 分，再大归 0
+                double ratio = biasPct.doubleValue() / tea.doubleValue();
+                double score = ratio <= 1 ? 100 - 40 * ratio : Math.max(0, 60 - 40 * (ratio - 1));
+                ptScore = BigDecimal.valueOf(Math.round(score * 100) / 100.0);
+            } else if (sdi != null) {
+                boolean ok = sdi.abs().compareTo(BigDecimal.valueOf(2)) <= 0;
+                evaluation = ok ? "SATISFACTORY" : "UNSATISFACTORY";
+                ptScore = BigDecimal.valueOf(Math.max(0, Math.round((100 - 20 * Math.abs(sdi.doubleValue())) * 100) / 100.0));
+            } else {
+                evaluation = "PENDING";
+            }
+        }
+
+        Long id = longOf(body.get("id"));
+        int yearNum = java.time.LocalDate.now().getYear();
+        String yearStr = str(body.get("batchYear"));
+        if (!yearStr.isEmpty()) {
+            try {
+                yearNum = (int) Math.round(Double.parseDouble(yearStr));
+            } catch (NumberFormatException ignored) {
+                // 保留当前年度
+            }
+        }
+        Integer year = yearNum;
+        String reportDate = str(body.get("reportDate"));
+        Long campusId = pickCampus(scope, longOf(body.get("campusId")));
+
+        if (id == null) {
+            // 同一组织单位 + 年度 + 轮次 + 样本号 + 项目 只允许一条，避免重复回报
+            List<Object> dupArgs = new ArrayList<>();
+            StringBuilder dup = new StringBuilder(" WHERE is_deleted=0 AND item_name=? AND batch_year=?");
+            dupArgs.add(itemName); dupArgs.add(year);
+            dup.append(" AND IFNULL(provider,'')=?"); dupArgs.add(str(body.get("provider")));
+            dup.append(" AND IFNULL(round_no,'')=?"); dupArgs.add(str(body.get("roundNo")));
+            dup.append(" AND IFNULL(sample_no,'')=?"); dupArgs.add(str(body.get("sampleNo")));
+            dup.append(campusWhere(scope));
+            Integer dupN = jdbc.queryForObject("SELECT COUNT(*) FROM qc_eqa_batch" + dup, Integer.class, dupArgs.toArray());
+            if (dupN != null && dupN > 0) return R.fail("40000", "该批次样本已登记，请直接编辑原记录");
+
+            id = nextId();
+            jdbc.update("INSERT INTO qc_eqa_batch (id, campus_id, dept_name, item_code, item_name, provider, batch_year, "
+                            + "round_no, sample_no, target_value, sd_value, my_value, tea, sdi, bias_pct, pt_score, "
+                            + "evaluation, report_date, rectify_status, operator, remark, is_deleted, create_time, update_time) "
+                            + "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'',?,?,0,NOW(),NOW())",
+                    id, campusId, str(body.get("deptName")), str(body.get("itemCode")), itemName,
+                    str(body.get("provider")), year, str(body.get("roundNo")), str(body.get("sampleNo")),
+                    target, sd, mine, tea, sdi, biasPct, ptScore, evaluation,
+                    reportDate.isEmpty() ? null : reportDate, str(body.get("operator")), str(body.get("remark")));
+        } else {
+            int n = jdbc.update("UPDATE qc_eqa_batch SET dept_name=?, item_code=?, item_name=?, provider=?, batch_year=?, "
+                            + "round_no=?, sample_no=?, target_value=?, sd_value=?, my_value=?, tea=?, sdi=?, bias_pct=?, "
+                            + "pt_score=?, evaluation=?, report_date=?, operator=?, remark=?, update_time=NOW() "
+                            + "WHERE id=? AND is_deleted=0" + campusWhereForUpdate(scope),
+                    str(body.get("deptName")), str(body.get("itemCode")), itemName, str(body.get("provider")), year,
+                    str(body.get("roundNo")), str(body.get("sampleNo")), target, sd, mine, tea, sdi, biasPct,
+                    ptScore, evaluation, reportDate.isEmpty() ? null : reportDate,
+                    str(body.get("operator")), str(body.get("remark")), id);
+            if (n == 0) return R.fail("40300", "室间质评记录不存在或无权修改");
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("id", id);
+        out.put("sdi", sdi);
+        out.put("biasPct", biasPct);
+        out.put("ptScore", ptScore);
+        out.put("evaluation", evaluation);
+        return R.ok(out);
+    }
+
+    /** 删除 EQA 记录（软删）。 */
+    @PostMapping("/eqa/delete")
+    @Operation(summary = "删除室间质评记录")
+    public R<Map<String, Object>> eqaDelete(@RequestBody Map<String, Object> body) {
+        DataScopeService.Scope scope = dataScope.current();
+        if (scope.denied()) return R.fail("40300", "无权删除室间质评记录");
+        Long id = longOf(body.get("id"));
+        if (id == null) return R.fail("40000", "缺少 id");
+        int n = jdbc.update("UPDATE qc_eqa_batch SET is_deleted=1, update_time=NOW() WHERE id=? AND is_deleted=0"
+                + campusWhereForUpdate(scope), id);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("removed", n);
+        return R.ok(out);
+    }
+
+    /** 不满意批次的整改登记（CAPA）。 */
+    @PostMapping("/eqa/rectify")
+    @Operation(summary = "室间质评整改登记")
+    public R<Map<String, Object>> eqaRectify(@RequestBody Map<String, Object> body) {
+        DataScopeService.Scope scope = dataScope.current();
+        if (scope.denied()) return R.fail("40300", "无权登记整改");
+        Long id = longOf(body.get("id"));
+        if (id == null) return R.fail("40000", "缺少 id");
+        String action = str(body.get("rectifyAction"));
+        if (action.isEmpty()) return R.fail("40000", "请填写整改措施");
+        int n = jdbc.update("UPDATE qc_eqa_batch SET rectify_status='RECTIFIED', rectify_action=?, operator=?, "
+                + "update_time=NOW() WHERE id=? AND is_deleted=0 AND evaluation='UNSATISFACTORY'"
+                + " AND IFNULL(rectify_status,'')=''" + campusWhereForUpdate(scope), action, str(body.get("operator")), id);
+        if (n == 0) return R.fail("40000", "该记录不是不满意批次或已登记整改");
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("rectified", n);
+        return R.ok(out);
+    }
+
+    // ==================== 报告质量缺陷 ====================
+
+    /** 缺陷看板：总数、本月、待整改、严重缺陷、按类型分布。 */
+    @GetMapping("/defect/summary")
+    @Operation(summary = "报告质量缺陷统计")
+    public R<Map<String, Object>> defectSummary() {
+        Map<String, Object> out = new LinkedHashMap<>();
+        DataScopeService.Scope scope = dataScope.current();
+        if (scope.denied()) {
+            out.put("total", 0);
+            out.put("monthCount", 0);
+            out.put("openCount", 0);
+            out.put("criticalCount", 0);
+            out.put("byType", List.of());
+            return R.ok(out);
+        }
+        String cw = campusWhere(scope);
+        out.put("total", count("SELECT COUNT(*) FROM qc_defect WHERE is_deleted=0" + cw));
+        out.put("monthCount", count("SELECT COUNT(*) FROM qc_defect WHERE is_deleted=0 "
+                + "AND DATE_FORMAT(found_time,'%Y-%m')=DATE_FORMAT(CURDATE(),'%Y-%m')" + cw));
+        out.put("openCount", count("SELECT COUNT(*) FROM qc_defect WHERE is_deleted=0 AND status='OPEN'" + cw));
+        out.put("criticalCount", count("SELECT COUNT(*) FROM qc_defect WHERE is_deleted=0 "
+                + "AND defect_level='CRITICAL' AND status='OPEN'" + cw));
+        out.put("rectifiedCount", count("SELECT COUNT(*) FROM qc_defect WHERE is_deleted=0 AND status='RECTIFIED'" + cw));
+        List<Map<String, Object>> byType = jdbc.queryForList("SELECT defect_type AS type, COUNT(*) AS cnt "
+                + "FROM qc_defect WHERE is_deleted=0" + cw + " GROUP BY defect_type ORDER BY cnt DESC");
+        out.put("byType", byType);
+        return R.ok(out);
+    }
+
+    /** 缺陷清单：体检号/姓名/科室模糊，按类型、状态、日期区间过滤。 */
+    @GetMapping("/defect/list")
+    @Operation(summary = "报告质量缺陷清单")
+    public R<Map<String, Object>> defectList(@RequestParam(required = false) String keyword,
+                                             @RequestParam(required = false) String type,
+                                             @RequestParam(required = false) String status,
+                                             @RequestParam(required = false) String from,
+                                             @RequestParam(required = false) String to,
+                                             @RequestParam(defaultValue = "1") int page,
+                                             @RequestParam(defaultValue = "20") int size) {
+        DataScopeService.Scope scope = dataScope.current();
+        if (scope.denied()) return R.ok(pageOf(List.of(), 0, page, size));
+        List<Object> args = new ArrayList<>();
+        StringBuilder where = new StringBuilder(" WHERE is_deleted=0");
+        if (keyword != null && !keyword.trim().isEmpty()) {
+            where.append(" AND (pe_no LIKE ? OR person_name LIKE ? OR dept_name LIKE ?)");
+            String k = "%" + keyword.trim() + "%";
+            args.add(k); args.add(k); args.add(k);
+        }
+        if (type != null && !type.isEmpty()) { where.append(" AND defect_type=?"); args.add(type); }
+        if (status != null && !status.isEmpty()) { where.append(" AND status=?"); args.add(status); }
+        if (from != null && !from.isEmpty()) { where.append(" AND found_time>=?"); args.add(from); }
+        if (to != null && !to.isEmpty()) { where.append(" AND found_time<=?"); args.add(to + " 23:59:59"); }
+        where.append(campusWhere(scope));
+        Integer t = jdbc.queryForObject("SELECT COUNT(*) FROM qc_defect" + where, Integer.class, args.toArray());
+        int p = Math.max(1, page);
+        int s = Math.min(Math.max(1, size), 200);
+        args.add((p - 1) * s);
+        args.add(s);
+        List<Map<String, Object>> rows = jdbc.queryForList("SELECT id, pe_no AS peNo, person_name AS personName, "
+                + "dept_name AS deptName, defect_type AS defectType, defect_level AS defectLevel, found_by AS foundBy, "
+                + "DATE_FORMAT(found_time,'%Y-%m-%d %H:%i') AS foundTime, status AS status, action AS action, "
+                + "handle_by AS handleBy, DATE_FORMAT(handle_time,'%Y-%m-%d %H:%i') AS handleTime, remark AS remark "
+                + "FROM qc_defect" + where + " ORDER BY found_time DESC, id DESC LIMIT ?, ?", args.toArray());
+        return R.ok(pageOf(rows, t == null ? 0 : t, p, s));
+    }
+
+    /** 登记缺陷：只要求类型，体检号/科室可空（支持科室级汇总缺陷）。 */
+    @PostMapping("/defect/save")
+    @Operation(summary = "登记报告质量缺陷")
+    public R<Map<String, Object>> defectSave(@RequestBody Map<String, Object> body) {
+        DataScopeService.Scope scope = dataScope.current();
+        if (scope.denied()) return R.fail("40300", "无权登记缺陷");
+        String type = str(body.get("defectType")).toUpperCase();
+        if (type.isEmpty()) return R.fail("40000", "请选择缺陷类型");
+        String peNo = str(body.get("peNo"));
+        String personName = str(body.get("personName"));
+        String deptName = str(body.get("deptName"));
+        if (peNo.isEmpty() && deptName.isEmpty()) return R.fail("40000", "请填写体检号或责任科室（至少一项便于定位）");
+        if (!peNo.isEmpty() && personName.isEmpty()) {
+            // pe_person 的姓名列是 name（不是 person_name），且无 is_deleted 列，别照抄其它表
+            List<Map<String, Object>> ps;
+            try {
+                ps = jdbc.queryForList("SELECT name FROM pe_person WHERE pe_no=? LIMIT 1", peNo);
+            } catch (Exception e) {
+                log.warn("[QC] 体检号回填姓名失败: {}", e.getMessage());
+                return R.fail("50000", "体检号校验失败，请重试或手填姓名");
+            }
+            if (ps.isEmpty()) return R.fail("40400", "体检号不存在：" + peNo);
+            personName = str(ps.get(0).get("name"));
+        }
+        String level = str(body.get("defectLevel")).toUpperCase();
+        if (level.isEmpty()) level = "MINOR";
+        String foundTime = str(body.get("foundTime"));
+        Long campusId = pickCampus(scope, longOf(body.get("campusId")));
+        long id = nextId();
+        jdbc.update("INSERT INTO qc_defect (id, campus_id, pe_no, person_name, dept_name, defect_type, defect_level, "
+                        + "found_by, found_time, status, remark, is_deleted, create_time, update_time) "
+                        + "VALUES (?,?,?,?,?,?,?,?,?,'OPEN',?,0,NOW(),NOW())",
+                id, campusId, peNo, personName, deptName, type, level, str(body.get("foundBy")),
+                foundTime.isEmpty() ? new java.sql.Timestamp(System.currentTimeMillis()) : foundTime, str(body.get("remark")));
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("id", id);
+        out.put("personName", personName);
+        return R.ok(out);
+    }
+
+    /** 缺陷整改：登记整改措施并关闭。 */
+    @PostMapping("/defect/handle")
+    @Operation(summary = "缺陷整改登记")
+    public R<Map<String, Object>> defectHandle(@RequestBody Map<String, Object> body) {
+        DataScopeService.Scope scope = dataScope.current();
+        if (scope.denied()) return R.fail("40300", "无权整改缺陷");
+        Long id = longOf(body.get("id"));
+        if (id == null) return R.fail("40000", "缺少 id");
+        String action = str(body.get("action"));
+        if (action.isEmpty()) return R.fail("40000", "请填写整改措施");
+        int n = jdbc.update("UPDATE qc_defect SET status='RECTIFIED', action=?, handle_by=?, handle_time=NOW(), "
+                + "update_time=NOW() WHERE id=? AND is_deleted=0 AND status='OPEN'" + campusWhereForUpdate(scope),
+                action, str(body.get("handleBy")), id);
+        if (n == 0) return R.fail("40000", "该缺陷已整改或已关闭");
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("rectified", n);
+        return R.ok(out);
+    }
+
     // ==================== 内部 ====================
 
     /**
