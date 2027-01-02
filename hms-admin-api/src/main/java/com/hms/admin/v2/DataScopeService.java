@@ -58,6 +58,11 @@ public class DataScopeService {
             return scopeType != 2 || campusIds.isEmpty();
         }
 
+        /** 仅项目结果（data_level=2）：可看检验/检查结果，不可看总检结论等文字性结论。 */
+        public boolean projectResultOnly() {
+            return dataLevel == 2;
+        }
+
         /** 科室不限制。 */
         public boolean allDept() {
             return deptNames.isEmpty();

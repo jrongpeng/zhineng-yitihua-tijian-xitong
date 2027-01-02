@@ -72,15 +72,19 @@ public class ReportDispatch1Controller {
     private final com.hms.admin.service.report.PersonalReportDataService personalReportDataService;
     /** 真实出纸服务：配了打印机就送纸，没配就落 PDF。 */
     private final com.hms.admin.service.PrintDispatchService printDispatchService;
+    /** 数据权限：院区隔离 + 「仅项目结果」屏蔽总检结论（S2-P1-4）。 */
+    private final com.hms.admin.v2.DataScopeService dataScope;
     private final AtomicLong idSeq = new AtomicLong(System.currentTimeMillis() + 4_000_000L);
 
     public ReportDispatch1Controller(JdbcTemplate jdbc, PdfTemplateService pdfTemplateService,
                                      com.hms.admin.service.report.PersonalReportDataService personalReportDataService,
-                                     com.hms.admin.service.PrintDispatchService printDispatchService) {
+                                     com.hms.admin.service.PrintDispatchService printDispatchService,
+                                     com.hms.admin.v2.DataScopeService dataScope) {
         this.jdbc = jdbc;
         this.pdfTemplateService = pdfTemplateService;
         this.personalReportDataService = personalReportDataService;
         this.printDispatchService = printDispatchService;
+        this.dataScope = dataScope;
     }
 
     @PostConstruct
@@ -367,7 +371,10 @@ public class ReportDispatch1Controller {
         }
         person.put("items", combos);
         // 预览面板与 PDF 同一份总检结论，避免「库里有一份、预览显示暂无」
-        person.put("conclusion", conclusionOf(no));
+        // 数据级别=2（仅项目结果）时只给项目结果，结论置空并标记，供前端提示
+        boolean resultOnly = dataScope.current().projectResultOnly();
+        person.put("conclusion", resultOnly ? "" : conclusionOf(no));
+        person.put("conclusionMasked", resultOnly);
         return R.ok(person);
     }
 
@@ -456,7 +463,9 @@ public class ReportDispatch1Controller {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("person", person);
         out.put("order", order.isEmpty() ? new LinkedHashMap<>() : order.get(0));
-        out.put("conclusion", conclusionOf(no));
+        boolean resultOnly = dataScope.current().projectResultOnly();
+        out.put("conclusion", resultOnly ? "" : conclusionOf(no));
+        out.put("conclusionMasked", resultOnly);
         out.put("depts", depts);
         out.put("comboTotal", combos.size());
         out.put("comboDone", done);
